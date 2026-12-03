@@ -41,17 +41,16 @@ def build(kind, t0):
             for y in (-0.7, 0.0, 0.7):
                 for x, side in ((-0.26, -1), (0.26, 1)):
                     P.plate(g, x, y, 0.76); P.cup(g, x + 0.13 * side * -1, y + 0.18, 0.76)
-            P.bowl(g, 0, -0.35, 0.76, 0.15, "lemon", 2); P.bowl(g, 0, 0.35, 0.76, 0.13, "bread", 3)
         add("tableware", (0, 0), 0.0, tableware, 16, h=0.6)
     elif kind == "relaks":
         add("rug", (0.0, 0.2), 0.0, lambda g: g.box((0, 0, 0.006), (2.4, 3.0, 0.012), "cream"), 0, h=0.8)
-        add("sofa", (0.0, -1.05), 0.0, lambda g: P.sofa(g, 0, 0, 3, 0.0, seat="cream", frame="graphite", cushions=("terra", "teal")), 5)
-        add("coffee", (0.0, 0.25), 0.0, lambda g: P.coffee_table(g, 0, 0, 1.1, 0.65, 0.38, "teak"), 9)
-        add("arm_l", (-0.75, 1.55), math.pi, lambda g: P.armchair(g, 0, 0, 0.0, seat="cream", frame="graphite"), 12)
-        add("arm_r", (0.75, 1.55), math.pi, lambda g: P.armchair(g, 0, 0, 0.0, seat="cream", frame="graphite"), 14)
+        add("sofa", (0.0, 1.05), math.pi, lambda g: P.sofa(g, 0, 0, 3, 0.0, seat="cream", frame="graphite", cushions=("terra", "teal")), 5)
+        add("coffee", (0.0, -0.05), 0.0, lambda g: P.coffee_table(g, 0, 0, 1.1, 0.65, 0.38, "teak"), 9)
+        add("arm_l", (-0.72, -1.35), 0.0, lambda g: P.armchair(g, 0, 0, 0.0, seat="cream", frame="graphite"), 12)
+        add("arm_r", (0.72, -1.35), 0.0, lambda g: P.armchair(g, 0, 0, 0.0, seat="cream", frame="graphite"), 14)
         def deco(g):
-            P.cup(g, -0.25, 0.1, 0.38); P.cup(g, -0.1, 0.18, 0.38); P.bowl(g, 0.25, 0.0, 0.38, 0.13, "lemon", 5)
-        add("deco", (0.0, 0.25), 0.0, deco, 18, h=0.5)
+            P.cup(g, -0.25, 0.1, 0.38); P.cup(g, -0.1, 0.18, 0.38)
+        add("deco", (0.0, -0.05), 0.0, deco, 18, h=0.5)
     elif kind == "grill":
         add("grill", (1.05, 2.15), 0.0, lambda g: P.kettle_grill(g, 0, 0), 0)
         add("table", (-0.15, -0.55), 0.0, lambda g: P.trestle_table(g, 0, 0, 1.8, 0.9, along="y", top="teak"), 4)
@@ -60,7 +59,6 @@ def build(kind, t0):
         def tableware(g):
             for y in (-0.9, -0.2):
                 P.plate(g, -0.38, y, 0.76); P.plate(g, 0.08, y, 0.76)
-            P.bowl(g, -0.15, 0.45, 0.76, 0.16, "meat", 1)
         add("tableware", (-0.15, -0.55), 0.0, tableware, 22, h=0.6)
     elif kind == "carport":
         car = import_ram(coll)

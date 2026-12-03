@@ -55,12 +55,20 @@ jobs:
           c=0
           for FL in $CHUNKS; do
             cd $GITHUB_WORKSPACE/videos/weekly
-            /tmp/blender/blender -b -P render_weekly.py -- --spec $SPEC --frames $FL --w $W --h $H --spp $SPP --out $GITHUB_WORKSPACE/out --jpg 2>&1 | grep -E "FRAME|rror|Traceback" | tail -20
+            for try in 1 2 3; do
+              /tmp/blender/blender -b -P render_weekly.py -- --spec $SPEC --frames $FL --w $W --h $H --spp $SPP --out $GITHUB_WORKSPACE/out --jpg > /tmp/blog.txt 2>&1 || true
+              grep -E "FRAME|rror|Traceback" /tmp/blog.txt | tail -20
+              MISS=$(python3 -c "import os;print(sum(1 for f in '$FL'.split(',') if not os.path.exists(f'$GITHUB_WORKSPACE/out/f{int(f):04d}.jpg')))")
+              [ "$MISS" = "0" ] && break
+              echo "chunk incomplete ($MISS missing), attempt $try"; tail -30 /tmp/blog.txt; sleep 5
+            done
+            [ "$MISS" = "0" ] || { echo "giving up on chunk $FL"; FAILED=1; }
             cd $GITHUB_WORKSPACE
             rm -rf /tmp/pushrepo && mkdir /tmp/pushrepo && cp out/*.jpg /tmp/pushrepo/ 2>/dev/null || true
             cd /tmp/pushrepo && git init -q -b $B && git add -A && git commit -q -m "$NAME part $PART chunk $c" && for t in 1 2 3 4 5 6; do git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" $B && break; echo "push retry $t"; sleep $((t*15)); done
             cd $GITHUB_WORKSPACE; c=$((c+1))
           done
+          [ -z "$FAILED" ] || exit 1
   finalize:
     needs: render
     if: always()
