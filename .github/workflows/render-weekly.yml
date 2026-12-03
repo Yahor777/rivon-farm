@@ -1,0 +1,103 @@
+name: render-weekly
+# RIVON weekly series (3 videos a week). Starts when a branch weekly/<name> containing run.json is pushed:
+#   {"name":"ep001","spec":"videos/weekly/specs/ep001.json","parts":20,"w":1080,"h":1920,"spp":64,"chunk":4}
+# render: 20 parallel parts, every chunk of JPEG frames is force-pushed to frames/<name>-NN (a re-push of the weekly branch resumes).
+# finalize: sound + end card + MP4 -> release "weekly-<name>" and branch out/<name> (RIVON_<name>.mp4, cover.jpg, spec.json),
+#           then the frame branches are deleted.
+on:
+  push:
+    branches: ['weekly/**']
+permissions:
+  contents: write
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.p.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          N=$(jq -r '.parts' run.json)
+          echo "parts=$(python3 -c "import json;print(json.dumps(list(range($N))))")" >> $GITHUB_OUTPUT
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJson(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Blender
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 libxxf86vm1 libegl1 libxext6 >/dev/null
+          cd /tmp && curl -sL -f --retry 3 -o b.tar.xz https://download.blender.org/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz && tar xf b.tar.xz && mv blender-5.2.3-linux-x64 blender
+          git config --global user.name ci; git config --global user.email ci@example.com
+          nproc; free -g | head -2
+      - name: Render part, push every chunk
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          NAME=$(jq -r .name run.json); SPEC=$GITHUB_WORKSPACE/$(jq -r .spec run.json)
+          NP=$(jq -r .parts run.json); W=$(jq -r .w run.json); H=$(jq -r .h run.json); SPP=$(jq -r .spp run.json); CH=$(jq -r '.chunk // 4' run.json)
+          FR=$(jq -r .end0 $SPEC)
+          B=frames/$NAME-$(printf %02d $PART)
+          mkdir -p $GITHUB_WORKSPACE/out
+          if git ls-remote --exit-code --heads origin $B >/dev/null 2>&1; then
+            git fetch -q origin $B && git archive FETCH_HEAD | tar -x -C $GITHUB_WORKSPACE/out
+          fi
+          # interleaved split: part i renders frames i, i+NP, ... so every part finishes at about the same time
+          LIST=$(python3 -c "print(','.join(str(f) for f in range($PART,$FR,$NP)))")
+          [ -n "$LIST" ] || exit 0
+          CHUNKS=$(echo "$LIST" | python3 -c "import sys;l=sys.stdin.read().strip().split(',');print(' '.join(','.join(l[i:i+$CH]) for i in range(0,len(l),$CH)))")
+          c=0
+          for FL in $CHUNKS; do
+            cd $GITHUB_WORKSPACE/videos/weekly
+            /tmp/blender/blender -b -P render_weekly.py -- --spec $SPEC --frames $FL --w $W --h $H --spp $SPP --out $GITHUB_WORKSPACE/out --jpg 2>&1 | grep -E "FRAME|rror|Traceback" | tail -20
+            cd $GITHUB_WORKSPACE
+            rm -rf /tmp/pushrepo && mkdir /tmp/pushrepo && cp out/*.jpg /tmp/pushrepo/ 2>/dev/null || true
+            cd /tmp/pushrepo && git init -q -b $B && git add -A && git commit -q -m "$NAME part $PART chunk $c" && for t in 1 2 3 4 5 6; do git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" $B && break; echo "push retry $t"; sleep $((t*15)); done
+            cd $GITHUB_WORKSPACE; c=$((c+1))
+          done
+  finalize:
+    needs: render
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect frames
+        run: |
+          NAME=$(jq -r .name run.json); NP=$(jq -r .parts run.json); mkdir -p /tmp/frames
+          for i in $(seq 0 $((NP-1))); do
+            B=frames/$NAME-$(printf %02d $i)
+            if git ls-remote --exit-code --heads origin $B >/dev/null 2>&1; then git fetch -q origin $B && git archive FETCH_HEAD | tar -x -C /tmp/frames; fi
+          done
+          ls /tmp/frames | wc -l
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libxi6 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 libxxf86vm1 libegl1 libxext6 >/dev/null
+          pip install -q numpy scipy pillow
+          cd /tmp && curl -sL -f --retry 3 -o b.tar.xz https://download.blender.org/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz && tar xf b.tar.xz && mv blender-5.2.3-linux-x64 blender
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/remvze/moodist /tmp/moodist && cd /tmp/moodist && git sparse-checkout set public/sounds/animals public/sounds/nature || true
+      - name: Sound, end card, MP4
+        run: |
+          NAME=$(jq -r .name run.json); SPEC=$GITHUB_WORKSPACE/$(jq -r .spec run.json); cd videos/weekly
+          python3 -c "import json,os,sys;s=json.load(open('$SPEC'));m=[f for f in range(s['end0']) if not os.path.exists(f'/tmp/frames/f{f:04d}.jpg')];print('missing',len(m),m[:30]);sys.exit(1 if m else 0)"
+          /tmp/blender/blender -b -P events_weekly.py -- --spec $SPEC --out /tmp/events.json 2>&1 | grep -E "EVENTS|rror|Traceback"
+          python3 sound_weekly.py /tmp/events.json /tmp/sound.wav --moodist /tmp/moodist/public/sounds
+          python3 post_weekly.py $SPEC /tmp/frames /tmp/RIVON_$NAME.mp4 --audio /tmp/sound.wav --cover /tmp/cover.jpg
+          ls -la /tmp/RIVON_$NAME.mp4
+      - name: Publish (release + out branch), clean frame branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NAME=$(jq -r .name run.json); NP=$(jq -r .parts run.json); SPEC=$(jq -r .spec run.json)
+          git config --global user.name ci; git config --global user.email ci@example.com
+          gh release delete weekly-$NAME -y --cleanup-tag -R ${{ github.repository }} 2>/dev/null || true
+          gh release create weekly-$NAME /tmp/RIVON_$NAME.mp4 /tmp/cover.jpg -R ${{ github.repository }} --target ${{ github.sha }} -t "RIVON $NAME" -n "$(jq -r '.genre + " / " + .variant + " - " + .title' $SPEC)"
+          rm -rf /tmp/o && mkdir /tmp/o && cp /tmp/RIVON_$NAME.mp4 /tmp/cover.jpg /tmp/o/ && cp $SPEC /tmp/o/spec.json
+          cd /tmp/o && git init -q -b out/$NAME && git add -A && git commit -q -m "RIVON $NAME" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" out/$NAME
+          for i in $(seq 0 $((NP-1))); do git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" --delete frames/$NAME-$(printf %02d $i) 2>/dev/null || true; done
