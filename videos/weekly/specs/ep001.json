@@ -9,6 +9,7 @@
  "wood": "modrzew",
  "roof": "lamele",
  "props": null,
+ "hide": [],
  "shots": [
   [
    "kit",

@@ -9,6 +9,7 @@
  "wood": "sosna",
  "roof": "lamele",
  "props": "carport",
+ "hide": [],
  "shots": [
   [
    "timelapse",
@@ -174,5 +175,9 @@
  "end0": 423,
  "nf": 498,
  "fps": 30,
- "props_t0": 108
+ "props_t0": 108,
+ "car_t": [
+  135,
+  215
+ ]
 }

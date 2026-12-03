@@ -573,7 +573,7 @@ def _pose_all(S, f):
         import props as PRP
         PRP.pose(S["props"], f)
         c = S["props"]["car"]
-        if c: PRP.pose_car(c, f, S["car_t"][0], S["car_t"][1], 14.0, 0.15)
+        if c: PRP.pose_car(c, f, S["car_t"][0], S["car_t"][1], 12.0, 0.15)
     place_camera(S["cam"], sh, u)
     l0, t0 = Vector(sh[5][0][1]), Vector(sh[5][0][2])
     fw = (t0 - l0); fw.z = 0; fw = fw.normalized() if fw.length > 1e-6 else Vector((0, 1, 0))
@@ -654,7 +654,7 @@ def build(spec, w, h, spp):
     if spec.get("props"):
         import props as PRP
         t0 = spec.get("props_t0", 110)
-        S["props"] = PRP.build(spec["props"], t0); S["car_t"] = (t0 + 6, t0 + 90)
+        S["props"] = PRP.build(spec["props"], t0); S["car_t"] = tuple(spec.get("car_t", (t0 + 6, t0 + 90)))
     if spec.get("explode"):
         pose_items(items, 2000); bpy.context.view_layer.update()        # rest pose for directions
         explode_setup(S, spec["explode"])

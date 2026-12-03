@@ -95,6 +95,8 @@ def make(n):
                 roof=C.get("roof", "lamele"), props=C.get("props"), hide=C.get("hide", []), shots=shots, end0=f, nf=f + END_LEN, fps=FPS)
     if C.get("props"):
         spec["props_t0"] = 108
+        if C["props"] == "carport":                 # the truck appears on the cut to the front view and drives in
+            spec["car_t"] = [shots[1][1], shots[1][1] + 80]
     if sun_flip < 0:
         from_look = {"blekit": 40, "zlota": 55, "cumulus": -35, "poranek": -60}[look]; spec["sun_az"] = -from_look
     if "explode" in C:

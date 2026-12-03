@@ -86,7 +86,7 @@ RIMS = ("Material_9", "Material_17", "Material_27", "Material_29", "Material_30"
 
 def import_ram(coll):
     """Owner-supplied Dodge RAM 1500 (geometry untouched), gloss black.  Body merged into one mesh for speed;
-    the four wheels are found by position and get their own pivots so they roll while the truck drives in."""
+    joined into one mesh."""
     from pathlib import Path
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=str(Path(FL.HERE) / "ram.glb"))
@@ -106,60 +106,34 @@ def import_ram(coll):
             b.inputs["Roughness"].default_value = 0.55
     bpy.context.view_layer.update()
     meshes = [o for o in new if o.type == "MESH"]
-    # wheels: parts low and wide (|x| > 0.72, top below 0.9 m), clustered front/rear along y
-    def bb(o):
-        v = [o.matrix_world @ Vector(c) for c in o.bound_box]
-        return Vector([min(p[i] for p in v) for i in range(3)]), Vector([max(p[i] for p in v) for i in range(3)])
-    wheel = {}
-    for o in meshes:
-        lo, hi = bb(o); c = (lo + hi) / 2
-        if hi.z < 0.95 and abs(c.x) > 0.72 and (hi - lo).length < 1.1:
-            key = ("R" if c.x > 0 else "L") + ("F" if c.y > 0 else "B"); wheel.setdefault(key, []).append(o)
-    wheel_ids = {id(o) for obs in wheel.values() for o in obs}
-    body_list = [o for o in meshes if id(o) not in wheel_ids]
     empties = [o.name for o in new if o.type != "MESH"]
     root = bpy.data.objects.new("CAR_ROOT", None); coll.objects.link(root)
-    def join(obs, name):
-        obs = [o for o in obs if o.type == "MESH"]
-        if not obs: return None
-        bpy.ops.object.select_all(action="DESELECT")
-        for o in obs:
-            o.select_set(True)
-        bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.join(); j = bpy.context.view_layer.objects.active
-        j.name = name; return j
-    wheels = {}
-    for key, obs in wheel.items():
-        j = join(obs, f"CAR_WHEEL_{key}")
-        lo, hi = bb(j); c = (lo + hi) / 2
-        piv = bpy.data.objects.new(f"CAR_PIVOT_{key}", None); coll.objects.link(piv); piv.location = (c.x, c.y, c.z); piv.parent = root
-        bpy.context.view_layer.update()
-        mw = j.matrix_world.copy(); j.parent = piv; j.matrix_world = mw
-        wheels[key] = (piv, (hi.z - lo.z) / 2)
-    for nm in empties:                                   # flatten the SketchUp hierarchy before joining
+    for nm in empties:                                   # flatten the SketchUp hierarchy, then one mesh for the whole truck
         o = bpy.data.objects.get(nm)
         if o is None: continue
         for c in list(o.children):
             mw = c.matrix_world.copy(); c.parent = None; c.matrix_world = mw
-    body = join(body_list, "CAR_BODY")
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in meshes:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]; bpy.ops.object.join(); body = bpy.context.view_layer.objects.active
+    body.name = "CAR_BODY"
     mw = body.matrix_world.copy(); body.parent = root; body.matrix_world = mw
     for nm in empties:
         o = bpy.data.objects.get(nm)
         if o is not None: bpy.data.objects.remove(o, do_unlink=True)
-    for o in [body] + [w[0] for w in wheels.values()] + [c for w in wheels.values() for c in w[0].children]:
-        for c in list(o.users_collection): c.objects.unlink(o)
-        coll.objects.link(o)
-    root["wheels"] = list(wheels.keys())
-    return dict(root=root, wheels=wheels)
+    for c in list(body.users_collection): c.objects.unlink(body)
+    coll.objects.link(body)
+    return dict(root=root, body=body)
 
 
 def pose_car(car, f, t0, t1, y_from, y_to, z=PAD_TOP):
-    """Drive in along -Y (front first) and brake to a stop under the pergola; wheels roll with the distance travelled."""
+    """Hidden until the cut at t0, then drives in forwards along -Y and brakes to a stop under the pergola."""
     if car is None: return
     u = max(0.0, min(1.0, (f - t0) / (t1 - t0)))
     k = 1 - (1 - u) ** 2.2                            # decelerating
     y = y_from + (y_to - y_from) * k
-    car["root"].location = (0.0, y, z); car["root"].rotation_mode = "QUATERNION"
-    car["root"].rotation_quaternion = Quaternion((0, 0, 1), 0.0)            # model front faces -Y: drives in forwards, grille to the camera
-    dist = abs(y - y_from)
-    for key, (piv, r) in car["wheels"].items():
-        piv.rotation_mode = "XYZ"; piv.rotation_euler = (dist / max(r, 0.2), 0, 0)
+    up = max(0.0, min(1.0, (6.2 - y) / 1.8)); up = up * up * (3 - 2 * up)          # floor (-0.25) up onto the paving (-0.10)
+    car["root"].location = (0.0, y, -0.25 + (z + 0.25) * up); car["root"].rotation_mode = "QUATERNION"
+    car["root"].rotation_quaternion = Quaternion((0, 0, 1), 0.0)            # model front faces -Y: grille to the camera
+    car["body"].hide_render = car["body"].hide_viewport = f < t0

@@ -1,1 +1,25 @@
-{"next": 1, "started": {}, "delivered": {}, "retries": {}}
+{
+ "next": 4,
+ "started": {
+  "ep001": {
+   "n": 1,
+   "genre": "montaz",
+   "variant": "fundament",
+   "title": "Fundament i słupy"
+  },
+  "ep002": {
+   "n": 2,
+   "genre": "zastosowanie",
+   "variant": "carport",
+   "title": "Wiata na auto"
+  },
+  "ep003": {
+   "n": 3,
+   "genre": "makro",
+   "variant": "stopa",
+   "title": "Stopa z bliska"
+  }
+ },
+ "delivered": {},
+ "retries": {}
+}
