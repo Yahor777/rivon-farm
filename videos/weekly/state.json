@@ -21,5 +21,8 @@
   }
  },
  "delivered": {},
- "retries": {}
+ "retries": {
+  "ep001": 1,
+  "ep002": 1
+ }
 }
