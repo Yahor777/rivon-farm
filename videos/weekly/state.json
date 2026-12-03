@@ -20,7 +20,11 @@
    "title": "Stopa z bliska"
   }
  },
- "delivered": {},
+ "delivered": {
+  "ep001": "2026-12-03",
+  "ep002": "2026-12-03",
+  "ep003": "2026-12-03"
+ },
  "retries": {
   "ep001": 1,
   "ep002": 1,
