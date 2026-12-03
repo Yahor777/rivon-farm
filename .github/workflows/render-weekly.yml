@@ -29,6 +29,15 @@ jobs:
             done
             gh release create tools-blender-5.2.3 /tmp/blender-5.2.3-linux-x64.tar.xz -R ${{ github.repository }} -t "Blender 5.2.3 (render farm tool)" -n "Mirror for the render workflows." || true
           fi
+      - name: Poly Haven asset mirror (CC0 plants/props for the garden scenes)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=tools-ph-assets-$(sha1sum videos/weekly/ph_assets.txt | cut -c1-8)
+          if ! gh release view $TAG -R ${{ github.repository }} >/dev/null 2>&1; then
+            python3 videos/weekly/ph_fetch.py /tmp/ph && tar -C /tmp -cf /tmp/ph_assets.tar ph
+            gh release create $TAG /tmp/ph_assets.tar -R ${{ github.repository }} -t "Poly Haven CC0 assets ($TAG)" -n "Mirror for the render workflows (CC0, polyhaven.com)." || true
+          fi
       - id: p
         run: |
           N=$(jq -r '.parts' run.json)
@@ -57,6 +66,13 @@ jobs:
             echo "blender download failed ($t), retrying"; sleep $((t*20))
           done
           [ -x /tmp/blender/blender ] || { echo "no blender"; exit 1; }
+          TAG=tools-ph-assets-$(sha1sum $GITHUB_WORKSPACE/videos/weekly/ph_assets.txt | cut -c1-8)
+          for t in 1 2 3; do
+            (cd /tmp && gh release download $TAG -R ${{ github.repository }} -p ph_assets.tar -O ph_assets.tar --clobber && tar xf ph_assets.tar) && break
+            python3 $GITHUB_WORKSPACE/videos/weekly/ph_fetch.py /tmp/ph && break
+            sleep 30
+          done
+          ln -sfn /tmp/ph $GITHUB_WORKSPACE/videos/weekly/ph
           git config --global user.name ci; git config --global user.email ci@example.com
           nproc; free -g | head -2
       - name: Render part, push every chunk
@@ -122,6 +138,13 @@ jobs:
             echo "blender download failed ($t), retrying"; sleep $((t*20))
           done
           [ -x /tmp/blender/blender ] || { echo "no blender"; exit 1; }
+          TAG=tools-ph-assets-$(sha1sum $GITHUB_WORKSPACE/videos/weekly/ph_assets.txt | cut -c1-8)
+          for t in 1 2 3; do
+            (cd /tmp && gh release download $TAG -R ${{ github.repository }} -p ph_assets.tar -O ph_assets.tar --clobber && tar xf ph_assets.tar) && break
+            python3 $GITHUB_WORKSPACE/videos/weekly/ph_fetch.py /tmp/ph && break
+            sleep 30
+          done
+          ln -sfn /tmp/ph $GITHUB_WORKSPACE/videos/weekly/ph
           git clone -q --depth 1 --filter=blob:none --sparse https://github.com/remvze/moodist /tmp/moodist && cd /tmp/moodist && git sparse-checkout set public/sounds/animals public/sounds/nature || true
       - name: Sound, end card, MP4
         run: |

@@ -1,6 +1,6 @@
 """RIVON weekly series - episode generator (pure Python, no Blender).
 python3 episodes.py N            -> writes specs/epNNN.json for episode N (1-based) and prints it
-python3 episodes.py --list 12    -> prints the plan of the first 12 episodes
+python3 episodes.py --list 30    -> prints the plan of the first 30 episodes
 
 Three genres rotate (owner choice: a mix):  1 montaz (MBD-style assembly in the studio), 2 zastosowanie (finished pergola in use),
 3 makro (one RIVON joint up close + exploded view).  Each genre has several cuts; look / paving / timber tone / sun side rotate
@@ -76,29 +76,52 @@ ORDER = {"montaz": ["fundament", "rama", "dach", "calosc"], "zastosowanie": ["ca
 GENRES = ["montaz", "zastosowanie", "makro"]
 
 
+KINDS = ["ogrod", "podworko", "dzialka"]
+STUDIO_ORDER = [("montaz", "fundament"), ("zastosowanie", "carport"), ("makro", "stopa"), ("montaz", "rama"), ("zastosowanie", "jadalnia"),
+                ("makro", "trojak"), ("montaz", "dach"), ("zastosowanie", "relaks"), ("makro", "mocowanie"), ("montaz", "calosc"),
+                ("zastosowanie", "grill"), ("makro", "wezel")]
+GARDEN_CUTS = [("montaz", "calosc"), ("zastosowanie", "relaks"), ("makro", "stopa"), ("montaz", "fundament"), ("zastosowanie", "jadalnia"),
+               ("makro", "trojak"), ("montaz", "rama"), ("zastosowanie", "grill"), ("makro", "mocowanie"), ("montaz", "dach"), ("makro", "wezel")]
+FIRST_DAILY = 4                    # from ep004 on (owner, 03.12.2026): 3 videos EVERY DAY - 1 studio (MBD style) + 2 outdoors
+
+
+def plan(n):
+    """-> (genre, variant, env or None, rotation index for looks)"""
+    if n < FIRST_DAILY:                                  # the first weekly-cycle episodes (already delivered)
+        i = n - 1; genre = GENRES[i % 3]; return genre, ORDER[genre][(i // 3) % 4], None, i
+    k = n - FIRST_DAILY; day, slot = divmod(k, 3)
+    if slot == 0:
+        g, v = STUDIO_ORDER[(day + 3) % 12]              # continue after ep001-003
+        return g, v, None, day * 3
+    j = day * 2 + slot - 1                               # outdoor counter
+    g, v = GARDEN_CUTS[(j * 5) % len(GARDEN_CUTS)]       # stride 5 over 11 cuts: every cut, well mixed
+    return g, v, dict(kind=KINDS[j % 3], seed=1000 + n), j + day
+
+
 def make(n):
     """episode n (1-based) -> spec dict"""
-    i = n - 1; genre = GENRES[i % 3]; cyc = i // 3
-    variant = ORDER[genre][cyc % 4]
+    genre, variant, env, r = plan(n)
     C = CUTS[(genre, variant)]
-    g = i % 3; lap = cyc // 4
-    look = LOOKS[(cyc + g + lap) % 4]                           # within one week the three videos always differ in sky,
-    pad = PADS[(cyc + 3 * g + lap) % 4]                         # paving and timber tone
-    if variant == "carport" and pad == "deska": pad = "kostka"  # no car on decking
-    wood = WOODS[(cyc + g) % 3]
-    sun_flip = -1 if (cyc // 4) % 2 else 1      # noqa                     # second lap of the cycle: sun from the other side
+    g = GENRES.index(genre); lap = r // 12
+    look = LOOKS[(r + g + lap) % 4]
+    pad = PADS[(r + 3 * g + lap) % 4]
+    if variant == "carport" and pad == "deska": pad = "kostka"
+    wood = WOODS[(r + g) % 3]
+    sun_flip = -1 if lap % 2 else 1
     shots, f = [], 0
     for name, sec in C["cut"]:
         c0, c1, keys, orb = L[name]
         nf = int(round(sec * FPS)); shots.append([name, f, f + nf, c0, c1, keys, orb * sun_flip]); f += nf
-    spec = dict(id=f"ep{n:03d}", n=n, genre=genre, variant=variant, title=C["title"], look=look, pad=pad, wood=wood,
+    title = C["title"] + ({"ogrod": " · ogród", "podworko": " · podwórko", "dzialka": " · działka"}[env["kind"]] if env else "")
+    spec = dict(id=f"ep{n:03d}", n=n, genre=genre, variant=variant, title=title, look=look, pad=pad, wood=wood,
                 roof=C.get("roof", "lamele"), props=C.get("props"), hide=C.get("hide", []), shots=shots, end0=f, nf=f + END_LEN, fps=FPS)
+    if env: spec["env"] = env
     if C.get("props"):
         spec["props_t0"] = 108
         if C["props"] == "carport":                 # the truck appears on the cut to the front view and drives in
             spec["car_t"] = [shots[1][1], shots[1][1] + 80]
     if sun_flip < 0:
-        from_look = {"blekit": 40, "zlota": 55, "cumulus": -35, "poranek": -60}[look]; spec["sun_az"] = -from_look
+        spec["sun_az"] = -{"blekit": 40, "zlota": 55, "cumulus": -35, "poranek": -60}[look]
     if "explode" in C:
         last = shots[-1]; ex = dict(C["explode"]); ex["f0"] = last[1] + 6; ex["f1"] = last[2] - 4; spec["explode"] = ex
     return spec
@@ -107,7 +130,7 @@ def make(n):
 if __name__ == "__main__":
     if sys.argv[1] == "--list":
         for n in range(1, int(sys.argv[2]) + 1):
-            s = make(n); print(f'{s["id"]}  {s["genre"]:12s} {s["variant"]:10s} {s["look"]:8s} {s["pad"]:7s} {s["wood"]:8s} {s["nf"] / FPS:5.1f}s  {s["title"]}')
+            s = make(n); print(f'{s["id"]}  {s["genre"]:12s} {s["variant"]:10s} {(s.get("env") or {}).get("kind", "studio"):9s} {s["look"]:8s} {s["pad"]:7s} {s["wood"]:8s} {s["nf"] / FPS:5.1f}s  {s["title"]}')
     else:
         n = int(sys.argv[1]); s = make(n)
         p = HERE / "specs" / f"{s['id']}.json"; p.parent.mkdir(exist_ok=True); p.write_text(json.dumps(s, indent=1, ensure_ascii=False))

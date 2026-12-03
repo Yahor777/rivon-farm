@@ -632,6 +632,9 @@ def build(spec, w, h, spp):
     sc.render.use_motion_blur = MBLUR; sc.render.motion_blur_shutter = 0.5
     horizon = setup_world(look)
     pad, zinc = setup_studio(horizon, spec.get("pad", "kostka"))
+    env = spec.get("env")
+    if env:                                             # outdoor plot instead of the white studio floor
+        bpy.data.objects.remove(bpy.data.objects["floor"], do_unlink=True)
     items, L = build_pergola()
     mat_steel(); mat_wood(spec.get("wood", "modrzew"))
     for k, (x, y) in POSTS.items():                      # logo towards the hero camera
@@ -641,6 +644,16 @@ def build(spec, w, h, spp):
     build_anchors(items, L, zinc)
     kit_layout(items); schedule(items)
     lam = build_lamele()
+    if env:
+        import garden
+        cams = []
+        for sh in spec["shots"]:
+            for kk in (sh[5][0], sh[5][-1]):
+                loc, tgt = Vector(kk[1]), Vector(kk[2]); cams.append(loc)
+                if sh[6]:
+                    for sg in (-0.5, 0.5):
+                        r = Matrix.Rotation(math.radians(sh[6]) * sg, 3, "Z") @ (loc - tgt); cams.append(tgt + r)
+        garden.build(env["kind"], env["seed"], horizon, cams)
     bpy.context.view_layer.update()
     cd = bpy.data.cameras.new("cam"); cd.sensor_width = 36; cd.clip_start = 0.01; cd.clip_end = 600
     cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam); sc.camera = cam

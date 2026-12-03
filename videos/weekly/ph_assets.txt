@@ -1,0 +1,26 @@
+# Poly Haven (CC0) assets for garden.py - fetched at build time, not stored in git
+model shrub_02
+model shrub_03
+model tree_small_02
+model fir_sapling_medium
+model grass_medium_01
+model grass_medium_02
+model dandelion_01
+model celandine_01
+model garden_gnome
+model watering_can_metal_01
+model planter_box_01
+model planter_pot_clay
+model painted_wooden_bench
+model stone_fire_pit
+model potted_plant_01
+model rusted_spade_01
+model wicker_basket_01
+texture leafy_grass
+texture grass_ground
+texture farm_soil
+texture gravel_floor_02
+texture white_plaster_rough_01
+texture grey_roof_tiles
+texture rectangular_paving
+texture wood_chip_path

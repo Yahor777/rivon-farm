@@ -1,5 +1,5 @@
 {
- "next": 4,
+ "next": 7,
  "started": {
   "ep001": {
    "n": 1,
@@ -18,6 +18,30 @@
    "genre": "makro",
    "variant": "stopa",
    "title": "Stopa z bliska"
+  },
+  "ep004": {
+   "n": 4,
+   "genre": "montaz",
+   "variant": "rama",
+   "title": "Rama górna bez spawania",
+   "env": "studio",
+   "date": "2026-12-03"
+  },
+  "ep005": {
+   "n": 5,
+   "genre": "montaz",
+   "variant": "calosc",
+   "title": "Cała pergola · ogród",
+   "env": "ogrod",
+   "date": "2026-12-03"
+  },
+  "ep006": {
+   "n": 6,
+   "genre": "makro",
+   "variant": "trojak",
+   "title": "Trojak 3D z bliska · podwórko",
+   "env": "podworko",
+   "date": "2026-12-03"
   }
  },
  "delivered": {

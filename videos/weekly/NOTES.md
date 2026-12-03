@@ -1,8 +1,14 @@
-# RIVON weekly series - 3 videos a week, no owner involvement
+# RIVON series - 3 videos EVERY DAY, no owner involvement
 
 Owner (Egor, 03.12.2026): "make cool videos like MBD Connection with a wow effect, 3 ready every week without my participation".
 Decisions he made: for this series the final render runs **without** his approval phrase (the «Утверждаю, запускай финальный рендер»
 rule still applies to big one-off films); a **mix of 3 genres**; finished files go to **~/Movies/RIVON on his MacBook + a push notification**.
+
+Update 03.12.2026 evening (owner): "not only the studio - gardens, yards, different stories, 3 videos every day".
+From ep004 every day = 1 studio episode (MBD look) + 2 outdoor episodes on a Polish plot (`garden.py`: ogrod / podworko / dzialka,
+layout randomised per episode by seed). Outdoor scenes use CC0 Poly Haven scans (shrubs, conifers, grass tufts, props) listed in
+`ph_assets.txt`, fetched by `ph_fetch.py` (the workflow mirrors them as a release asset); lawn = modelled blades + scanned normals,
+house / fences / shed / beds are modelled. No HDRI backdrops. Carport (truck) only in the studio.
 
 ## Genres (rotate ep1, ep2, ep3, ...)
 1. **montaz** - MBD-style assembly in the bright studio (white floor, paver pad, sky): fundament / rama / dach / calosc.
@@ -25,7 +31,7 @@ Look (sky, sun), paving and timber tone rotate on their own cycles; second lap o
 `.github/workflows/render-weekly.yml` farm · `state.json` what was started/delivered.
 
 ## Pipeline
-1. `python3 episodes.py N` -> `specs/epNNN.json`; commit to main.
+1. `python3 status.py --start N` -> `specs/epNNN.json` + state.json (with the start date); commit to main.
 2. Push branch `weekly/epNNN` whose `run.json` = `{"name":"epNNN","spec":"videos/weekly/specs/epNNN.json","parts":20,"w":1080,"h":1920,"spp":64,"chunk":4}`.
    20 runners render JPEG frames into `frames/epNNN-PP` (resumable), then `finalize` makes the MP4 and publishes
    release `weekly-epNNN` + branch `out/epNNN` (RIVON_epNNN.mp4, cover.jpg, spec.json) and deletes the frame branches.
