@@ -9,6 +9,9 @@ on:
     branches: ['weekly/**']
 permissions:
   contents: write
+concurrency:                       # a resume push waits for the running render of the same episode
+  group: ${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -16,6 +19,16 @@ jobs:
       parts: ${{ steps.p.outputs.parts }}
     steps:
       - uses: actions/checkout@v4
+      - name: Blender mirror (release asset of this repo, so 20 runners do not hammer download.blender.org)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view tools-blender-5.2.3 -R ${{ github.repository }} >/dev/null 2>&1; then
+            for u in https://download.blender.org/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz https://mirrors.ocf.berkeley.edu/blender/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz https://ftp.halifax.rwth-aachen.de/blender/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz; do
+              curl -sL -f --retry 5 --retry-delay 10 -o /tmp/blender-5.2.3-linux-x64.tar.xz $u && break
+            done
+            gh release create tools-blender-5.2.3 /tmp/blender-5.2.3-linux-x64.tar.xz -R ${{ github.repository }} -t "Blender 5.2.3 (render farm tool)" -n "Mirror for the render workflows." || true
+          fi
       - id: p
         run: |
           N=$(jq -r '.parts' run.json)
@@ -31,9 +44,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Blender
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 libxxf86vm1 libegl1 libxext6 >/dev/null
-          cd /tmp && curl -sL -f --retry 3 -o b.tar.xz https://download.blender.org/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz && tar xf b.tar.xz && mv blender-5.2.3-linux-x64 blender
+          cd /tmp
+          for t in 1 2 3 4 5 6 7 8; do
+            gh release download tools-blender-5.2.3 -R ${{ github.repository }} -p "*.tar.xz" -O b.tar.xz --clobber 2>/dev/null \
+              || curl -sL -f --retry 3 -o b.tar.xz https://download.blender.org/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz \
+              || curl -sL -f --retry 3 -o b.tar.xz https://mirrors.ocf.berkeley.edu/blender/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz || true
+            rm -rf blender blender-5.2.3-linux-x64; tar xf b.tar.xz 2>/dev/null && mv blender-5.2.3-linux-x64 blender && [ -x blender/blender ] && break
+            echo "blender download failed ($t), retrying"; sleep $((t*20))
+          done
+          [ -x /tmp/blender/blender ] || { echo "no blender"; exit 1; }
           git config --global user.name ci; git config --global user.email ci@example.com
           nproc; free -g | head -2
       - name: Render part, push every chunk
@@ -85,10 +108,20 @@ jobs:
           done
           ls /tmp/frames | wc -l
       - name: Tools
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libxi6 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 libxxf86vm1 libegl1 libxext6 >/dev/null
           pip install -q numpy scipy pillow
-          cd /tmp && curl -sL -f --retry 3 -o b.tar.xz https://download.blender.org/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz && tar xf b.tar.xz && mv blender-5.2.3-linux-x64 blender
+          cd /tmp
+          for t in 1 2 3 4 5 6 7 8; do
+            gh release download tools-blender-5.2.3 -R ${{ github.repository }} -p "*.tar.xz" -O b.tar.xz --clobber 2>/dev/null \
+              || curl -sL -f --retry 3 -o b.tar.xz https://download.blender.org/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz \
+              || curl -sL -f --retry 3 -o b.tar.xz https://mirrors.ocf.berkeley.edu/blender/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz || true
+            rm -rf blender blender-5.2.3-linux-x64; tar xf b.tar.xz 2>/dev/null && mv blender-5.2.3-linux-x64 blender && [ -x blender/blender ] && break
+            echo "blender download failed ($t), retrying"; sleep $((t*20))
+          done
+          [ -x /tmp/blender/blender ] || { echo "no blender"; exit 1; }
           git clone -q --depth 1 --filter=blob:none --sparse https://github.com/remvze/moodist /tmp/moodist && cd /tmp/moodist && git sparse-checkout set public/sounds/animals public/sounds/nature || true
       - name: Sound, end card, MP4
         run: |
