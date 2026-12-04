@@ -31,6 +31,17 @@ LOOKS = {
     "zlota":    dict(sky=((0.96, 0.84, 0.68), (0.66, 0.70, 0.84), (0.16, 0.30, 0.62)), cov=(0.53, 0.68), cloud_off=(-0.21, 0.17), sun=(17, 55, 6.4, (1.0, 0.80, 0.58)), exp=0.30),
     "poranek":  dict(sky=((0.88, 0.90, 0.94), (0.62, 0.74, 0.90), (0.20, 0.38, 0.72)), cov=(0.56, 0.70), cloud_off=(0.47, 0.33), sun=(24, -60, 6.8, (1.0, 0.91, 0.80)), exp=0.28),
 }
+V2 = False                     # set by build() from spec["v"] == 2
+V2L = dict(sky_cam=0.95, sky_fill=0.15, sun=6.2, exp=0.35, look="AgX - Punchy", fill=0.0)
+import os as _os
+if _os.environ.get("RIVON_V2L"): V2L.update(json.loads(_os.environ["RIVON_V2L"]))      # tuning only
+
+
+def v2_el(el):
+    """v2: no low raking sun (it put the faces we look at into shade) - 34..50 deg, still with clear shadows"""
+    return max(34.0, min(50.0, el + 12.0))
+
+
 PADS = ("kostka", "granit", "deska", "beton")
 WOODS = ("modrzew", "sosna", "termo")
 
@@ -71,6 +82,82 @@ def place_camera(cam, sh, u):
     cam.data.dof.use_dof = s0 is not None
     if s0:
         cam.data.dof.aperture_fstop = s0; cam.data.dof.focus_distance = (tgt - loc).length
+
+
+# ------------------------------------------------------------------------------------------------ v2 camera (spec "v": 2)
+# Cinema rigs, never a hand-held operator: dolly, slider, jib/crane, drone, tele, top-down, macro.  shot[7] = rig options:
+#   curve  speed profile of the move ("io" default, "lin", "out" = fast in and settling, "in", "sio" = full ease)
+#   up     up-hint vector (top-down shots), spin = degrees the frame turns during the shot (top-down / drone)
+#   roll   dutch angle in degrees (drone bank), float = metres of a very slow drone float (no shake, < 0.1 Hz)
+#   focus  [p0, p1, u0, u1] rack focus from point p0 to p1 between shot fractions u0..u1 (else focus on the target)
+#   sun    sun azimuth relative to the view direction (deg, 180 = straight behind the camera; default 145 = 3/4 front light)
+# Paths are Catmull-Rom splines through all keys (keys evenly spaced in u), lens interpolated along the same spline.
+CURVES = {
+    "lin": lambda u: clamp01(u),
+    "io": lambda u: 0.5 * clamp01(u) + 0.5 * e_io(u),
+    "sio": e_io,
+    "out": lambda u: 1 - (1 - clamp01(u)) ** 2,
+    "in": lambda u: 0.4 * clamp01(u) + 0.6 * clamp01(u) ** 2,
+}
+
+
+def _cr(p0, p1, p2, p3, t):
+    t2, t3 = t * t, t * t * t
+    return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+
+
+def spline_keys(keys, k):
+    """keys [[u, loc, tgt, lens, fstop], ...] -> loc, tgt, lens, fstop at k (Catmull-Rom with reflected end points)"""
+    n = len(keys); k = clamp01(k)
+    i = 0
+    while i < n - 2 and k > keys[i + 1][0]:
+        i += 1
+    a, b = keys[i], keys[i + 1]
+    t = clamp01((k - a[0]) / max(1e-6, b[0] - a[0]))
+    pa = keys[i - 1] if i > 0 else None; pb = keys[i + 2] if i + 2 < n else None
+    out = []
+    for j in (1, 2):
+        p1, p2 = Vector(a[j]), Vector(b[j])
+        p0 = Vector(pa[j]) if pa else 2 * p1 - p2
+        p3 = Vector(pb[j]) if pb else 2 * p2 - p1
+        out.append(_cr(p0, p1, p2, p3, t))
+    lens = a[3] + (b[3] - a[3]) * t
+    return out[0], out[1], lens, a[4]
+
+
+def look_quat(loc, tgt, up):
+    f = (tgt - loc).normalized(); r = f.cross(up)
+    if r.length < 1e-5: r = f.cross(Vector((0, 1, 0)))
+    r.normalize(); u = r.cross(f)
+    return Matrix((r, u, -f)).transposed().to_quaternion(), f
+
+
+def place_camera_v2(cam, sh, u, f):
+    keys, orbit = sh[5], sh[6]; x = sh[7] if len(sh) > 7 and sh[7] else {}
+    k = CURVES[x.get("curve", "io")](u)
+    loc, tgt, lens, fs = spline_keys(keys, k)
+    if orbit:
+        a = math.radians(orbit) * (k - 0.5); loc = tgt + Matrix.Rotation(a, 3, "Z") @ (loc - tgt)
+    fl = x.get("float", 0.0)
+    if fl:
+        t = f / FPS; tau = 2 * math.pi
+        off = Vector((math.sin(tau * 0.09 * t + 1.3), 0.8 * math.sin(tau * 0.06 * t + 0.4), 0.6 * math.sin(tau * 0.11 * t + 2.1))) * fl
+        loc = loc + off; tgt = tgt + off * 0.35
+    up = Vector(x.get("up", (0, 0, 1)))
+    if x.get("spin"):
+        up = Matrix.Rotation(math.radians(x["spin"]) * (k - 0.5), 3, "Z") @ up
+    q, fw = look_quat(loc, tgt, up)
+    if x.get("roll"):
+        q = Quaternion(fw, math.radians(x["roll"]) * (1 - 2 * abs(k - 0.5))) @ q
+    cam.location = loc; cam.rotation_quaternion = q; cam.rotation_euler = q.to_euler()
+    cam.data.lens = lens
+    cam.data.dof.use_dof = fs is not None
+    if fs:
+        fp = tgt
+        if x.get("focus"):
+            p0, p1, u0, u1 = x["focus"]; fp = Vector(p0).lerp(Vector(p1), e_io((u - u0) / max(1e-6, u1 - u0)))
+        cam.data.dof.aperture_fstop = fs; cam.data.dof.focus_distance = max(0.05, (fp - loc).dot(fw))
+    return loc, tgt
 
 
 # ------------------------------------------------------------------------------------------------ materials
@@ -116,7 +203,20 @@ def setup_world(look):
     L(mix.outputs[2], bg.inputs["Color"]); bg.inputs["Strength"].default_value = 0.8
     L(bg.outputs[0], out.inputs[0])
     el, _, en, col = Lk["sun"]
-    sd = bpy.data.lights.new("sun", "SUN"); sd.energy = en; sd.angle = math.radians(2.0); sd.color = col
+    if V2:
+        # v2 light: what the camera sees stays the painted sky (no HDRI), but everything is LIT by a physical sky
+        # (multiple scattering, no sun disc) whose sun follows the lamp -> correct blue fill in the shadows, bright and clean.
+        bg.inputs["Strength"].default_value = V2L["sky_cam"]
+        sky = N.new("ShaderNodeTexSky"); sky.name = "SKY_LIGHT"; sky.sky_type = "MULTIPLE_SCATTERING"; sky.sun_disc = False
+        sky.sun_elevation = math.radians(v2_el(el)); sky.altitude = 200.0; sky.air_density = 1.0; sky.aerosol_density = 0.8
+        bl = N.new("ShaderNodeBackground"); bl.inputs["Strength"].default_value = V2L["sky_fill"]; L(sky.outputs[0], bl.inputs[0])
+        lp = N.new("ShaderNodeLightPath"); ms = N.new("ShaderNodeMixShader")   # diffuse light only: reflections in the black
+        nd = N.new("ShaderNodeMath"); nd.operation = "SUBTRACT"; nd.use_clamp = True   # powder coat keep the painted sky
+        nd.inputs[0].default_value = 1.0; L(lp.outputs["Is Diffuse Ray"], nd.inputs[1])
+        L(nd.outputs[0], ms.inputs[0]); L(bl.outputs[0], ms.inputs[1]); L(bg.outputs[0], ms.inputs[2])
+        L(ms.outputs[0], out.inputs[0])
+        en = V2L["sun"]; el = v2_el(el)
+    sd = bpy.data.lights.new("sun", "SUN"); sd.energy = en; sd.angle = math.radians(2.0 if not V2 else 1.2); sd.color = col
     so = bpy.data.objects.new("sun", sd); so.rotation_euler = (math.radians(90 - el), 0, math.radians(-30))
     sc.collection.objects.link(so)
     return h0
@@ -574,13 +674,22 @@ def _pose_all(S, f):
         PRP.pose(S["props"], f)
         c = S["props"]["car"]
         if c: PRP.pose_car(c, f, S["car_t"][0], S["car_t"][1], 12.0, 0.15)
-    place_camera(S["cam"], sh, u)
-    l0, t0 = Vector(sh[5][0][1]), Vector(sh[5][0][2])
-    fw = (t0 - l0); fw.z = 0; fw = fw.normalized() if fw.length > 1e-6 else Vector((0, 1, 0))
     el, az_rel = S["sun"]
+    if V2:
+        place_camera_v2(S["cam"], sh, u, f)
+        x = sh[7] if len(sh) > 7 and sh[7] else {}
+        az_rel = x.get("sun", 145.0) * S.get("sun_side", 1)
+        l0, t0, _, _ = spline_keys(sh[5], 0.5)          # sun fixed per shot, set from the middle of the move
+    else:
+        place_camera(S["cam"], sh, u)
+        l0, t0 = Vector(sh[5][0][1]), Vector(sh[5][0][2])
+    fw = (t0 - l0); fw.z = 0; fw = fw.normalized() if fw.length > 1e-6 else Vector((0, 1, 0))
     src = Quaternion((0, 0, 1), math.radians(az_rel)) @ fw
     d = -src; az = math.atan2(-d.x, d.y)
     bpy.data.objects["sun"].rotation_euler = (math.radians(90 - el), 0, az)
+    if V2:
+        sky = bpy.context.scene.world.node_tree.nodes.get("SKY_LIGHT")
+        if sky is not None: sky.sun_rotation = math.atan2(src.x, src.y) % (2 * math.pi)
     return sh[0]
 
 
@@ -626,7 +735,11 @@ def build(spec, w, h, spp):
     sc.cycles.samples = spp; sc.cycles.use_denoising = True
     sc.cycles.max_bounces = 8; sc.cycles.transmission_bounces = 8
     sc.render.resolution_x, sc.render.resolution_y = w, h; sc.render.fps = FPS
+    global V2
+    V2 = spec.get("v", 1) == 2
     sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Punchy"; sc.view_settings.exposure = LOOKS[look]["exp"]
+    if V2:
+        sc.view_settings.look = V2L["look"]; sc.view_settings.exposure = V2L["exp"] + spec.get("exp_adj", 0.0)
     sc.render.image_settings.file_format = "PNG"
     bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"
     sc.render.use_motion_blur = MBLUR; sc.render.motion_blur_shutter = 0.5
@@ -648,7 +761,7 @@ def build(spec, w, h, spp):
         import garden
         cams = []
         for sh in spec["shots"]:
-            for kk in (sh[5][0], sh[5][-1]):
+            for kk in sh[5]:
                 loc, tgt = Vector(kk[1]), Vector(kk[2]); cams.append(loc)
                 if sh[6]:
                     for sg in (-0.5, 0.5):
@@ -659,7 +772,7 @@ def build(spec, w, h, spp):
     cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam); sc.camera = cam
     Lk = LOOKS[look]
     S = dict(items=items, pad=pad, cam=cam, lamele=lam, shots=spec["shots"], roof=spec.get("roof", "lamele"),
-             sun=(Lk["sun"][0], spec.get("sun_az", Lk["sun"][1])))
+             sun=(v2_el(Lk["sun"][0]) if V2 else Lk["sun"][0], spec.get("sun_az", Lk["sun"][1])), sun_side=spec.get("sun_side", 1))
     hp = tuple(spec.get("hide", ()))                  # a cleaner construction state (e.g. bare frame without hangers/rafters)
     if hp:
         S["hidden"] = [k for k, it in items.items()
