@@ -276,11 +276,13 @@ def chainlink(coll, x0, y0, x1, y1, color=(0.025, 0.06, 0.035)):
         FL.box("panel_post", (0.06, 0.04, 1.75), (x0 + ca * t, y0 + sa * t, GROUND_Z + 0.85), post, coll, a, 0.003)
 
 
-def house(coll, rng, cx, cy, w=11.0, d=8.5, h=6.2, rot=0.0, plaster=(0.84, 0.82, 0.77)):
-    """Polish single-family house wall: rough white plaster, dark window frames, grey tiled gable roof, plinth."""
-    wall = tex_mat("plaster", "white_plaster_rough_01", 0.9)
-    _overlay(wall, plaster, 0.30)
-    roofm = tex_mat("rooftiles", "grey_roof_tiles", 0.5)
+def house(coll, rng, cx, cy, w=11.0, d=8.5, h=6.2, rot=0.0, plaster=(0.84, 0.82, 0.77), roof="grey_roof_tiles"):
+    """Polish single-family house wall: rough white plaster, dark window frames, tiled gable roof, plinth."""
+    key = f"plaster_{plaster}"
+    wall = bpy.data.materials.get(key)
+    if wall is None:
+        wall = tex_mat(key, "white_plaster_rough_01", 0.9); _overlay(wall, plaster, 0.30)
+    roofm = bpy.data.materials.get("roof_" + roof) or tex_mat("roof_" + roof, roof, 0.5)
     frame = FL.simple("window_frame_anthracite", (0.03, 0.033, 0.036, 1), 0.4)
     glass = FL.simple("window_glass", (0.02, 0.025, 0.03, 1), 0.03, 0.0, 1.0)
     plinth = FL.simple("plinth_graphite", (0.08, 0.08, 0.085, 1), 0.8)
@@ -344,8 +346,153 @@ def bed(coll, rng, cx, cy, L=3.2, W=1.1, rot=0.0, soil=None, raised=True):
             put_mesh(me, coll, P(x, row + rng.uniform(-0.03, 0.03), GROUND_Z + hz), rng.uniform(0, 6.3), rng.uniform(0.45, 0.7), "veg")
 
 
+
+
+# ------------------------------------------------------------------------------------------------ v2 backdrops (owner 04.12.2026)
+# "the background must never be empty or look like cheap 3D": a dense, layered tree line all round (deciduous scans + young
+# conifers, several depths), neighbours' houses half hidden in it, hedges along the plot, and the premium villa set (willa).
+def treeline(coll, rng, r0=18.0, r1=46.0, n=110, gap=None, houses=3, house_arc=(35, 150)):
+    deci = variants("tree_small_02") + variants("island_tree_02"); firs = variants("fir_sapling_medium")
+    for i in range(n):
+        a = 2 * math.pi * (i + rng.uniform(-0.45, 0.45)) / n
+        if gap and abs(((a - gap[0] + math.pi) % (2 * math.pi)) - math.pi) < gap[1]: continue
+        for layer in range(2):                                   # two depths so the line never shows gaps to the horizon
+            r = rng.uniform(r0, r0 + 9) if layer == 0 else rng.uniform(r0 + 9, r1)
+            x, y = r * math.cos(a + layer * 0.02), r * math.sin(a + layer * 0.02)
+            if not _clear(x, y): continue
+            if rng.random() < 0.62:
+                me = deci[rng.integers(len(deci))]; s = rng.uniform(1.5, 2.6) * (1.0 + 0.25 * layer)
+                put_mesh(me, coll, (x, y, GROUND_Z), rng.uniform(0, 6.3), s, "tree")
+            else:
+                put_mesh(firs[rng.integers(len(firs))], coll, (x, y, GROUND_Z), rng.uniform(0, 6.3), rng.uniform(0.9, 1.5), "fir")
+    roofs = ("clay_roof_tiles_02", "grey_roof_tiles", "clay_roof_tiles_02")
+    plasters = ((0.86, 0.84, 0.78), (0.90, 0.86, 0.74), (0.80, 0.80, 0.79))
+    for k in range(houses):                                       # neighbours, behind the first row of trees
+        a = math.radians(rng.uniform(*house_arc) + 360.0 * 0) if k == 0 else math.radians(rng.uniform(*house_arc))
+        r = rng.uniform(r0 + 6, r0 + 14); x, y = r * math.cos(a), r * math.sin(a)
+        house(coll, rng, x, y, rng.uniform(9, 12), rng.uniform(8, 9.5), rng.uniform(5.6, 6.6), a - math.pi / 2 + rng.uniform(-0.25, 0.25),
+              plasters[k % 3], roofs[k % 3])
+
+
+def thuja_row(coll, rng, x0, y0, x1, y1, step=0.55, s=(0.22, 0.30)):
+    """formal conifer hedge (tuje) - the classic Polish plot boundary"""
+    firs = variants("fir_sapling_medium"); L = math.hypot(x1 - x0, y1 - y0); n = max(2, int(L / step))
+    for i in range(n + 1):
+        t = i / n; x, y = x0 + (x1 - x0) * t + rng.uniform(-0.05, 0.05), y0 + (y1 - y0) * t + rng.uniform(-0.05, 0.05)
+        if _clear(x, y): put_mesh(firs[1 + rng.integers(2)], coll, (x, y, GROUND_Z), rng.uniform(0, 6.3), rng.uniform(*s), "thuja")
+
+
+def leaf_mat():
+    m = bpy.data.materials.get("boxwood")
+    if m: return m
+    m = bpy.data.materials.new("boxwood"); m.use_nodes = True
+    nt = m.node_tree; N = nt.nodes; L = nt.links.new; b = N["Principled BSDF"]
+    tc = N.new("ShaderNodeTexCoord"); vo = N.new("ShaderNodeTexVoronoi"); vo.inputs["Scale"].default_value = 70.0
+    L(tc.outputs["Object"], vo.inputs["Vector"])
+    cr = N.new("ShaderNodeValToRGB"); cr.color_ramp.elements[0].color = (0.012, 0.045, 0.008, 1); cr.color_ramp.elements[1].color = (0.075, 0.17, 0.03, 1)
+    L(vo.outputs["Distance"], cr.inputs[0]); L(cr.outputs[0], b.inputs["Base Color"])
+    bp = N.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.8; L(vo.outputs["Distance"], bp.inputs["Height"]); L(bp.outputs[0], b.inputs["Normal"])
+    b.inputs["Roughness"].default_value = 0.55; b.inputs["Subsurface Weight"].default_value = 0.08
+    return m
+
+
+def boxwood(coll, rng, x, y, r=0.32):
+    """clipped boxwood ball (kula bukszpanu): displaced sphere with a fine leaf shader"""
+    if not _clear(x, y): return
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=r, location=(x, y, GROUND_Z + r * 0.85))
+    o = bpy.context.active_object; o.name = "boxwood"; o.data.materials.append(leaf_mat())
+    tx = bpy.data.textures.get("bw_noise") or bpy.data.textures.new("bw_noise", "CLOUDS")
+    tx.noise_scale = 0.08
+    d = o.modifiers.new("d", "DISPLACE"); d.texture = tx; d.strength = r * 0.12; d.mid_level = 0.5
+    o.scale = (1, 1, rng.uniform(0.85, 1.0)); o.rotation_euler = (0, 0, rng.uniform(0, 6.3))
+    for pp in o.data.polygons: pp.use_smooth = True
+    FL.link(o, coll)
+
+
+def ornamental_grass(coll, rng, x, y, s=3.2):
+    if not _clear(x, y): return
+    t = variants("grass_medium_01")[:4]
+    put_mesh(t[rng.integers(len(t))], coll, (x, y, GROUND_Z), rng.uniform(0, 6.3), s * rng.uniform(0.85, 1.15), "miscanthus")
+
+
+def water_mat():
+    m = bpy.data.materials.new("pool_water"); m.use_nodes = True
+    nt = m.node_tree; N = nt.nodes; L = nt.links.new; b = N["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (0.02, 0.30, 0.36, 1); b.inputs["Roughness"].default_value = 0.03
+    b.inputs["Specular IOR Level"].default_value = 0.9; b.inputs["Coat Weight"].default_value = 0.6; b.inputs["Coat Roughness"].default_value = 0.0
+    tc = N.new("ShaderNodeTexCoord"); nz = N.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 2.2; nz.inputs["Detail"].default_value = 4.0
+    L(tc.outputs["Object"], nz.inputs["Vector"]); bp = N.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.12
+    L(nz.outputs["Fac"], bp.inputs["Height"]); L(bp.outputs[0], b.inputs["Normal"]); L(bp.outputs[0], b.inputs["Coat Normal"])
+    return m
+
+
+def villa(coll, rng, cx=-1.0, front_y=5.4):
+    """modern Polish villa (premium new build): ground-floor glass box with slim anthracite frames, larch cladding, white render
+    upper volume cantilevered over the terrace, flat roofs with thin attic coping.  Facade faces -y (the cameras)."""
+    render = tex_mat("render_white", "white_plaster_02", 0.7); _overlay(render, (0.93, 0.92, 0.89), 0.65)
+    clad = tex_mat("larch_cladding", "wood_floor_deck", 0.55, tint=(0.66, 0.58, 0.52))
+    alu = FL.simple("alu_anthracite", (0.022, 0.024, 0.027, 1), 0.35, 0.5)
+    glass = FL.simple("villa_glass", (0.30, 0.36, 0.38, 1), 0.0, 0.0, 0.5)      # tinted glazing: sky reflections + a dim room
+    gb = glass.node_tree.nodes["Principled BSDF"]; gb.inputs["Transmission Weight"].default_value = 0.75; gb.inputs["IOR"].default_value = 1.5
+    inside = FL.simple("villa_inside", (0.20, 0.17, 0.14, 1), 0.85)
+    plinth = FL.simple("plinth_graphite", (0.08, 0.08, 0.085, 1), 0.8)
+    W, D, H = 16.0, 9.0, 3.2; cy = front_y + D / 2; z0 = GROUND_Z
+    FL.box("villa_gf", (W, D, H), (cx, cy, z0 + H / 2), render, coll, 0.0, 0.01)
+    FL.box("villa_plinth", (W + 0.02, D + 0.02, 0.18), (cx, cy, z0 + 0.09), plinth, coll, 0.0, 0.003)
+    # glass front: 4 tall sliding panels in the middle, room interior behind them (soft warm, not a black hole)
+    gx0, gx1 = cx - 4.6, cx + 4.6; FL.box("villa_room", (gx1 - gx0, 2.2, H - 0.4), ((gx0 + gx1) / 2, front_y + 1.2, z0 + 1.6), inside, coll, 0.0, 0.0)
+    FL.box("villa_glass", (gx1 - gx0, 0.03, H - 0.5), ((gx0 + gx1) / 2, front_y - 0.005, z0 + 0.2 + (H - 0.5) / 2), glass, coll, 0.0, 0.0)
+    for k in range(5):
+        x = gx0 + k * (gx1 - gx0) / 4
+        FL.box("villa_mullion", (0.07, 0.10, H - 0.45), (x, front_y - 0.03, z0 + 0.18 + (H - 0.45) / 2), alu, coll, 0.0, 0.002)
+    for z in (z0 + 0.18, z0 + H - 0.27):
+        FL.box("villa_transom", (gx1 - gx0 + 0.07, 0.10, 0.07), ((gx0 + gx1) / 2, front_y - 0.03, z), alu, coll, 0.0, 0.002)
+    # cladding block left of the glass, a tall slot window right
+    FL.box("villa_clad", (W / 2 - 4.6 - 0.2, 0.06, H - 0.2), ((cx - W / 2 + gx0) / 2, front_y - 0.03, z0 + H / 2 + 0.05), clad, coll, 0.0, 0.002)
+    FL.box("villa_slot", (0.9, 0.05, 2.4), (cx + 6.3, front_y - 0.02, z0 + 1.45), glass, coll, 0.0, 0.0)
+    FL.box("villa_slotf", (1.0, 0.04, 2.5), (cx + 6.3, front_y - 0.01, z0 + 1.45), alu, coll, 0.0, 0.002)
+    # upper floor, cantilevered 1.2 m towards the terrace, ribbon window
+    U = (11.0, D + 1.2, 3.0); ux = cx + 2.2
+    FL.box("villa_up", U, (ux, cy - 0.6, z0 + H + U[2] / 2), render, coll, 0.0, 0.01)
+    FL.box("villa_ribbon_f", (7.2, 0.06, 1.5), (ux + 0.6, front_y - 1.2 - 0.03, z0 + H + 1.45), alu, coll, 0.0, 0.002)
+    FL.box("villa_ribbon", (7.0, 0.07, 1.36), (ux + 0.6, front_y - 1.2 - 0.04, z0 + H + 1.45), glass, coll, 0.0, 0.0)
+    FL.box("villa_soffit", (U[0], 1.2, 0.04), (ux, front_y - 0.6, z0 + H + 0.02), clad, coll, 0.0, 0.0)
+    for (bx, by, bw, bd, bz) in ((cx, cy, W, D, z0 + H), (ux, cy - 0.6, U[0], U[1], z0 + H + U[2])):
+        FL.box("villa_coping", (bw + 0.06, bd + 0.06, 0.08), (bx, by, bz + 0.04), alu, coll, 0.0, 0.003)
+
+
+def build_willa(coll, rng, flip):
+    """premium set for the 'studio' slot: villa, large-format terrace, pool, clipped boxwood, ornamental grass, trees, hedges"""
+    terr = tex_mat("terrace_tiles", "large_floor_tiles_02", 0.42, tint=(1.0, 0.97, 0.92))
+    FL.box("terrace", (8.9, 10.0, 0.14), (-2.05, 0.4, GROUND_Z + 0.07), terr, coll, 0.0, 0.004)          # x -6.5..2.4, y -4.6..5.4
+    villa(coll, rng, -1.0, 5.4)
+    cope = tex_mat("pool_coping", "large_grey_tiles", 0.5, tint=(1.0, 0.98, 0.95))
+    px0, px1, py0, py1 = 7.6, 11.8, -4.8, 4.4                                                     # pool right of the kit area
+    for (bx, by, sx, sy) in (((px0 + px1) / 2, py0 - 0.2, px1 - px0 + 0.8, 0.4), ((px0 + px1) / 2, py1 + 0.2, px1 - px0 + 0.8, 0.4),
+                             (px0 - 0.2, (py0 + py1) / 2, 0.4, py1 - py0), (px1 + 0.2, (py0 + py1) / 2, 0.4, py1 - py0)):
+        FL.box("coping", (sx, sy, 0.10), (bx, by, GROUND_Z + 0.05), cope, coll, 0.0, 0.006)
+    FL.box("pool_water", (px1 - px0, py1 - py0, 0.06), ((px0 + px1) / 2, (py0 + py1) / 2, GROUND_Z + 0.04), water_mat(), coll, 0.0, 0.0)
+    FL.box("pool_deck", (3.2, py1 - py0 + 0.8, 0.10), (px1 + 2.0, (py0 + py1) / 2, GROUND_Z + 0.05), terr, coll, 0.0, 0.004)
+    # planting: west bed with grasses + boxwood, boxwood line along the terrace front, two trees, conifer hedges round the plot
+    soil = tex_mat("bark_mulch", "wood_chip_path", 0.8)
+    FL.box("bed_w", (1.8, 10.0, 0.05), (-7.45, 0.4, GROUND_Z + 0.025), soil, coll, 0.0, 0.01)
+    for i in range(9):
+        y = -4.2 + i * 1.12
+        ornamental_grass(coll, rng, -7.75 + rng.uniform(-0.15, 0.15), y + rng.uniform(-0.2, 0.2), 3.4)
+        boxwood(coll, rng, -7.05, y + 0.56, rng.uniform(0.26, 0.36))
+    for i in range(4):
+        boxwood(coll, rng, -5.6 + i * 1.6, 6.0 + 0 * i, 0.30)
+    deci = variants("tree_small_02"); isl = variants("island_tree_02")
+    put_mesh(deci[0], coll, (-10.8, -2.5, GROUND_Z), 1.1, 1.45, "tree"); put_mesh(isl[0], coll, (14.6, 6.5, GROUND_Z), 0.4, 1.4, "tree")
+    put_mesh(deci[0], coll, (-11.5, 7.5, GROUND_Z), 2.9, 1.7, "tree")
+    thuja_row(coll, rng, -13.5, -15.0, -13.5, 12.0); thuja_row(coll, rng, 16.5, -15.0, 16.5, 12.0); thuja_row(coll, rng, -13.5, 13.5, 16.5, 13.5)
+    for i in range(10): shrub(coll, rng, -12.4 + rng.uniform(-0.3, 0.3), -12 + i * 2.4, 1.1)
+    scatter_grass(coll, rng, 2.0, 15.0, 3200, avoid=[(-8.4, 2.4, -4.6, 14.5), (px0 - 0.4, px1 + 3.7, py0 - 0.4, py1 + 0.4)])
+    treeline(coll, rng, 20.0, 48.0, 120, houses=3, house_arc=(30, 150))
+
+
 # ------------------------------------------------------------------------------------------------ kinds
-def build(kind, seed, haze=(0.80, 0.86, 0.95), cams=()):
+def build(kind, seed, haze=(0.80, 0.86, 0.95), cams=(), v2=False):
     rng = np.random.default_rng(seed)
     CAMS[:] = [(c[0], c[1]) for c in cams]
     coll = FL.collection("GARDEN")
@@ -354,7 +501,12 @@ def build(kind, seed, haze=(0.80, 0.86, 0.95), cams=()):
     ground = bpy.data.objects.new("ground", FL.mesh_from_arrays("ground", np.array([[-300, -300, 0], [300, -300, 0], [300, 300, 0], [-300, 300, 0]]), [[0, 1, 2, 3]]))
     ground.location = (0, 0, GROUND_Z); coll.objects.link(ground); ground.data.materials.append(lawn_mat(haze))
     flip = 1 if rng.random() < 0.5 else -1                    # mirror the layout left/right
-    if kind == "ogrod":
+    ring = tree_ring                                          # v2 backdrops: dense tree line + neighbours instead of the sparse ring
+    if v2:
+        ring = lambda c, r, n=26, r0=24.0, r1=58.0, gap=None: treeline(c, r, 20.0, 48.0, 110, gap=gap, houses=2 if kind == "podworko" else 3)
+    if kind == "willa":
+        build_willa(coll, rng, flip)
+    elif kind == "ogrod":
         fence = plank_mat("fence_graphite", (0.12, 0.11, 0.10), 0.7)
         slat_fence(coll, fence, -13, 11, 13, 11, 1.7); slat_fence(coll, fence, 13 * flip, -12, 13 * flip, 11, 1.7)
         soil = tex_mat("bark_mulch", "wood_chip_path", 0.8)
@@ -369,7 +521,7 @@ def build(kind, seed, haze=(0.80, 0.86, 0.95), cams=()):
         for i in range(3): put_group("planter_pot_clay", coll, (2.6 * flip + i * 0.35, 4.2, GROUND_Z), rng.uniform(0, 6), rng.uniform(1.2, 1.8))
         avoid = [(-13, 13, 8.4, 12.5)]
         scatter_grass(coll, rng, 2.0, 15.0, 4200, avoid=avoid)
-        tree_ring(coll, rng, 24, 22, 55)
+        ring(coll, rng, 24, 22, 55)
     elif kind == "podworko":
         house(coll, rng, 0.0, 9.6, 12.0, 8.0, 6.2, 0.0)
         grav = tex_mat("gravel", "gravel_floor_02", 0.7)
@@ -383,7 +535,7 @@ def build(kind, seed, haze=(0.80, 0.86, 0.95), cams=()):
         put_mesh(variants("fir_sapling_medium")[0], coll, (-8.0 * flip, -4.0, GROUND_Z), 2.0, 0.8, "spruce")
         put_group("watering_can_metal_01", coll, (-3.2 * flip, 4.4, GROUND_Z), 0.7, 1.0)
         scatter_grass(coll, rng, 2.0, 14.0, 3000, avoid=[(-6.5, 6.5, 4.3, 14), (5.0 * flip - 2.3, 5.0 * flip + 11, -9, 5.5)])
-        tree_ring(coll, rng, 22, 22, 55, gap=(math.pi / 2, 0.35))
+        ring(coll, rng, 22, 22, 55, gap=(math.pi / 2, 0.35))
     elif kind == "dzialka":
         soil = tex_mat("soil", "farm_soil", 0.6)
         chainlink(coll, -11, 10.5, 11, 10.5); chainlink(coll, -11 * flip, -11, -11 * flip, 10.5); chainlink(coll, 11 * flip, -11, 11 * flip, 10.5)
@@ -397,7 +549,7 @@ def build(kind, seed, haze=(0.80, 0.86, 0.95), cams=()):
         put_group("stone_fire_pit", coll, (-6.2 * flip, -6.0, GROUND_Z), 0.0, 1.0)
         for i in range(7): shrub(coll, rng, -10.2 * flip, -9 + i * 2.6, 0.9)
         scatter_grass(coll, rng, 2.0, 14.0, 3600, avoid=[(-9.8, -0.4, 6.2, 7.8) if flip > 0 else (0.4, 9.8, 6.2, 7.8), (4.8 * flip - 2, 4.8 * flip + 3.5, 5.6, 8.8)])
-        tree_ring(coll, rng, 26, 20, 52)
+        ring(coll, rng, 26, 20, 52)
     lc_ = bpy.context.view_layer.layer_collection.children.get("PH_LIBRARY")
     if lc_ is not None: lc_.exclude = True
     return dict(kind=kind, flip=flip)

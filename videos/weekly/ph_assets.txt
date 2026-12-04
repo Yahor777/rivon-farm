@@ -24,3 +24,10 @@ texture white_plaster_rough_01
 texture grey_roof_tiles
 texture rectangular_paving
 texture wood_chip_path
+# v2 (04.12.2026): premium backdrops - villa set, dense tree line, hedges, ornamental planting
+model island_tree_02
+texture large_floor_tiles_02
+texture white_plaster_02
+texture wood_floor_deck
+texture clay_roof_tiles_02
+texture large_grey_tiles

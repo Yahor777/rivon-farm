@@ -32,7 +32,7 @@ LOOKS = {
     "poranek":  dict(sky=((0.88, 0.90, 0.94), (0.62, 0.74, 0.90), (0.20, 0.38, 0.72)), cov=(0.56, 0.70), cloud_off=(0.47, 0.33), sun=(24, -60, 6.8, (1.0, 0.91, 0.80)), exp=0.28),
 }
 V2 = False                     # set by build() from spec["v"] == 2
-V2L = dict(sky_cam=0.95, sky_fill=0.15, sun=6.2, exp=0.35, look="AgX - Punchy", fill=0.0)
+V2L = dict(sky_cam=0.16, sky_fill=0.13, cloud=1.25, sun=7.0, sun_col=(1.0, 0.87, 0.72), exp=0.30, look="AgX - Punchy", wb=6900.0)
 import os as _os
 if _os.environ.get("RIVON_V2L"): V2L.update(json.loads(_os.environ["RIVON_V2L"]))      # tuning only
 
@@ -204,17 +204,25 @@ def setup_world(look):
     L(bg.outputs[0], out.inputs[0])
     el, _, en, col = Lk["sun"]
     if V2:
-        # v2 light: what the camera sees stays the painted sky (no HDRI), but everything is LIT by a physical sky
-        # (multiple scattering, no sun disc) whose sun follows the lamp -> correct blue fill in the shadows, bright and clean.
-        bg.inputs["Strength"].default_value = V2L["sky_cam"]
+        # v2 light (owner 04.12: brighter, warmer, richer): one physical sky (multiple scattering, no sun disc, its sun follows
+        # the lamp) lights the scene AND is what the camera sees, with the series' procedural cumulus on top (warm white tops,
+        # soft blue-grey undersides).  No HDRI.  Diffuse fill and the visible/glossy sky have separate strengths.
         sky = N.new("ShaderNodeTexSky"); sky.name = "SKY_LIGHT"; sky.sky_type = "MULTIPLE_SCATTERING"; sky.sun_disc = False
-        sky.sun_elevation = math.radians(v2_el(el)); sky.altitude = 200.0; sky.air_density = 1.0; sky.aerosol_density = 0.8
+        sky.sun_elevation = math.radians(v2_el(el)); sky.altitude = 120.0; sky.air_density = 1.0; sky.aerosol_density = 0.6
+        sc_ = N.new("ShaderNodeVectorMath"); sc_.operation = "SCALE"; sc_.inputs["Scale"].default_value = V2L["sky_cam"]
+        L(sky.outputs[0], sc_.inputs[0])
+        for lk in list(nt.links):
+            if lk.to_socket == mix.inputs[6]: nt.links.remove(lk)
+        L(sc_.outputs[0], mix.inputs[6])
+        ck = V2L["cloud"]
+        sh.color_ramp.elements[0].color = (1.0 * ck, 0.975 * ck, 0.94 * ck, 1); sh.color_ramp.elements[1].color = (0.60 * ck, 0.65 * ck, 0.74 * ck, 1)
+        cov.color_ramp.elements[0].position = Lk["cov"][0] + 0.03; cov.color_ramp.elements[1].position = Lk["cov"][1] + 0.01
+        bg.inputs["Strength"].default_value = 1.0
         bl = N.new("ShaderNodeBackground"); bl.inputs["Strength"].default_value = V2L["sky_fill"]; L(sky.outputs[0], bl.inputs[0])
-        lp = N.new("ShaderNodeLightPath"); ms = N.new("ShaderNodeMixShader")   # diffuse light only: reflections in the black
-        nd = N.new("ShaderNodeMath"); nd.operation = "SUBTRACT"; nd.use_clamp = True   # powder coat keep the painted sky
-        nd.inputs[0].default_value = 1.0; L(lp.outputs["Is Diffuse Ray"], nd.inputs[1])
-        L(nd.outputs[0], ms.inputs[0]); L(bl.outputs[0], ms.inputs[1]); L(bg.outputs[0], ms.inputs[2])
+        lp = N.new("ShaderNodeLightPath"); ms = N.new("ShaderNodeMixShader")
+        L(lp.outputs["Is Diffuse Ray"], ms.inputs[0]); L(bg.outputs[0], ms.inputs[1]); L(bl.outputs[0], ms.inputs[2])
         L(ms.outputs[0], out.inputs[0])
+        col = V2L["sun_col"]
         en = V2L["sun"]; el = v2_el(el)
     sd = bpy.data.lights.new("sun", "SUN"); sd.energy = en; sd.angle = math.radians(2.0 if not V2 else 1.2); sd.color = col
     so = bpy.data.objects.new("sun", sd); so.rotation_euler = (math.radians(90 - el), 0, math.radians(-30))
@@ -740,6 +748,8 @@ def build(spec, w, h, spp):
     sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Punchy"; sc.view_settings.exposure = LOOKS[look]["exp"]
     if V2:
         sc.view_settings.look = V2L["look"]; sc.view_settings.exposure = V2L["exp"] + spec.get("exp_adj", 0.0)
+        if V2L.get("wb"):                                   # warm grade: treat the scene as if lit by a bluer white -> warmer image
+            sc.view_settings.use_white_balance = True; sc.view_settings.white_balance_temperature = V2L["wb"]
     sc.render.image_settings.file_format = "PNG"
     bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"
     sc.render.use_motion_blur = MBLUR; sc.render.motion_blur_shutter = 0.5
@@ -766,7 +776,7 @@ def build(spec, w, h, spp):
                 if sh[6]:
                     for sg in (-0.5, 0.5):
                         r = Matrix.Rotation(math.radians(sh[6]) * sg, 3, "Z") @ (loc - tgt); cams.append(tgt + r)
-        garden.build(env["kind"], env["seed"], horizon, cams)
+        garden.build(env["kind"], env["seed"], V2L.get("haze", horizon) if V2 else horizon, cams, v2=V2)
     bpy.context.view_layer.update()
     cd = bpy.data.cameras.new("cam"); cd.sensor_width = 36; cd.clip_start = 0.01; cd.clip_end = 600
     cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam); sc.camera = cam

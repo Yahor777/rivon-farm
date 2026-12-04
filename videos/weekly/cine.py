@@ -83,12 +83,12 @@ SHOTS = {
 }
 
 CUTS = {
-    "pilot_studio": dict(id="pv001", title="Cała pergola", genre="montaz", variant="calosc", look="blekit", pad="kostka", wood="modrzew",
-                         roof="lamele", cut=[("kit_drone_top", 1.5), ("stopa_macro", 1.2), ("nuts_rack", 1.3), ("posts_tele", 1.8), ("post_crane", 1.6),
+    "pilot_studio": dict(id="pv003", title="Cała pergola", genre="montaz", variant="calosc", look="blekit", pad="granit", wood="modrzew",
+                         roof="lamele", env=dict(kind="willa", seed=3301), cut=[("kit_drone_top", 1.5), ("stopa_macro", 1.2), ("nuts_rack", 1.3), ("posts_tele", 1.8), ("post_crane", 1.6),
                                             ("corner_orbit", 2.2), ("lift_worm", 1.3), ("mocow_drone_top", 1.6), ("mocow_slider", 1.5),
                                             ("rafters_tele", 1.8), ("lamele_crane", 2.2), ("hero_low", 2.4)]),
-    "pilot_garden": dict(id="pv002", title="Trojak 3D z bliska · podwórko", genre="makro", variant="trojak", look="cumulus", pad="granit",
-                         wood="sosna", roof="none", env=dict(kind="podworko", seed=2202), exp_adj=0.15,
+    "pilot_garden": dict(id="pv004", title="Trojak 3D z bliska · podwórko", genre="makro", variant="trojak", look="cumulus", pad="granit",
+                         wood="sosna", roof="none", env=dict(kind="podworko", seed=2202),
                          cut=[("est_drone", 2.6), ("join_tele", 2.0), ("lift_side", 1.5), ("trojak_rack", 1.9), ("corner_top", 1.3), ("ex_corner_crane", 5.0)],
                          explode=dict(move={"TROJAK": [0, 0, 0.42], "BEAM": [0, 0, 0.42], "MOCOW": [0, 0, 0.42]},
                                       parts=["TROJAK_C1", "TROJAK_C2", "TROJAK_C3", "TROJAK_C4"], amp=1.5)),
