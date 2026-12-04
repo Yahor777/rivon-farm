@@ -1,5 +1,5 @@
 {
- "next": 7,
+ "next": 10,
  "started": {
   "ep001": {
    "n": 1,
@@ -42,6 +42,30 @@
    "title": "Trojak 3D z bliska · podwórko",
    "env": "podworko",
    "date": "2026-12-03"
+  },
+  "ep007": {
+   "n": 7,
+   "genre": "zastosowanie",
+   "variant": "jadalnia",
+   "title": "Jadalnia w ogrodzie",
+   "env": "studio",
+   "date": "2026-12-04"
+  },
+  "ep008": {
+   "n": 8,
+   "genre": "makro",
+   "variant": "wezel",
+   "title": "Cały węzeł RIVON · działka",
+   "env": "dzialka",
+   "date": "2026-12-04"
+  },
+  "ep009": {
+   "n": 9,
+   "genre": "zastosowanie",
+   "variant": "jadalnia",
+   "title": "Jadalnia w ogrodzie · ogród",
+   "env": "ogrod",
+   "date": "2026-12-04"
   }
  },
  "delivered": {
