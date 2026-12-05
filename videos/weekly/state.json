@@ -1,5 +1,5 @@
 {
- "next": 10,
+ "next": 13,
  "started": {
   "ep001": {
    "n": 1,
@@ -66,6 +66,30 @@
    "title": "Jadalnia w ogrodzie · ogród",
    "env": "ogrod",
    "date": "2026-12-04"
+  },
+  "ep010": {
+   "n": 10,
+   "genre": "makro",
+   "variant": "trojak",
+   "title": "Trojak 3D z bliska",
+   "env": "studio",
+   "date": "2026-12-05"
+  },
+  "ep011": {
+   "n": 11,
+   "genre": "montaz",
+   "variant": "dach",
+   "title": "Krokwie i lamele · podwórko",
+   "env": "podworko",
+   "date": "2026-12-05"
+  },
+  "ep012": {
+   "n": 12,
+   "genre": "montaz",
+   "variant": "fundament",
+   "title": "Fundament i słupy · działka",
+   "env": "dzialka",
+   "date": "2026-12-05"
   }
  },
  "delivered": {
