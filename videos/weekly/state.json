@@ -1,5 +1,5 @@
 {
- "next": 13,
+ "next": 16,
  "started": {
   "ep001": {
    "n": 1,
@@ -90,6 +90,30 @@
    "title": "Fundament i słupy · działka",
    "env": "dzialka",
    "date": "2026-12-05"
+  },
+  "ep013": {
+   "n": 13,
+   "genre": "montaz",
+   "variant": "dach",
+   "title": "Krokwie i lamele",
+   "env": "studio",
+   "date": "2026-12-06"
+  },
+  "ep014": {
+   "n": 14,
+   "genre": "makro",
+   "variant": "mocowanie",
+   "title": "Mocowanie belek z bliska · ogród",
+   "env": "ogrod",
+   "date": "2026-12-06"
+  },
+  "ep015": {
+   "n": 15,
+   "genre": "makro",
+   "variant": "stopa",
+   "title": "Stopa z bliska · podwórko",
+   "env": "podworko",
+   "date": "2026-12-06"
   }
  },
  "delivered": {
@@ -101,7 +125,10 @@
   "ep006": "2026-12-04",
   "ep007": "2026-12-04",
   "ep008": "2026-12-04",
-  "ep009": "2026-12-04"
+  "ep009": "2026-12-04",
+  "ep010": "2026-12-06",
+  "ep011": "2026-12-06",
+  "ep012": "2026-12-06"
  },
  "retries": {
   "ep001": 1,
