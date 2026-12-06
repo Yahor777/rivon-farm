@@ -36,5 +36,8 @@ Look (sky, sun), paving and timber tone rotate on their own cycles; second lap o
    20 runners render JPEG frames into `frames/epNNN-PP` (resumable), then `finalize` makes the MP4 and publishes
    release `weekly-epNNN` + branch `out/epNNN` (RIVON_epNNN.mp4, cover.jpg, spec.json) and deletes the frame branches.
    One episode takes about 2-3 hours.
+   IMPORTANT: cut `weekly/epNNN` from the main commit that already contains `specs/epNNN.json` (after the push in step 1),
+   e.g. `git fetch origin main && git checkout -B weekly/epNNN FETCH_HEAD` and check `git ls-tree HEAD videos/weekly/specs/epNNN.json`.
+   Otherwise every render job dies in 20 s with `jq: ... specs/epNNN.json: No such file` (happened on 05.12 and 06.12).
 3. If `finalize` failed with missing frames: push an empty commit to `weekly/epNNN` again (rendering resumes from the frame branches).
 4. Delivery: fetch `out/epNNN`, check a contact sheet of the MP4, copy to `~/Movies/RIVON/` on the MacBook, push notification.
