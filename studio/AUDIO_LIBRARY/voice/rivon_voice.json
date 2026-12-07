@@ -23,7 +23,7 @@
   "words_per_min": 145,
   "loudness": "-16.3 LUFS, TP -1.5 dBFS"
  },
- "status": "v3 sent to owner 07.12",
+ "status": "APPROVED by owner 07.12.2026 17:35 (v3: «это уже хорошо») — use this method for all voiced videos",
  "labeling": "synthetic voice: label as AI audio on TikTok and Meta; see RESEARCH/licenses_and_stack.md",
  "style": {
   "how": "emotion comes from the live prompt clip, not from text instructions (style prefixes caused artifacts, odd pauses and wrong emphasis — owner 07.12)",
