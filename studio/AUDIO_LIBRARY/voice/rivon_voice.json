@@ -1,0 +1,17 @@
+{
+  "name": "RIVON — głos marki v1 (07.12.2026)",
+  "engine": "VoxCPM2 (OpenBMB), weights Apache-2.0, local CPU",
+  "model": "openbmb/VoxCPM2",
+  "hf_revision": "7936080b41163874f38610f46f438e2c0757f9fd",
+  "package": "voxcpm==2.0.3",
+  "origin": "voice designed from a text description (not a real person)",
+  "design_prompt": "A calm, confident Polish man in his forties, warm baritone, clear diction, measured pace, like an experienced carpenter explaining something to a friend",
+  "design_seed": 1,
+  "reference_wav": "rivon_voice_ref_16k.wav",
+  "reference_text": "Zanim zamówisz drewno na pergolę, zadaj sprzedawcy trzy proste pytania.",
+  "mode": "ultimate cloning: prompt_wav_path = reference_wav_path = reference_wav, prompt_text = reference_text",
+  "params": {"cfg_value": 2.0, "inference_timesteps": 10, "seed": 1, "one_sentence_per_call": true},
+  "measured_test_07_12": {"wer_whisper_large_v3_turbo": 0.045, "speaker_cosine_vs_ref": "0.898-0.936", "f0_median_hz": 96.9, "words_per_min": 145, "loudness": "-16.3 LUFS, TP -1.5 dBFS"},
+  "status": "test — owner has not listened yet",
+  "labeling": "synthetic voice: label as AI audio on TikTok and Meta; see RESEARCH/licenses_and_stack.md"
+}

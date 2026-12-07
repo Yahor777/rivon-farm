@@ -1,8 +1,17 @@
 import sys, json, time, soundfile as sf, torch
-torch.set_num_threads(max(1, __import__("os").cpu_count()))
+torch.set_num_threads(2)
 from voxcpm import VoxCPM
+import torch.nn as nn
+_lsd = nn.Module.load_state_dict
+def _lsd_assign(self, sd, strict=True, assign=False):
+    # keep safetensors tensors memory-mapped instead of copying 4.6 GB into anonymous RAM
+    return _lsd(self, sd, strict=strict, assign=True)
+nn.Module.load_state_dict = _lsd_assign
 jobs = json.loads(open(sys.argv[1]).read())
+torch.set_default_dtype(torch.bfloat16)  # build 2B model directly in bf16 (fp32 build needs ~8 GB RAM)
 t = time.time(); m = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False, optimize=False, device="cpu")
+torch.set_default_dtype(torch.float32)
+import gc, ctypes; gc.collect(); ctypes.CDLL("libc.so.6").malloc_trim(0)
 print("load", round(time.time() - t, 1), flush=True)
 for j in jobs:
     torch.manual_seed(j.get("seed", 0)); t = time.time()
