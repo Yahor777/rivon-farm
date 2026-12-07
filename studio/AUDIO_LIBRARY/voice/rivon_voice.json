@@ -9,7 +9,7 @@
  "design_seed": 1,
  "reference_wav": "rivon_voice_ref_16k.wav",
  "reference_text": "Zanim zamówisz drewno na pergolę, zadaj sprzedawcy trzy proste pytania.",
- "mode": "controllable cloning: reference_wav_path = reference_wav, style prefix in parentheses before each sentence",
+ "mode": "continuation (ultimate) cloning by meaning blocks: prompt_wav_path = rivon_voice_prompt_live_16k.wav + prompt_text from rivon_voice_prompt_live.json (lively but natural delivery), reference_wav_path = rivon_voice_ref_16k.wav (timbre anchor); NO style prefixes in text",
  "params": {
   "cfg_value": 2.0,
   "inference_timesteps": 10,
@@ -23,23 +23,12 @@
   "words_per_min": 145,
   "loudness": "-16.3 LUFS, TP -1.5 dBFS"
  },
- "status": "v2 sent to owner 07.12 (more expressive per his feedback)",
+ "status": "v3 sent to owner 07.12",
  "labeling": "synthetic voice: label as AI audio on TikTok and Meta; see RESEARCH/licenses_and_stack.md",
  "style": {
-  "default_variants": {
-   "B": "confident and friendly, speaking with conviction, short thoughtful pauses",
-   "C": "slightly more energetic and lively, genuinely interested, warm smile in the voice",
-   "A": "warm and engaged, natural emphasis on key words, conversational"
-  },
-  "procedure": "per sentence generate B and C (seed 1; +seeds 2–3 if a take fails), pick the take with highest F0 variability (expr.py, capped at 3.8 st) among takes with no real Whisper errors, speaker similarity >= 0.86 and 115–185 wpm",
-  "owner_feedback_07_12": "v1 too plain and unemotional; wants more emotion but not over the top",
-  "target": "F0 sd ~3.0–3.6 semitones on the whole voiceover (v1 2.75 → v2 3.56), range ~9–11 st"
- },
- "gaps_s": {
-  "after_hook": 0.55,
-  "after_question": 0.25,
-  "after_point": 0.6,
-  "end": 0.3
+  "how": "emotion comes from the live prompt clip, not from text instructions (style prefixes caused artifacts, odd pauses and wrong emphasis — owner 07.12)",
+  "emphasis": "build each sentence so the key word is at the END of the phrase (Polish sentence stress); questions as separate short sentences",
+  "takes": "3 seeds per block; choose: no real Whisper errors (homophones excluded), min word confidence >= 0.8, no odd_pauses, no level_jumps inside, speaker cos >= 0.86, 120–170 wpm; correct pronunciation of key words beats all other metrics"
  },
  "known_issues": [
   "sentence-initial 'Drugie:' is often misread as 'Jogi/Żugi' → write 'Drugie pytanie:' and always check",
@@ -52,5 +41,24 @@
   "f0_range_st": 10.16,
   "words_per_min": 134,
   "loudness": "-16.4 LUFS, TP -1.5"
+ },
+ "blocks": "2–3 sentences (one thought, 4–8 s) per call; never single isolated sentences (breaks intonation); never > ~8 s (RAM)",
+ "assembly": {
+  "gaps_between_blocks_s": "0.30–0.38 (no gap > 0.4)",
+  "level_match": "RMS of voiced frames per block",
+  "mastering": "high-pass 70 Hz, gain to -16 LUFS, alimiter 0.79 — NO compressor/loudnorm-dynamic (they added level jumps)"
+ },
+ "owner_feedback": [
+  "07.12 v1: too plain, no emotion",
+  "07.12 v2: more emotion but artifacts, strange pauses, wrong emphasis → v3 method above"
+ ],
+ "measured_test_v3_07_12": {
+  "wer": 0.013,
+  "min_word_conf": 0.86,
+  "odd_pauses": 0,
+  "speaker_cos": 0.913,
+  "f0_sd_st": 3.39,
+  "wpm": 144,
+  "loudness": "-16.1 LUFS, TP -1.8"
  }
 }
