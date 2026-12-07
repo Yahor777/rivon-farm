@@ -1,5 +1,5 @@
 {
- "next": 16,
+ "next": 19,
  "started": {
   "ep001": {
    "n": 1,
@@ -114,6 +114,30 @@
    "title": "Stopa z bliska · podwórko",
    "env": "podworko",
    "date": "2026-12-06"
+  },
+  "ep016": {
+   "n": 16,
+   "genre": "zastosowanie",
+   "variant": "relaks",
+   "title": "Strefa relaksu",
+   "env": "studio",
+   "date": "2026-12-07"
+  },
+  "ep017": {
+   "n": 17,
+   "genre": "zastosowanie",
+   "variant": "grill",
+   "title": "Kącik grillowy · działka",
+   "env": "dzialka",
+   "date": "2026-12-07"
+  },
+  "ep018": {
+   "n": 18,
+   "genre": "zastosowanie",
+   "variant": "relaks",
+   "title": "Strefa relaksu · ogród",
+   "env": "ogrod",
+   "date": "2026-12-07"
   }
  },
  "delivered": {
