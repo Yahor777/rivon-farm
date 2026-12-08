@@ -1236,6 +1236,11 @@ def hero_end_beam(name, L, mat, N=320, r=0.0025):
             dd = d[m]; ln = np.linalg.norm(dd, axis=1); mx = dd.max(1)
             dd = dd * (mx / np.maximum(ln, 1e-9))[:, None]
             P[m] = c + dd * np.array([sx, sy])
+    # QA v2 note 1: a regular grid made the crack lips a regular saw-tooth (one tooth per cell). In-plane jitter of the
+    # interior end-face vertices (±0.38 cell, flat face -> shading unchanged) turns it into irregular, fibrous steps.
+    cellw = 2 * h / N
+    inner = (np.abs(P[:, 0]) < h - r - cellw) & (np.abs(P[:, 1]) < h - r - cellw)
+    P[inner] += np.random.default_rng(29).uniform(-0.38, 0.38, (int(inner.sum()), 2)) * cellw
     z0 = -L / 2
     V = [(p[0], p[1], z0) for p in P]
     idx = lambda i, j: i * (N + 1) + j
@@ -1469,10 +1474,21 @@ def shot_A():
             tcn = T_.n("ShaderNodeTexCoord"); sp_ = T_.n("ShaderNodeSeparateXYZ"); T_.l(tcn.outputs["Object"], sp_.inputs[0])
             ang = T_.math("ARCTAN2", T_.math("SUBTRACT", sp_.outputs[1], PY), T_.math("SUBTRACT", sp_.outputs[0], PX))
             ecc = T_.math("MULTIPLY_ADD", T_.math("COSINE", T_.math("SUBTRACT", ang, 0.9)), 0.20, 1.0)     # eccentric growth (wider rings on one side)
-            lob = T_.noise(tcn.outputs["Object"], 22.0, 3.0, 0.55); lob2 = T_.noise(tcn.outputs["Object"], 35.0, 2.0, 0.5)
-            dd = T_.math("MULTIPLY", dsrc, ecc)
-            dd = T_.math("MULTIPLY_ADD", T_.math("SUBTRACT", lob.outputs["Fac"], 0.5), 0.007, dd)
-            dd = T_.math("MULTIPLY_ADD", T_.math("SUBTRACT", lob2.outputs["Fac"], 0.5), 0.0005, dd)
+            # QA v2 B1: the old additive 3D noise (±3.5 mm at 22/m) folded rings into S-loops. Irregularity is now a
+            # multiplicative function of the ANGLE only (radius scale 0.82-1.18 around the pith), so every ring stays a
+            # closed, non-overlapping curve; plus a tiny ±0.15 mm fine wobble (gradient << 1, cannot fold).
+            circ = T_.comb(T_.math("COSINE", ang), T_.math("SINE", ang))
+            lob = T_.noise(circ, 0.8, 1.0, 0.4)
+            angmod = T_.math("MULTIPLY_ADD", T_.math("SUBTRACT", lob.outputs["Fac"], 0.5), 0.30, ecc)
+            dd = T_.math("MULTIPLY", dsrc, angmod)
+            # ring WIDTH irregularity: the base shader divides by a width that is itself a noise of d (d/rw(d) is not
+            # monotonic at large d -> the S-loops at the bottom of the face). Hero: constant divisor, irregular widths
+            # come from a gentle monotonic remap of d instead (slope 1 ± ~0.2, never folds).
+            if dv.inputs[1].links:
+                T_.nt.links.remove(dv.inputs[1].links[0])
+            dv.inputs[1].default_value = 0.0042
+            wn_ = T_.noise(T_.comb(T_.math("MULTIPLY", dd, 55.0), 0.37), 1.0, 1.0, 0.4)
+            dd = T_.math("MULTIPLY_ADD", T_.math("SUBTRACT", wn_.outputs["Fac"], 0.5), 0.0016, dd)
             T_.l(dd, dv.inputs[0])
     ob, N, cell = hero_end_beam("hero_beam", Lh, hero_m)
     ob.rotation_euler = (math.radians(-90), 0, 0)
