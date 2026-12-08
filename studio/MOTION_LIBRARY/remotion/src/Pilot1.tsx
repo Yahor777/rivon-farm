@@ -14,7 +14,9 @@ import tagsF from "../public/rvn0001/tags_F.json";
 const FPS = 30;
 const EASE = Easing.bezier(0.2, 0.7, 0.1, 1);
 const CL = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
-const k = (f: number, i: number[], o: number[]) => interpolate(f, i, o, { ...CL, easing: EASE });
+const FADE = Easing.bezier(0.45, 0, 0.2, 1); // opacity in/out: no big one-frame jumps
+const isFade = (o: number[]) => o.length === 2 && ((o[0] === 0 && o[1] === 1) || (o[0] === 1 && o[1] === 0));
+const k = (f: number, i: number[], o: number[]) => interpolate(f, i, o, { ...CL, easing: isFade(o) ? FADE : EASE });
 const WOOD2 = "#DCB27D";
 const FONT = "Manrope, sans-serif";
 
@@ -111,29 +113,32 @@ const Fact: React.FC<{ text: string; dur: number; top?: number }> = ({ text, dur
 const TopBackdrop: React.FC<{ dur: number }> = ({ dur }) => {
   const f = useCurrentFrame();
   const o = Math.min(k(f, [0, 12], [0, 1]), k(f, [dur - 10, dur], [1, 0]));
-  return <div style={{ position: "absolute", left: 0, top: 220, width: 1080, height: 520, opacity: o, background: "radial-gradient(ellipse 70% 55% at 30% 40%, rgba(11,12,13,.40), rgba(11,12,13,0) 100%)" }} />;
+  return <div style={{ position: "absolute", left: 0, top: 120, width: 1080, height: 760, opacity: o, background: "radial-gradient(ellipse 72% 42% at 32% 46%, rgba(11,12,13,.40), rgba(11,12,13,0) 100%)", WebkitMaskImage: "linear-gradient(180deg, transparent 0%, black 22%, black 70%, transparent 100%)", maskImage: "linear-gradient(180deg, transparent 0%, black 22%, black 70%, transparent 100%)" }} />;
 };
 
-// brand §5 annotation: 10 px dot on the 3D point -> 2 px leader (vertical, then horizontal) -> label Manrope 600 34 px
+// brand §5 annotation: 10 px dot on the 3D point -> 2 px leader (vertical up to the label line, then horizontal) -> label Manrope 600 34 px
+const TAG_LINE = 734; // y of the horizontal leader; labels sit above the samples on the darker wall/bench edge
 const Tag: React.FC<{ text: string; track: [number, number][]; shotStart: number; side: "left" | "right"; dur: number }> = ({ text, track, shotStart, side, dur }) => {
   const f = useCurrentFrame();
   const i = Math.min(track.length - 1, Math.max(0, f + shotStart));
   const [x, y] = track[i];
   const o = Math.min(k(f, [0, 12], [0, 1]), k(f, [dur - 9, dur], [1, 0]));
-  const V = 96, H = 44;
+  const H = 44;
+  const V = Math.max(40, y - TAG_LINE);
+  const ly = y - V;
   const vy = k(f, [4, 14], [0, 1]);
   const hx = k(f, [12, 20], [0, 1]);
   const dir = side === "right" ? 1 : -1;
-  const ex = x + dir * H; // elbow end
+  const ex = x + dir * H;
   return (
     <div style={{ position: "absolute", left: 0, top: 0, width: 1080, height: 1920, opacity: o }}>
       <div style={{ position: "absolute", left: x - 5, top: y - 5, width: 10, height: 10, borderRadius: 5, background: "white", boxShadow: "0 0 0 1px rgba(11,12,13,.3), 0 1px 6px rgba(0,0,0,.35)", scale: `${k(f, [0, 8], [0.4, 1])}` }} />
-      <div style={{ position: "absolute", left: x - 1, top: y - V, width: 2, height: V - 6, background: "rgba(255,255,255,.85)", scale: `1 ${vy}`, transformOrigin: "bottom" }} />
-      <div style={{ position: "absolute", left: dir > 0 ? x : x - H, top: y - V, width: H, height: 2, background: "rgba(255,255,255,.85)", scale: `${hx} 1`, transformOrigin: dir > 0 ? "left" : "right" }} />
+      <div style={{ position: "absolute", left: x - 1, top: ly, width: 2, height: V - 6, background: "rgba(255,255,255,.9)", boxShadow: "0 0 4px rgba(0,0,0,.35)", scale: `1 ${vy}`, transformOrigin: "bottom" }} />
+      <div style={{ position: "absolute", left: dir > 0 ? x : x - H, top: ly, width: H, height: 2, background: "rgba(255,255,255,.9)", boxShadow: "0 0 4px rgba(0,0,0,.35)", scale: `${hx} 1`, transformOrigin: dir > 0 ? "left" : "right" }} />
       <div
         style={{
-          position: "absolute", top: y - V - 22, fontFamily: FONT, fontWeight: 600, fontSize: 34, lineHeight: 1.3, color: "white", whiteSpace: "nowrap",
-          textShadow: "0 2px 14px rgba(0,0,0,.6), 0 0 2px rgba(0,0,0,.4)", opacity: k(f, [16, 26], [0, 1]),
+          position: "absolute", top: ly - 23, fontFamily: FONT, fontWeight: 600, fontSize: 34, lineHeight: 1.3, color: "white", whiteSpace: "nowrap",
+          textShadow: "0 2px 14px rgba(0,0,0,.75), 0 0 3px rgba(0,0,0,.5)", opacity: k(f, [16, 26], [0, 1]),
           ...(dir > 0 ? { left: ex + 12 } : { right: 1080 - Math.min(ex - 12, SAFE_R) }),
         }}
       >
@@ -163,8 +168,8 @@ const EndLogo: React.FC = () => {
   return (
     <AbsoluteFill>
       <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(11,12,13,0) 52%, rgba(11,12,13,.55) 76%, rgba(11,12,13,.55) 100%)", opacity: o }} />
-      <Img src={staticFile("logo_w.png")} style={{ position: "absolute", left: 280, top: 1210, width: 520, opacity: o, filter: `blur(${(1 - o) * 12}px)`, scale: k(f, [0, 40], [1.04, 1]) }} />
-      <div style={{ position: "absolute", top: 1322, width: 1080, textAlign: "center", fontFamily: FONT, fontWeight: 600, fontSize: 30, letterSpacing: "0.04em", color: "rgba(255,255,255,.72)", opacity: k(f, [10, 24], [0, 1]) }}>
+      <Img src={staticFile("logo_w.png")} style={{ position: "absolute", left: 280, top: 1370, width: 520, opacity: o, filter: `blur(${(1 - o) * 12}px)`, scale: k(f, [0, 40], [1.04, 1]) }} />
+      <div style={{ position: "absolute", top: 1470, width: 1080, textAlign: "center", fontFamily: FONT, fontWeight: 600, fontSize: 30, letterSpacing: "0.04em", color: "rgba(255,255,255,.72)", opacity: k(f, [10, 24], [0, 1]) }}>
         Łączniki konstrukcyjne do drewna
       </div>
     </AbsoluteFill>
@@ -186,8 +191,8 @@ export const Pilot1: React.FC<{ still: boolean }> = ({ still }) => {
         ))}
         <Sequence from={0} durationInFrames={s("B").from} name="title"><TopBackdrop dur={s("B").from} /><Title dur={s("B").from} /></Sequence>
         {[
-          { n: "Pytanie 1", t: "Wilgotność", fact: "Suszone:\nwilgotność poniżej 20%", from: s("B").from, to: s("C").from + sec(2.2) },
-          { n: "Pytanie 2", t: "Wymiar po struganiu", fact: "Po struganiu\nprzekrój mniejszy", from: s("D").from, to: s("E").from - 4 },
+          { n: "Pytanie 1", t: "Wilgotność", fact: "Suszone:\nwilgotność poniżej 20\u00A0%", from: s("B").from, to: s("C").from + sec(2.2) },
+          { n: "Pytanie 2", t: "Wymiar", fact: "Po struganiu\nprzekrój mniejszy", from: s("D").from, to: s("E").from - 4 },
           { n: "Pytanie 3", t: "Impregnacja", fact: "Ciśnieniowa wnika głębiej\nniż zanurzeniowa", from: s("F").from, to: s("G").from - sec(0.2) },
         ].map((q) => {
           const swap = q.from + sec(1.6);
@@ -218,7 +223,7 @@ export const Pilot1: React.FC<{ still: boolean }> = ({ still }) => {
         })()}
         {caps.map((c, i) => {
           const from = sec(c.start);
-          const next = caps[i + 1] ? sec(caps[i + 1].start) : endAt - 2; // last caption is gone before the logo starts
+          const next = caps[i + 1] ? sec(caps[i + 1].start) : endAt + 10; // logo sits lower (y 1370+), so the last caption may overlap its fade-in briefly
           const d = Math.max(12, next - from);
           return (
             <Sequence key={i} from={from} durationInFrames={d} name={`cap ${i}`}>
