@@ -43,3 +43,6 @@ Remotion (`studio/MOTION_LIBRARY/remotion`, только `--concurrency=1`), ф�
 - `studio_db.py report` → `studio/LOGS/<дата>.md`, коммит и push в main (studio.db, логи, исходники).
 - `studio_db.py unlock production`.
 - PushNotification (≤ 200 знаков): что готово в READY, что в работе, проблемы. Если ничего не сдвинулось — без пуша.
+
+## Владелец работает в чате
+Если в `IN_PRODUCTION/<ID>/OWNER_CHAT.lock` есть файл моложе 48 ч — этот ролик ведётся в чате с владельцем: не рендерить, не собирать, не проверять и не отправлять его; брать следующий по очереди. Чатовая сессия, держащая `lock production` дольше 5 ч, обновляет его (`studio_db.py lock production` заново), чтобы он не устарел.

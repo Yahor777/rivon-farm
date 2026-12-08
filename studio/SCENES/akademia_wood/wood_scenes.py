@@ -1236,11 +1236,6 @@ def hero_end_beam(name, L, mat, N=320, r=0.0025):
             dd = d[m]; ln = np.linalg.norm(dd, axis=1); mx = dd.max(1)
             dd = dd * (mx / np.maximum(ln, 1e-9))[:, None]
             P[m] = c + dd * np.array([sx, sy])
-    # QA v2 note 1: a regular grid made the crack lips a regular saw-tooth (one tooth per cell). In-plane jitter of the
-    # interior end-face vertices (±0.38 cell, flat face -> shading unchanged) turns it into irregular, fibrous steps.
-    cellw = 2 * h / N
-    inner = (np.abs(P[:, 0]) < h - r - cellw) & (np.abs(P[:, 1]) < h - r - cellw)
-    P[inner] += np.random.default_rng(29).uniform(-0.38, 0.38, (int(inner.sum()), 2)) * cellw
     z0 = -L / 2
     V = [(p[0], p[1], z0) for p in P]
     idx = lambda i, j: i * (N + 1) + j
