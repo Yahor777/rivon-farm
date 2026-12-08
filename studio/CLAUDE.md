@@ -38,5 +38,5 @@ IDEA → RESEARCH → SCRIPT → STORYBOARD → ASSET_CHECK → ANIMATIC → PRE
 - Каждый ролик: уникальный ID RVN-NNNN, папка `IN_PRODUCTION/<ID>`, источники фактов в БД.
 
 ## Ресурсы
-- Облачный контейнер (2 CPU, 7 ГБ), рендер-ферма GitHub Actions (`.github/workflows/render-weekly.yml`, 20 параллельных CPU-задач), MacBook Air M1 8 ГБ владельца (только доставка файлов в `~/Movies/RIVON_MEDIA_STUDIO`).
+- Облачный контейнер (2 CPU, 7 ГБ), рендер-ферма GitHub Actions (`.github/workflows/render-weekly.yml`, 20 параллельных CPU-задач), MacBook Air M1 8 ГБ владельца — только приём готовых файлов (`~/Movies/RIVON_MEDIA_STUDIO`, задача «RIVON: доставка на ноутбук»); производство от ноутбука не зависит.
 - Перед стартом работы: `python3 AUTOMATION/studio_db.py lock production` (и `unlock` в конце). Один писатель за раз.

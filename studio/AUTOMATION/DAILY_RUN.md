@@ -33,12 +33,13 @@ Remotion (`studio/MOTION_LIBRARY/remotion`, только `--concurrency=1`), ф�
 ## 5. QA (обязательно отдельный субагент-рецензент, не исполнитель)
 Технические проверки: ffprobe, blackdetect/freezedetect, ebur128, контактный лист + кадры в стыках деталей и переходах (смотреть Read), транскрипция голоса против сценария, безопасные зоны титров. Оценка по шкале 100 → `studio_db.py qa <ID> reviewer '<json>' READY|REVIEW|REWORK`. READY только ≥ 90 и без безусловных причин отказа. Звук на слух Claude не оценивает — писать об этом честно.
 
-## 6. Пакет READY
-`studio/READY/<ID>/` и ноутбук `~/Movies/RIVON_MEDIA_STUDIO/READY/<ID> <tytuł>/` (device_commit_files): mp4, cover.jpg, captions.srt, post.md (PL: заголовок, Instagram, Facebook, TikTok, YouTube Shorts title+description, хэштеги, пометка «wizualizacja», метка AI-голоса для TikTok/Meta), sources.md, qa_report.md. Тяжёлые файлы в git не коммитить (только пути/хэши), финальные mp4 — релиз GitHub `studio-<ID>`.
+## 6. Пакет READY (облако; ноутбук не нужен)
+`studio/READY/<ID>/` в git — только лёгкие файлы: post.md (PL: заголовок, Instagram, Facebook, TikTok, YouTube Shorts title+description, хэштеги, «wizualizacja 3D», «Głos: AI» и пометка включить метку ИИ на площадке), captions.srt, sources.md, qa_report.md, package.json `{"id","title","release":"studio-<ID>-final","files":[…]}`.
+Видео и обложка — в релизе GitHub `studio-<ID>-final` (`<ID> <tytuł>.mp4`, `cover.jpg`, а также все файлы пакета).
+Владельцу: SendUserFile (mp4 + cover) в запуске и PushNotification. На ноутбук файлы кладёт отдельная задача «RIVON: доставка на ноутбук» (каждые 2 часа, когда ноутбук включён) в `~/Movies/RIVON_MEDIA_STUDIO/READY/<ID> <tytuł>/`.
 Ничего не публиковать в соцсетях.
 
 ## 7. Завершение запуска
 - `studio_db.py report` → `studio/LOGS/<дата>.md`, коммит и push в main (studio.db, логи, исходники).
 - `studio_db.py unlock production`.
 - PushNotification (≤ 200 знаков): что готово в READY, что в работе, проблемы. Если ничего не сдвинулось — без пуша.
-- Ноутбук недоступен → файлы остаются в релизе, доставка в следующий запуск.
