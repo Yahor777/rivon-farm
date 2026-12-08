@@ -1,3 +1,56 @@
+# RVN-0001 boards, round 5 (answers review_animatic_3.md; C, E, F, G changed; A, B, D untouched)
+
+**A, B, D are unchanged.** Every function their code paths use is byte-identical to round 4, and the render-settings block is identical too. I checked this by comparing the source of each function (AST).
+
+## Frame ranges (edit pre-roll of 6 frames now fits)
+| Shot | Range | Last camera key | Notes |
+|---|---|---|---|
+| A | 1-140 | 140 | unchanged |
+| B | 1-76 | 76 | unchanged |
+| C | 1-190 | 190 | Move continues to 190. Wet → dry ends f150, crack f170, twist f172. Sun sweep ends f190. |
+| D | 1-92 | 92 | unchanged |
+| E | 1-146 | 146 | Beam seats f95 and holds; the camera eases into its end pose at f146. |
+| F | 1-220 | 220 | 10° orbit continues to f220. Focus pull f72-96, then holds on the dip sample. |
+| G | 1-165 | 145 → 165 | End pose reached at f145. From 145 to 165 the camera drifts toward the target by about 0.35 %. |
+
+## Changes
+- **G end pose (blocker 2).** Camera f145 is at (0.5, −8.5, 1.1), aimed at (0, 0, 1.6), 24 mm, f/5.6.
+  - Projection at 1080x1920: post bases C1 (112, 1287), C2 (901, 1297), C3 (752, 1160), C4 (370, 1158); post tops between y 690 and 870.
+  - The board `G_f165.jpg` matches the projection within about 4 px. All four posts and all four corners are in frame.
+  - The logo zone (x 280-800, y 1210-1370) shows the front of the slab terrace, with a strip of lawn at its lower edge.
+  - The posts are still 94 mm, as in the layout, so they look slender against a 12.5 m house. I did not change the CAD or layout.
+- **Horizon (blocker 4).** New helpers `neighbourhood()` and `plank_fence()` add neighbours' timber fences (horizontal stained-larch boards, wooden posts), belts of scanned trees (Poly Haven `island_tree_02`) and neighbours' houses (same `polish_house`, rooflines show in the bokeh).
+  - C: fence at y 11 and x 16, 7 trees, one house behind the hedge. The top-right corner now shows fence, hedge and trees instead of a flat lawn.
+  - G: fences at x ±12 to ±13, 11 trees (two of them beside the house to break the sky line), two houses to the sides.
+  - E: the garden outside the workshop window now has a hedge, trees and a neighbour house, so the window shows a garden instead of grey-blue.
+- **Lawn.** Near the camera there is now real short grass: `lawn_grass()` adds dense thin blade cards, 25-55 mm tall, about 1,800/m² in G's foreground and 1,600/m² in C, in three greens plus 4 % dry blades. Further back is the textured mown lawn (stripes, patches ±15 %, scanned grass luminance).
+  - Grass never sits on the terrace or in the logo zone.
+  - I tried scanned grass clumps first: the full-size ones read as a meadow and the scaled-down ones as weeds, so I removed them.
+- **C twist.** Now 10° in total (±5° at the free ends), as review 3 suggested. While it twists, the beam lifts 3.5 mm, so it rocks on its supports and no corner sinks into a post or brace (the beams rest on the post tops, there are no slots).
+- **C.** The render is now textured (low-contrast scanned plaster, ±8 %). The facade has a second downpipe with clips and a white soffit (which removes the green bounce under the eaves). The room behind the HS door is furnished.
+- **E.** A small neutral highlight now catches the arm-mouth edge. Because the window now shows a garden instead of bright sky, E's mean luminance dropped from 168 to 135.
+- **F.**
+  - Rings are softer: 5 mm rings with soft early/late bands, end_late close to end_early, saw marks a little stronger. No hairlines.
+  - The dip sample's pith is now outside the section, so it shows arcs instead of a target.
+  - Both cores have the same warm pinkish-brown pine tone.
+  - The dip rim is darkened toward the side green (end_lum 0.6). Its inner edge is more ragged (0.72-1.28 × 3.5 mm).
+  - The parent beam is removed; nothing in frame contradicts the story now.
+  - Sawdust is now fine warm dust (0.45 mm) plus a few flakes (1.1 mm) in two tones, and two small shavings. The generic bench flakes are removed in F only.
+- **G.** The living room behind the HS door is furnished (oak floor, sofa, lit floor lamp, plant pot). Glass reflects more (fresnel floor 0.38), and a white soffit removes the olive strip under the eaves.
+
+## Tag anchors for the edit
+`studio/IN_PRODUCTION/RVN-0001/tags_F.json` has 220 frames per sample, in 1080x1920 pixels with y from the top.
+- `press`: a point on the treated green sapwood of the top face, between the core edge and the front-left corner. It stays visible in every frame.
+- `dip`: a point on the dip rim, centred on the front edge of the top face, 1.5 mm in from the edge.
+
+Regenerate with `blender -b -P wood_scenes.py -- --shot F --out /tmp/x --tags <json>`. It writes the file and exits without rendering. `F_tags_check.jpg` shows the points on f1, f120 and f220.
+
+## Board mean luminance (0-255, 540x960)
+C 138.2 · E 135.3 (`E_f146` 134.5) · F 146.0 (`F_f001` 152.8, `F_f220` 139.6) · G 137.8 (`G_f001` 133.8, `G_f165` 133.0) · A 125.6, B 165.5, D 165.3 unchanged.
+Board times on 2 cores at 32 spp: C 64 s, E 76-78 s, F 74-80 s, G 45-85 s (the 85 s run included the old clumps).
+
+---
+
 # RVN-0001 boards, round 4 (C, E, F, G re-rendered; A, B, D untouched)
 
 A, B and D are already on the farm and were not changed. I checked this two ways. First, every function their code
