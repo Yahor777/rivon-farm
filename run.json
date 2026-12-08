@@ -1,0 +1,1 @@
+{"name": "RVN-0001-B", "script": "studio/SCENES/akademia_wood/wood_scenes.py", "args": "--shot B --lcd 18", "start": 1, "end": 76, "parts": 3, "w": 1080, "h": 1920, "spp": 40, "chunk": 3, "assets": "studio/SCENES/akademia_wood/assets.txt"}
