@@ -9,6 +9,7 @@ import "@fontsource/manrope/latin-ext-500.css";
 import "@fontsource/manrope/latin-ext-600.css";
 import "@fontsource/manrope/latin-ext-700.css";
 import timing from "../public/rvn0001/timing.json";
+import tagsF from "../public/rvn0001/tags_F.json";
 
 const FPS = 30;
 const EASE = Easing.bezier(0.2, 0.7, 0.1, 1);
@@ -28,8 +29,9 @@ const SHOTS: Cut[] = order.map((id, i) => ({
   to: i < order.length - 1 ? Math.round(cuts[order[i + 1]] * FPS) : TOTAL,
 }));
 const XF = 6;
-// screen positions (px, 1080x1920) of the two samples' tops in shot F — set from the final board
-const TAGS = { press: [222, 725] as [number, number], dip: [855, 725] as [number, number] }; // short crossfade between shots (frames)
+// shot F tag anchors per shot frame (1-based), projected from the Blender camera (tags_F.json)
+const TRACK = tagsF as unknown as { press: [number, number][]; dip: [number, number][] };
+const SAFE_R = 940; // right safe edge (px)
 
 const Fonts: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [h] = useState(() => delayRender("manrope"));
@@ -112,13 +114,31 @@ const TopBackdrop: React.FC<{ dur: number }> = ({ dur }) => {
   return <div style={{ position: "absolute", left: 0, top: 220, width: 1080, height: 520, opacity: o, background: "radial-gradient(ellipse 70% 55% at 30% 40%, rgba(11,12,13,.40), rgba(11,12,13,0) 100%)" }} />;
 };
 
-const Tag: React.FC<{ text: string; x: number; y: number; dur: number }> = ({ text, x, y, dur }) => {
+// brand §5 annotation: 10 px dot on the 3D point -> 2 px leader (vertical, then horizontal) -> label Manrope 600 34 px
+const Tag: React.FC<{ text: string; track: [number, number][]; shotStart: number; side: "left" | "right"; dur: number }> = ({ text, track, shotStart, side, dur }) => {
   const f = useCurrentFrame();
+  const i = Math.min(track.length - 1, Math.max(0, f + shotStart));
+  const [x, y] = track[i];
   const o = Math.min(k(f, [0, 12], [0, 1]), k(f, [dur - 9, dur], [1, 0]));
+  const V = 96, H = 44;
+  const vy = k(f, [4, 14], [0, 1]);
+  const hx = k(f, [12, 20], [0, 1]);
+  const dir = side === "right" ? 1 : -1;
+  const ex = x + dir * H; // elbow end
   return (
-    <div style={{ position: "absolute", left: x, top: y, transform: "translateX(-50%)", opacity: o, translate: `0px ${k(f, [0, 14], [12, 0])}px`, display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
-      <div style={{ fontFamily: FONT, fontWeight: 600, fontSize: 34, color: "white", padding: "8px 18px", borderRadius: 30, background: "rgba(11,12,13,.45)", backdropFilter: "blur(6px)" }}>{text}</div>
-      <div style={{ width: 2, height: 46, background: "rgba(255,255,255,.85)", scale: `1 ${k(f, [6, 18], [0, 1])}`, transformOrigin: "top" }} />
+    <div style={{ position: "absolute", left: 0, top: 0, width: 1080, height: 1920, opacity: o }}>
+      <div style={{ position: "absolute", left: x - 5, top: y - 5, width: 10, height: 10, borderRadius: 5, background: "white", boxShadow: "0 0 0 1px rgba(11,12,13,.3), 0 1px 6px rgba(0,0,0,.35)", scale: `${k(f, [0, 8], [0.4, 1])}` }} />
+      <div style={{ position: "absolute", left: x - 1, top: y - V, width: 2, height: V - 6, background: "rgba(255,255,255,.85)", scale: `1 ${vy}`, transformOrigin: "bottom" }} />
+      <div style={{ position: "absolute", left: dir > 0 ? x : x - H, top: y - V, width: H, height: 2, background: "rgba(255,255,255,.85)", scale: `${hx} 1`, transformOrigin: dir > 0 ? "left" : "right" }} />
+      <div
+        style={{
+          position: "absolute", top: y - V - 22, fontFamily: FONT, fontWeight: 600, fontSize: 34, lineHeight: 1.3, color: "white", whiteSpace: "nowrap",
+          textShadow: "0 2px 14px rgba(0,0,0,.6), 0 0 2px rgba(0,0,0,.4)", opacity: k(f, [16, 26], [0, 1]),
+          ...(dir > 0 ? { left: ex + 12 } : { right: 1080 - Math.min(ex - 12, SAFE_R) }),
+        }}
+      >
+        {text}
+      </div>
     </div>
   );
 };
@@ -173,8 +193,11 @@ export const Pilot1: React.FC<{ still: boolean }> = ({ still }) => {
           const swap = q.from + sec(1.6);
           return (
             <React.Fragment key={q.n}>
+              <Sequence from={q.from} durationInFrames={q.to - q.from} name={q.n + " backdrop"}>
+                <TopBackdrop dur={q.to - q.from} />
+              </Sequence>
               <Sequence from={q.from} durationInFrames={swap - q.from + 6} name={q.n}>
-                <TopBackdrop dur={q.to - q.from} /><Eyebrow n={q.n} label={q.t} dur={swap - q.from + 6} />
+                <Eyebrow n={q.n} label={q.t} dur={swap - q.from + 6} />
               </Sequence>
               <Sequence from={swap} durationInFrames={q.to - swap} name={q.n + " fact"}>
                 <Fact text={q.fact} dur={q.to - swap} top={330} />
@@ -182,15 +205,27 @@ export const Pilot1: React.FC<{ still: boolean }> = ({ still }) => {
             </React.Fragment>
           );
         })}
-        <Sequence from={s("F").from + sec(0.4)} durationInFrames={s("G").from - s("F").from - sec(0.6)} name="tags">
-          <Tag text="ciśnieniowa" x={TAGS.press[0]} y={TAGS.press[1]} dur={s("G").from - s("F").from - sec(0.6)} />
-          <Tag text="zanurzeniowa" x={TAGS.dip[0]} y={TAGS.dip[1]} dur={s("G").from - s("F").from - sec(0.6)} />
-        </Sequence>
-        {caps.map((c, i) => (
-          <Sequence key={i} from={sec(c.start)} durationInFrames={Math.max(12, sec((caps[i + 1]?.start ?? c.end + 0.4) - c.start))} name={`cap ${i}`}>
-            <Caption text={c.text} dur={Math.max(12, sec((caps[i + 1]?.start ?? c.end + 0.4) - c.start))} />
-          </Sequence>
-        ))}
+        {(() => {
+          const t0 = s("F").from + sec(1.6) + 10; // after "PYTANIE 3" has left
+          const d = s("G").from - t0 - 4;
+          const shotStart = t0 - (s("F").from - XF); // shot F frame index (0-based) at tag start
+          return (
+            <Sequence from={t0} durationInFrames={d} name="tags">
+              <Tag text="ciśnieniowa" track={TRACK.press} shotStart={shotStart} side="right" dur={d} />
+              <Tag text="zanurzeniowa" track={TRACK.dip} shotStart={shotStart} side="left" dur={d} />
+            </Sequence>
+          );
+        })()}
+        {caps.map((c, i) => {
+          const from = sec(c.start);
+          const next = caps[i + 1] ? sec(caps[i + 1].start) : endAt - 2; // last caption is gone before the logo starts
+          const d = Math.max(12, next - from);
+          return (
+            <Sequence key={i} from={from} durationInFrames={d} name={`cap ${i}`}>
+              <Caption text={c.text} dur={d} />
+            </Sequence>
+          );
+        })}
         <Sequence from={endAt} durationInFrames={TOTAL - endAt} name="logo"><EndLogo /></Sequence>
         <Audio src={staticFile("rvn0001/mix.wav")} />
       </AbsoluteFill>
