@@ -1301,11 +1301,15 @@ def crack_states(ob, cell, paths, frames):
         for d, s, sg, n, path in pre:
             r0, r1 = path["run"]; tip = path["tip0"] + (1 - path["tip0"]) * smooth01(f, r0, r1)
             op = path["w"] * (path.get("op0", 0.0) + (1 - path.get("op0", 0.0)) * smooth01(f, path["open"][0], path["open"][1]))
-            lip = 1 + 0.16 * np.sin(s * 91.0 + 0.4) * np.sin(s * 37.0 + 1.1) + 0.06 * np.sin(s * 263.0)   # fibrous, irregular lips
+            lip = 1 + 0.16 * np.sin(s * 91.0 + 0.4) * np.sin(s * 37.0 + 1.1) \
+                + 0.05 * np.sin(s * 263.0 + 3.0 * np.sin(s * 29.0 + 0.7)) * (0.6 + 0.4 * np.sin(s * 53.0 + 2.0))   # fibrous lips, uneven spacing
             w = op * lip * (0.12 + 0.88 * s) * np.clip((tip - s) / 0.10, 0, 1) ** 0.7 * (s <= tip)
-            lat = sg * w / 2 * np.exp(-np.maximum(d - w / 2, 0) / 0.0035)
+            on = np.clip(w / (2 * cell), 0, 1)                    # where the check is open: pull the grid rows next to the
+            R = 1.5 * cell                                          # line onto it first, so the lip edge follows the line and
+            de = d + on * (np.where(d < R, d * d / R, d) - d)       # not the grid (no serration); monotonic, no folding
+            lat = sg * (w / 2 * np.exp(-np.maximum(d - w / 2, 0) / 0.0035) + (de - d))
             off[:, :2] += lat[:, None] * n
-            dep = path["depth"] * (0.25 + 0.75 * s) * np.clip(w / max(path["w"], 1e-6) * 3, 0, 1) * np.clip(1 - d / (2.6 * cell), 0, 1) ** 0.8
+            dep = path["depth"] * (0.25 + 0.75 * s) * np.clip(w / max(path["w"], 1e-6) * 3, 0, 1) * np.clip(1 - de / (3.6 * cell), 0, 1) ** 1.2
             off[:, 2] += dep
         co[face] += off
         kb = ob.shape_key_add(name=f"f{f:03d}", from_mix=False); kb.data.foreach_set("co", co.ravel()); keys[f] = kb
@@ -1427,10 +1431,24 @@ def _yard_env():
         rbox(f"fm_{k}", (0.05, 0.05, 1.38), (x, FY - 0.21, 3.6), fr, bevel=0.004)
         rbox(f"fh_{k}", (1.48, 0.05, 0.05), (x, FY - 0.21, 3.95), fr, bevel=0.004)
         rbox(f"fsill_{k}", (1.8, 0.2, 0.03), (x, FY - 0.3, 2.77), alu, bevel=0.004)
+    # lower annexe left of the warehouse (closes the left horizon in the drift, f110-146): plaster, plinth, fascia, 2 windows
+    AX, AW, AH, AY = -14.6, 9.0, 5.6, FY + 0.5
+    rbox("annex", (AW, 0.3, AH), (AX, AY, AH / 2), fac, bevel=0)
+    rbox("annex_plinth", (AW, 0.32, 0.45), (AX, AY - 0.01, 0.225), plain("plinth_ax", srgb(128, 124, 118), 0.85), bevel=0)
+    rbox("annex_fascia", (AW, 0.45, 0.4), (AX, AY - 0.08, AH), plain("fascia_ax", srgb(58, 58, 60), 0.5), bevel=0.01)
+    for k, x in enumerate((AX - 2.2, AX + 1.6)):
+        for nm, sz, lc in (("t", (1.84, 0.12, 0.12), (x, AY - 0.2, 3.66)), ("b", (1.84, 0.12, 0.12), (x, AY - 0.2, 2.14)),
+                           ("l", (0.12, 0.12, 1.64), (x - 0.86, AY - 0.2, 2.9)), ("r", (0.12, 0.12, 1.64), (x + 0.86, AY - 0.2, 2.9))):
+            rbox(f"ax_fs_{k}{nm}", sz, lc, sur, bevel=0.006)
+        rbox(f"ax_fw_{k}", (1.6, 0.06, 1.5), (x, AY - 0.16, 2.9), fr, bevel=0.01)
+        rbox(f"ax_fg_{k}", (1.48, 0.02, 1.38), (x, AY - 0.195, 2.9), gl, bevel=0)
+        rbox(f"ax_fm_{k}", (0.05, 0.05, 1.38), (x, AY - 0.21, 2.9), fr, bevel=0.004)
+        rbox(f"ax_fsill_{k}", (1.8, 0.2, 0.03), (x, AY - 0.3, 2.07), alu, bevel=0.004)
     try:
         import_ph_model("rollershutter_door", loc=(-1.2, FY - 0.17, 0), rot=(0, 0, 0), scale=1.6)
         tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
-        for k, (x, y, sc) in enumerate(((-9.5, 11.0, 1.1), (-13.0, 8.0, 1.2), (-6.5, 16.0, 1.0), (5.5, 16.5, 1.1), (11.0, 15.0, 1.2), (13.0, 8.5, 1.0))):
+        for k, (x, y, sc) in enumerate(((-9.5, 11.0, 1.1), (-13.0, 8.0, 1.2), (-6.5, 16.0, 1.0), (5.5, 16.5, 1.1), (11.0, 15.0, 1.2), (13.0, 8.5, 1.0),
+                                       (-12.5, 17.5, 1.25), (-17.5, 16.0, 1.15))):
             instance(tr, (x, y, 0), rot=(0, 0, k * 1.9), scale=sc)
     except Exception as e:
         print("WARN yard models", e)
@@ -1465,16 +1483,28 @@ def shot_A():
             nd.inputs["Strength"].default_value = 0.025         # rings are colour, not grooves
         if nd.type == "MATH" and nd.operation == "FRACT" and nd.inputs[0].links and nd.inputs[0].links[0].from_node.type == "MATH" \
                 and nd.inputs[0].links[0].from_node.operation == "DIVIDE":
-            dv = nd.inputs[0].links[0].from_node; dsrc = dv.inputs[0].links[0].from_socket
+            # Ring phase rebuilt so that it is strictly monotonic in the radius (rings can never fold, cross or
+            # overhang): radius x eccentric growth + a smooth angle-only offset (+-1.75 mm, <= 0.1 mm/deg, faded in
+            # from the pith so the centre stays round) + +-0.5 mm fine irregularity; ring widths vary per year via a
+            # monotonic warp of the ring index (0.65x-2.2x of the mean width).
             tcn = T_.n("ShaderNodeTexCoord"); sp_ = T_.n("ShaderNodeSeparateXYZ"); T_.l(tcn.outputs["Object"], sp_.inputs[0])
-            ang = T_.math("ARCTAN2", T_.math("SUBTRACT", sp_.outputs[1], PY), T_.math("SUBTRACT", sp_.outputs[0], PX))
+            ddx = T_.math("SUBTRACT", sp_.outputs[0], PX); ddy = T_.math("SUBTRACT", sp_.outputs[1], PY)
+            rad = T_.vmath("LENGTH", T_.comb(ddx, ddy), (0, 0, 0)).outputs["Value"]
+            ang = T_.math("ARCTAN2", ddy, ddx)
             ecc = T_.math("MULTIPLY_ADD", T_.math("COSINE", T_.math("SUBTRACT", ang, 0.9)), 0.20, 1.0)     # eccentric growth (wider rings on one side)
-            lob = T_.noise(tcn.outputs["Object"], 22.0, 3.0, 0.55); lob2 = T_.noise(tcn.outputs["Object"], 35.0, 2.0, 0.5)
-            dd = T_.math("MULTIPLY", dsrc, ecc)
-            dd = T_.math("MULTIPLY_ADD", T_.math("SUBTRACT", lob.outputs["Fac"], 0.5), 0.007, dd)
-            dd = T_.math("MULTIPLY_ADD", T_.math("SUBTRACT", lob2.outputs["Fac"], 0.5), 0.0005, dd)
-            T_.l(dd, dv.inputs[0])
-    ob, N, cell = hero_end_beam("hero_beam", Lh, hero_m)
+            aoff = T_.math("MULTIPLY", T_.math("SINE", T_.math("MULTIPLY_ADD", ang, 2.0, 0.7)), 0.0010)
+            aoff = T_.math("MULTIPLY_ADD", T_.math("SINE", T_.math("MULTIPLY_ADD", ang, 3.0, 2.1)), 0.0005, aoff)
+            aoff = T_.math("MULTIPLY_ADD", T_.math("SINE", T_.math("MULTIPLY_ADD", ang, 5.0, 0.4)), 0.00025, aoff)
+            fade = T_.math("DIVIDE", rad, T_.math("ADD", rad, 0.010))
+            lob2 = T_.noise(tcn.outputs["Object"], 35.0, 2.0, 0.5)
+            dd = T_.math("MULTIPLY", rad, ecc)
+            dd = T_.math("MULTIPLY_ADD", aoff, fade, dd)
+            dd = T_.math("MULTIPLY_ADD", T_.math("SUBTRACT", lob2.outputs["Fac"], 0.5), 0.0020, dd)   # Fac ~0.25-0.75 -> about +-0.5 mm
+            u = T_.math("DIVIDE", dd, 0.0042)                                                       # ring index
+            ph_ = T_.math("MULTIPLY_ADD", T_.math("SINE", T_.math("MULTIPLY_ADD", u, 6.2832 / 7.3, 1.3)), 0.35, u)
+            ph_ = T_.math("MULTIPLY_ADD", T_.math("SINE", T_.math("MULTIPLY_ADD", u, 6.2832 / 3.1, 0.4)), 0.12, ph_)
+            T_.l(ph_, nd.inputs[0])
+    ob, N, cell = hero_end_beam("hero_beam", Lh, hero_m, N=480)
     ob.rotation_euler = (math.radians(-90), 0, 0)
     ob.location = (0.05, -0.16 + Lh / 2, zs + BEAM / 2)
     h = BEAM / 2

@@ -1,3 +1,26 @@
+# RVN-0001 round 8 (final QA v2 = 85): shot A only
+
+Crack timing, camera, framing (crack band y 670-1141) and everything else are unchanged from round 7. Shot A needs a full re-render (f1-146): the end face changes f1-~45, and the left horizon changes f110-146.
+
+- **B1 rings fixed (no folds possible).** The end-grain ring phase is rebuilt so that it always grows strictly with the radius at every angle. Rings are closed curves around the pith: they cannot cross, fold, overhang or make Z-steps anywhere on the face.
+  - Removed: the ±7 mm 3D-noise distortion that caused the marble look, the inherited ±10 mm / ±0.7 mm noise on the ring radius, and the old per-ring width noise (which also folded at large radii).
+  - Kept: eccentric growth (rings about 20 % wider on one side).
+  - Low-frequency offset is now ±1.5 mm (measured -1.39 to +1.49 mm). It depends on angle only, with a maximum gradient of 0.08 mm/° (limit was 0.3), and fades in from the pith so the centre rings stay round (no spiral).
+  - Fine irregularity: about ±0.5 mm.
+  - Year-to-year widths vary through a monotonic warp of the ring index: about 2.3-10 mm across the face (narrowest on the narrow side of the eccentric growth). The ring phase gradient never drops below 0.098 rings/mm.
+- **Inner rings at f1:** round and concentric around the pith. The only discontinuity is the legitimate offset across the open crack.
+- **Left horizon f110-146 closed.** A lower plastered annexe (5.6 m, plinth, dark fascia, two windows like the warehouse) now stands to the left of the warehouse, with two more trees behind it. The left strip x 0-60 shows tree, facade and plinth, and above that only roofline sky as on the rest of the yard. Ray check before the fix: the left edge hit open ground and sky at about x -10, y 10, just past the warehouse end.
+- **Crack lips (minor).**
+  - The end-face grid is now 480×480 (0.20 mm, was 0.29 mm).
+  - Grid rows next to the crack line are pulled onto the line before it opens (monotonic, no folding), so the lip edge follows the crack and not the grid.
+  - The lip width variation has uneven spacing (frequency-modulated) instead of a fixed 1 mm period.
+  - The V wall is slightly wider (3.6 instead of 2.6 cells).
+  - At 200 % the walls read as irregular torn fibres, with no evenly spaced ribs and no regular serration.
+- Boards (540×960, 32 spp): `A_f001`, `A_f016`, `A_f040`, `A_f120`, `A_f146`.
+- 100 % crop: `A_f001_crop_lower_end_face_1080.jpg`, f1 rendered at 1080×1920, region x 0-700, y 1350-1850 (border render, same camera).
+
+---
+
 # RVN-0001 round 7 (final QA 81: A hook fixes + G landing; B-F untouched)
 
 ## Shot A, full re-render needed (frames 1-146)
