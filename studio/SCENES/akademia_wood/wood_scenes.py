@@ -162,8 +162,8 @@ def srgb(r, g, b):
 # ------------------------------------------------------------------ wood
 
 PINE = dict(early=srgb(230, 202, 152), late=srgb(210, 166, 108), knot=srgb(118, 78, 46),
-            end_early=srgb(222, 194, 150), end_late=srgb(186, 138, 86),
-            heart=srgb(222, 190, 140))       # multiplier for heartwood (red-brown, darker)
+            end_early=srgb(218, 190, 146), end_late=srgb(188, 150, 102),
+            heart=srgb(240, 226, 206))       # multiplier for heartwood (red-brown, darker)
 
 
 def wood(name, pal=PINE, ring_w=0.0040, rough_side=0.52, tile=0.9, img="coated_pine", seed=0.0, pith=None, saw_marks=0.3,
@@ -186,7 +186,9 @@ def wood(name, pal=PINE, ring_w=0.0040, rough_side=0.52, tile=0.9, img="coated_p
     r4 = T.math("FRACT", T.math("MULTIPLY", rr, 11.31)); r5 = T.math("FRACT", T.math("MULTIPLY", rr, 5.97))
     # ---- pith & distance (shared by end grain rings and heartwood on all faces)
     if pith is None:
-        px = T.math("MULTIPLY_ADD", r2, 0.19, -0.095); py = T.math("MULTIPLY_ADD", r3, 0.19, -0.095)   # pith often outside
+        # pith mostly OUTSIDE the 94 mm section (as in KVH/C24 beams cut from larger logs): rings show as arcs
+        pa = T.math("MULTIPLY", r2, 6.2832); pr_ = T.math("MULTIPLY_ADD", r3, 0.085, 0.052)
+        px = T.math("MULTIPLY", pr_, T.math("COSINE", pa)); py = T.math("MULTIPLY", pr_, T.math("SINE", pa))
     else:
         px, py = pith
     dx = T.math("SUBTRACT", x, px); dy = T.math("SUBTRACT", y, py)
@@ -197,12 +199,12 @@ def wood(name, pal=PINE, ring_w=0.0040, rough_side=0.52, tile=0.9, img="coated_p
     d = T.math("MULTIPLY_ADD", nlow.outputs["Fac"], 0.010, d0)
     d = T.math("MULTIPLY_ADD", nhi.outputs["Fac"], 0.0007, d)
     # heartwood: radius per board (or given), ragged, follows the rings
-    hr = T.math("MULTIPLY_ADD", r4, 0.03, 0.035) if heart_r is None else heart_r
+    hr = T.math("MULTIPLY_ADD", r4, 0.04, 0.03) if heart_r is None else heart_r
     hn = T.noise(P, 30.0, 3.0, 0.6)
     hn2_ = T.noise(P, 28.0, 2.0, 0.5)
     hd = T.math("MULTIPLY_ADD", T.math("SUBTRACT", hn.outputs["Fac"], 0.5), 0.005,
                 T.math("MULTIPLY_ADD", T.math("SUBTRACT", hn2_.outputs["Fac"], 0.5), 0.016, T.math("SUBTRACT", d, 0.005)))
-    heart = T.maprange(T.math("SUBTRACT", hd, hr), 0.0025, -0.0025)         # 1 inside the core, ~4 mm transition
+    heart = T.maprange(T.math("SUBTRACT", hd, hr), 0.004, -0.004)           # 1 inside the core, soft ~8 mm transition
     heart.node.name = "HEART"
     # ---- side grain (scanned): u along length, v across the face
     xface = T.math("GREATER_THAN", anx, any_)
@@ -218,7 +220,7 @@ def wood(name, pal=PINE, ring_w=0.0040, rough_side=0.52, tile=0.9, img="coated_p
     wn = T.noise(T.comb(T.math("MULTIPLY", d, 40.0), rr, 0.0), 1.0, 1.0, 0.5)
     rw = T.math("MULTIPLY", T.math("MULTIPLY_ADD", wn.outputs["Fac"], 0.9, 0.55), ring_w)
     ph = T.math("FRACT", T.math("DIVIDE", d, rw))
-    late = T.math("MULTIPLY", T.maprange(ph, 0.58, 0.86, 0.0, 1.0, "SMOOTHSTEP"), T.maprange(ph, 1.0, 0.965, 0.0, 1.0))
+    late = T.math("MULTIPLY", T.maprange(ph, 0.6, 0.88, 0.0, 0.85, "SMOOTHSTEP"), T.maprange(ph, 1.0, 0.96, 0.0, 1.0))
     end = T.mix(late, pal["end_early"], pal["end_late"])
     knd = T.noise(P, 40.0, 4.0, 0.6)
     end = T.mix(T.maprange(knd.outputs["Fac"], 0.3, 0.7, 0.0, 0.16), end, pal["end_late"])
@@ -227,14 +229,14 @@ def wood(name, pal=PINE, ring_w=0.0040, rough_side=0.52, tile=0.9, img="coated_p
         ang = T.math("ARCTAN2", dy, dx)
         ck = T.math("POWER", T.math("MAXIMUM", T.math("SINE", T.math("MULTIPLY_ADD", ang, 3.0, T.math("MULTIPLY", r5, 40.0))), 0.0), 900.0)
         ck = T.math("MULTIPLY", ck, T.maprange(d0, 0.012, 0.03))
-        ck = T.math("MULTIPLY", ck, T.math("GREATER_THAN", r5, 0.6))
-        end = T.mix(T.math("MINIMUM", ck, 1.0), end, srgb(70, 44, 26))
+        ck = T.math("MULTIPLY", ck, T.math("GREATER_THAN", r5, 0.72))
+        end = T.mix(T.math("MULTIPLY", T.math("MINIMUM", ck, 1.0), 0.7), end, srgb(120, 92, 64))
     if end_dust:  # light greying / fine dust on ~30 % of ends, crayon mark on ~8 %
         dn = T.noise(P, 18.0, 3.0, 0.6)
         dm = T.math("MULTIPLY", T.maprange(dn.outputs["Fac"], 0.4, 0.75, 0.0, 0.35), T.math("GREATER_THAN", r4, 0.7))
         end = T.mix(dm, end, srgb(196, 184, 168))
         cn = T.noise(P, 60.0, 4.0, 0.7)
-        cm = T.math("MULTIPLY", T.math("MULTIPLY", T.math("GREATER_THAN", cn.outputs["Fac"], 0.5),
+        cm = T.math("MULTIPLY", T.math("MULTIPLY", T.math("GREATER_THAN", cn.outputs["Fac"], 0.55),
                                         T.math("LESS_THAN", T.math("ABSOLUTE", T.math("SUBTRACT", y, T.math("MULTIPLY_ADD", r2, 0.04, -0.02))), 0.007)),
                      T.math("GREATER_THAN", r, 0.92))
         end = T.mix(cm, end, srgb(40, 86, 170))
@@ -255,7 +257,7 @@ def wood(name, pal=PINE, ring_w=0.0040, rough_side=0.52, tile=0.9, img="coated_p
     sawv = T.math("ADD", T.math("MULTIPLY", x, 0.8), T.math("MULTIPLY", y, 0.6))
     sawn = T.noise(T.comb(T.math("MULTIPLY", sawv, 900.0), T.math("MULTIPLY", rr, 50.0), 0.0), 1.0, 2.0, 0.5)
     hside = T.math("MULTIPLY", sval, 0.5)
-    hend = T.math("ADD", T.math("MULTIPLY", late, 0.6), T.math("MULTIPLY", sawn.outputs["Fac"], saw_marks))
+    hend = T.math("ADD", T.math("MULTIPLY", late, 0.35), T.math("MULTIPLY", sawn.outputs["Fac"], saw_marks))
     h = T.mixf(endmask, hside, hend); hn2 = h.node; hn2.name = "HEIGHT"
     bump = T.n("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.22; bump.inputs["Distance"].default_value = 0.0004
     T.l(h, bump.inputs["Height"]); T.l(bump.outputs[0], b.inputs["Normal"])
@@ -800,7 +802,30 @@ def leaf_ball(name, centre, radius, n=500, flowers=None, seed=3, squash=0.8):
         leaf_cloud(name + "_fl", fp, fn_, size=0.028, mats=flowers, seed=seed + 1, jitter=0.4)
 
 
-def garden(sun_e=4.2, sun_elev=22, sun_az=330, house=(-5.6, 7.6, 36.0), hedge_line=(-2.6, 3.8)):
+def lawn_mat(name="lawn_t", scale=1.6):
+    """Scanned lawn (Poly Haven leafy_grass) shifted to a fresh Polish late-summer green, low sheen."""
+    return pbr(name, "leafy_grass", scale=scale, tint=srgb(176, 218, 140), hue=0.52, sat=1.25, val=1.1, bump=0.8, rough_add=0.15)
+
+
+def grass_patch(cx, cy, rx, ry, n=160, seed=4, avoid=None, scale=(0.7, 1.2)):
+    """Scanned grass clumps (Poly Haven grass_medium_01/02) scattered over an ellipse: real blades in the near field."""
+    try:
+        g1 = import_ph_model("grass_medium_01", loc=(0, 0, -100)); g2 = import_ph_model("grass_medium_02", loc=(0, 0, -100))
+    except Exception as e:
+        print("WARN grass", e); return
+    rs = random.Random(seed)
+    k = 0
+    while k < n:
+        x = cx + rs.uniform(-rx, rx); y = cy + rs.uniform(-ry, ry)
+        if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 > 1:
+            continue
+        if avoid and any(abs(x - ax) < aw and abs(y - ay) < ah for ax, ay, aw, ah in avoid):
+            continue
+        instance(g1 if rs.random() < 0.6 else g2, (x, y, -0.065), rot=(0, 0, rs.uniform(0, 6.28)), scale=rs.uniform(*scale))
+        k += 1
+
+
+def garden(sun_e=4.2, sun_elev=22, sun_az=330, house=(-5.6, 7.6, 36.0), hedge_line=(-2.6, 3.8), hedge=True):
     """Polish garden, warm low sun: lawn with colour variation, clipped hornbeam/thuja hedge (dense, rounded box with
     leafy micro-relief), hydrangeas in front of it, scanned trees, a two-storey rendered house with framed windows,
     sills and glass that reflects the sky (sheer curtains behind), terrace paving. Lighting HDRI = reflections only."""
@@ -812,15 +837,15 @@ def garden(sun_e=4.2, sun_elev=22, sun_az=330, house=(-5.6, 7.6, 36.0), hedge_li
 
     def along(cx, cy, t, d=0.0):                                 # t along the facade line, d away from the camera
         return (cx + ux * t - nx_ * d, cy + uy * t - ny_ * d)
-    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), plain("lawn_m", srgb(98, 126, 60), rough=0.9, noise_bump=1.0, col_var=0.35, noise_scale=90), bevel=0)
+    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lawn_mat(), bevel=0)
     # clipped hedge (hornbeam/thuja), 1.8 m, along the line in front of the house
     # clipped hornbeam hedge, 1.8 m, along a line in front of the house; hydrangeas in front
     hx0, hy0 = hedge_line
-    for k in range(3):
+    for k in (range(3) if hedge else []):
         a_ = along(hx0, hy0, -9.0 + 6.0 * k); b_ = along(hx0, hy0, -9.0 + 6.0 * (k + 1) - 0.05)
         leaf_hedge(f"hedge_{k}", a_, b_, height=1.8, depth=0.9, density=700, seed=k + 2)
     flw = [plain("hydr_fl_a", srgb(236, 230, 216), rough=0.7), plain("hydr_fl_b", srgb(220, 190, 204), rough=0.7)]
-    for k in range(7):
+    for k in (range(7) if hedge else []):
         x, y = along(hx0, hy0, -6.0 + 1.9 * k, -0.95)
         leaf_ball(f"hydr_{k}", (x, y, 0.12), 0.48, n=2200, flowers=[flw[k % 2]], seed=20 + k)
     # house: rendered facade, plinth, eaves, framed windows with sills, glass reflecting sky + sheer curtains
@@ -1214,10 +1239,47 @@ def shot_B():
     camera([(1, (0.16, -0.42, top_z + 0.40), (0.02, -0.11, top_z + 0.02), 55), (76, (0.15, -0.39, top_z + 0.37), (0.02, -0.105, top_z + 0.02), 55)], fstop=5.0)
 
 
+def knee_brace(name, x_face, sx, y, zt, mat, leg=0.5, t=0.07):
+    """45-degree knee brace between a post face (x = x_face) and the beam underside (z = zt), ends cut flush (no gaps,
+    no intersection). Object local Z runs along the brace so the wood grain follows it."""
+    c = t * math.sqrt(2)
+    P = [(x_face, zt - leg), (x_face + sx * leg, zt), (x_face + sx * (leg - c), zt), (x_face, zt - leg + c)]
+    cen = Vector((sum(p[0] for p in P) / 4, y, sum(p[1] for p in P) / 4))
+    rot = Matrix.Rotation(math.radians(45 * sx), 3, "Y"); inv = rot.inverted()
+    V = []
+    for yy in (-t / 2, t / 2):
+        for px_, pz in P:
+            V.append(tuple(inv @ (Vector((px_, y + yy, pz)) - cen)))
+    F = [[0, 1, 2, 3], [4, 7, 6, 5], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]]
+    me = bpy.data.meshes.new(name); me.from_pydata(V, [], F); me.update(); me.materials.append(mat)
+    import bmesh as _bm
+    bm_ = _bm.new(); bm_.from_mesh(me); _bm.ops.recalc_face_normals(bm_, faces=bm_.faces); bm_.to_mesh(me); bm_.free()
+    ob = bpy.data.objects.new(name, me); ob.location = cen; ob.rotation_euler = rot.to_euler(); FL.link(ob, COL)
+    bv = ob.modifiers.new("bev", "BEVEL"); bv.width = 0.0015; bv.segments = 2; bv.limit_method = "ANGLE"
+    return ob
+
+
 def shot_C():
     """Wet beam already IN a structure (simple garden frame, no RIVON parts) dries in a time-lapse: colour/gloss change,
     a drying check opens along the top, the beam twists visibly against the straight dry neighbour; sun sweeps."""
-    garden(sun_e=4.0, sun_elev=26, sun_az=300)
+    # Polish house terrace under construction: house wall with a terrace door, new grey paver terrace, gravel edge,
+    # lawn with real grass clumps, hornbeam hedge on the side; low warm sun from the front-left
+    garden(sun_e=4.2, sun_elev=24, sun_az=330, house=(-3.6, 0.3, 90.0), hedge=False)
+    leaf_hedge("c_hedge", (-3.0, 3.6), (6.0, 3.6), height=1.7, depth=0.8, density=650, seed=31)
+    flw = [plain("c_fl_a", srgb(236, 230, 216), rough=0.7), plain("c_fl_b", srgb(220, 190, 204), rough=0.7)]
+    for k in range(5):
+        leaf_ball(f"c_hydr_{k}", (-2.2 + 1.6 * k, 2.85, 0.1), 0.42, n=1800, flowers=[flw[k % 2]], seed=40 + k)
+    pav = pbr("pavers_c", "interlocking_concrete_pavers", scale=1.1, sat=0.18, val=1.9, bump=0.6)
+    grav = pbr("gravel_c", "gravel_floor_02", scale=1.2, val=1.05, bump=0.8)
+    rbox("c_terrace", (5.3, 3.4, 0.08), (-0.85, 0.3, -0.03), pav, bevel=0.004)
+    rbox("c_gravel", (5.9, 4.0, 0.05), (-0.65, 0.3, -0.045), grav, bevel=0)
+    rbox("c_curb", (0.06, 3.5, 0.10), (1.85, 0.3, -0.02), plain("curb", srgb(150, 148, 142), 0.8, noise_bump=0.4), bevel=0.004)
+    grass_patch(0.5, 2.85, 4.5, 0.4, n=260, seed=5)
+    # terrace door + door frame in the house wall (x = -3.45)
+    dfr = plain("door_frame", srgb(70, 68, 66), rough=0.4); dgl = plain("door_glass", srgb(96, 104, 110), rough=0.02, spec=1.0, col_var=0.3, noise_scale=3)
+    rbox("c_door_f", (0.07, 2.0, 2.3), (-3.42, 0.3, 1.15), dfr, bevel=0.006)
+    rbox("c_door_g", (0.07, 1.86, 2.16), (-3.41, 0.3, 1.15), dgl, bevel=0)
+    rbox("c_door_m", (0.08, 0.06, 2.16), (-3.40, 0.3, 1.15), dfr, bevel=0.004)
     m_dry = wood("pine_c_dry", seed=0.27)
     m = wood("pine_c", seed=0.33)
     T = NT(m); b = T.b
@@ -1241,27 +1303,37 @@ def shot_C():
         wet.outputs[0].default_value = v; wet.outputs[0].keyframe_insert("default_value", frame=f)
     for f, v in ((1, 0.0), (70, 0.0), (170, 1.0)):
         crk.outputs[0].default_value = v; crk.outputs[0].keyframe_insert("default_value", frame=f)
-    # frame: 4 posts 94x94 (2.2 m), two parallel beams resting on the post tops (simple, no connectors)
+    # timber frame under construction (no connectors): 6 posts on concrete pads, three beam lines resting on the
+    # posts, 45-degree knee braces; the wet hero beam is the middle line, dry straight neighbours on both sides
     zt = 2.2
+    pad = plain("c_pad", srgb(168, 164, 156), rough=0.85, noise_bump=0.6, col_var=0.15, noise_scale=40)
     for x in (-1.0, 1.0):
-        for y in (0.0, 0.6):
-            beam(f"c_post_{x}_{y}", zt, (x, y, zt / 2), m_dry, rot=(0, 0, 0))
+        for y in (-0.6, 0.0, 0.6):
+            rbox(f"c_pad_{x}_{y}", (0.26, 0.26, 0.06), (x, y, 0.03), pad, bevel=0.006)
+            beam(f"c_post_{x}_{y}", zt - 0.06, (x, y, 0.06 + (zt - 0.06) / 2), m_dry, rot=(0, 0, 0))
+            for sx in ((1,) if x < 0 else (-1,)):   # knee braces 70x70 toward the span, ends cut flush to post / beam
+                knee_brace(f"c_brace_{x}_{y}_{sx}", x + sx * BEAM / 2, sx, y, zt, m_dry)
     Lb = 2.6
-    beam("c_ref", Lb, (0.0, 0.6, zt + BEAM / 2), m_dry)          # straight, already dry neighbour
+    beam("c_ref", Lb, (0.0, 0.0, zt + BEAM / 2), m_dry)          # straight, already dry neighbours
+    beam("c_ref2", Lb, (0.0, 0.6, zt + BEAM / 2), wood("pine_c_dry2", seed=0.71))
+    # material for the next bay stacked on the terrace
+    for k in range(4):
+        beam(f"c_stack_{k}", 3.0, (-0.6, -1.25 + 0.1 * k, 0.05 + 0.022 + BEAM / 2), m_dry, w=BEAM, r=0.002)
+    for xb in (-1.7, 0.5):
+        beam(f"c_stack_bear_{xb}", 0.5, (xb, -1.1, 0.05 + 0.011), m_dry, rot=(math.radians(90), 0, 0), w=0.022, h=0.06, r=0.001)
     ob, sk = crack_beam("beam_c", Lb, m)
-    ob.location = (0.0, 0.0, zt + BEAM / 2); ob.rotation_euler = (math.radians(90), 0, math.radians(90))
+    ob.location = (0.0, -0.6, zt + BEAM / 2); ob.rotation_euler = (math.radians(90), 0, math.radians(90))   # hero = nearest line
     for f, v in ((1, 0.0), (70, 0.0), (170, 1.0)):
         sk.value = v; sk.keyframe_insert("value", frame=f)
     tw = ob.modifiers.new("twist", "SIMPLE_DEFORM"); tw.deform_method = "TWIST"; tw.deform_axis = "Z"
     for f, v in ((1, 0.0), (60, 0.0), (172, 12.0)):
         tw.angle = math.radians(v); tw.keyframe_insert("angle", frame=f)
-    rbox("c_terrace", (3.6, 2.2, 0.06), (0.0, 0.3, -0.03), pbr("paving_c", "concrete_floor_worn_001", scale=1.2, val=3.0, sat=0.7), bevel=0)
     sl = [o for o in bpy.data.objects if o.type == "LIGHT" and o.data.type == "SUN"][0]
     r0 = sl.rotation_euler.copy(); sl.keyframe_insert("rotation_euler", frame=1)
     sl.rotation_euler = (r0.x, r0.y, r0.z + math.radians(40)); sl.keyframe_insert("rotation_euler", frame=184)
     S.frame_start, S.frame_end = 1, 184
     top = zt + BEAM
-    camera([(1, (2.55, 0.22, top + 0.40), (0.2, 0.30, top - 0.08), 35), (184, (2.35, 0.24, top + 0.36), (0.2, 0.30, top - 0.08), 35)], fstop=5.6)
+    camera([(1, (1.72, -1.42, top + 0.62), (0.15, -0.45, top - 0.12), 35), (184, (1.60, -1.33, top + 0.57), (0.15, -0.45, top - 0.12), 35)], fstop=6.3)
 
 
 def shot_D():
@@ -1306,15 +1378,16 @@ def shot_E():
     sawdust(0.35, -0.22, top_z, 0.5, 0.35, n=900, seed=8, size=0.0011)
     bench_props(top_z, exclude_x=(-0.45, 1.2), shavings=False)
     S.frame_start, S.frame_end = 1, 140
-    camera([(1, (0.80, -0.86, top_z + 0.33), (0.18, -0.04, top_z + 0.10), 50), (95, (0.62, -0.58, top_z + 0.24), (0.27, -0.05, top_z + 0.11), 50),
-            (140, (0.60, -0.50, top_z + 0.21), (0.26, -0.05, top_z + 0.105), 50)], fstop=5.6)
+    camera([(1, (0.80, -0.86, top_z + 0.33), (0.18, -0.04, top_z + 0.10), 50), (95, (0.56, -0.72, top_z + 0.27), (0.18, -0.06, top_z + 0.11), 44),
+            (140, (0.47, -0.68, top_z + 0.24), (0.15, -0.06, top_z + 0.10), 40)], fstop=5.6)
 
 
 def treated(name, depth, pith, heart_r, sapwood=True, side_tint=0.6, seed=0.0):
     """Pine section. Treated zone on the cut (end) face = all sapwood (r > heart_r, ragged, 2-4 mm transition) for the
     pressure sample, or a ragged skin of ~depth from the faces for the dip sample. Treated colour: green-olive with
     blotchy value (+-10 %), a hint of copper, wood structure kept. Side faces: side_tint amount of the same colour."""
-    m = wood(name, seed=seed, pith=pith, heart_r=heart_r if heart_r else 0.026, checks=False, end_dust=False)
+    palF = dict(PINE); palF["heart"] = srgb(226, 200, 170)
+    m = wood(name, palF, seed=seed, pith=pith, heart_r=heart_r if heart_r else 0.026, checks=False, end_dust=False)
     T = NT(m); b = T.b
     tc = T.n("ShaderNodeTexCoord"); sp = T.n("ShaderNodeSeparateXYZ"); T.l(tc.outputs["Object"], sp.inputs[0])
     sn = T.n("ShaderNodeSeparateXYZ"); T.l(tc.outputs["Normal"], sn.inputs[0])
@@ -1383,6 +1456,9 @@ def shot_G():
     camera), slow pull-back and rise revealing the pergola; corner sits in the upper third, lower third calm (logo)."""
     garden(sun_e=4.6, sun_elev=20, sun_az=300, house=(-6.5, 9.5, 30.0), hedge_line=(-3.5, 5.5))
     root = FL.build_pergola("PERGOLA")
+    # owner rule: no profiled metal-sheet roofing -> remove the film's roof sheets, keep the open rafters
+    for o in [o for o in bpy.data.objects if o.name.startswith("SHEET_")]:
+        bpy.data.objects.remove(o, do_unlink=True)
     pc = powder_coat(); pine = wood("pine_g", seed=0.61)
     for o in bpy.data.collections["PERGOLA"].all_objects:
         if o.type != "MESH":
@@ -1393,7 +1469,9 @@ def shot_G():
             elif ms.material and ms.material.name.startswith("pine_planed"):
                 ms.material = pine
     area("g_fill", (0.6, -6.5, 2.2), (-1.7, -2.95, 2.4), 900, 2.5, srgb(255, 236, 212))     # soft bounce on the logo face
-    rbox("g_terrace", (4.4, 6.8, 0.06), (0.0, 0.0, -0.03), pbr("paving_g", "concrete_floor_worn_001", scale=1.2, val=3.0, sat=0.7), bevel=0)
+    rbox("g_terrace", (4.4, 6.8, 0.08), (0.0, 0.0, -0.03), pbr("pavers_g", "interlocking_concrete_pavers", scale=1.1, sat=0.18, val=1.9, bump=0.6), bevel=0.004)
+    rbox("g_gravel", (5.0, 7.4, 0.05), (0.0, 0.0, -0.045), pbr("gravel_g", "gravel_floor_02", scale=1.2, val=1.05, bump=0.8), bevel=0)
+    grass_patch(-4.2, 1.5, 1.2, 3.5, n=140, seed=10)            # only beside the terrace, out of the logo zone
     S.frame_start, S.frame_end = 1, 145
     c = Vector((-1.70, -2.95, 2.55))                 # corner C1 (Trojak, logo face -Y)
     camera([(1, (-0.85, -4.05, 2.12), tuple(c + Vector((0.12, 0.0, -0.18))), 38),
@@ -1438,7 +1516,7 @@ S.render.fps = 30
 S.render.resolution_x, S.render.resolution_y = A.w, A.h
 S.view_settings.view_transform = "AgX"
 S.view_settings.look = "AgX - Medium High Contrast"
-S.view_settings.exposure = {"A": -0.3, "B": -0.6, "C": 0.0, "D": -0.2, "E": -0.2, "F": -0.3, "G": 0.1}[A.shot] + EXPOSURE
+S.view_settings.exposure = {"A": -0.45, "B": -0.6, "C": 0.0, "D": -0.2, "E": -0.2, "F": -0.3, "G": 0.1}[A.shot] + EXPOSURE
 S.render.image_settings.file_format = "JPEG"; S.render.image_settings.quality = 94
 Path(A.out).mkdir(parents=True, exist_ok=True)
 if A.still:

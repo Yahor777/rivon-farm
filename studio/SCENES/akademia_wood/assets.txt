@@ -1,7 +1,6 @@
 # Poly Haven (CC0) assets used by wood_scenes.py — "<type> <polyhaven_id> <resolution>"
 # fetched by: python3 studio/AUTOMATION/ph_get.py studio/SCENES/akademia_wood/assets.txt $PH_CACHE
 texture coated_pine 2k
-texture oriented_strand_board 2k
 texture concrete_floor_worn_001 2k
 texture white_plaster_02 2k
 texture plywood 2k
@@ -12,9 +11,13 @@ model hand_plane_no4 1k
 model handsaw_wood 1k
 model measuring_tape_01 1k
 model wooden_crate_01 1k
-model cardboard_box_01 1k
 model wooden_broom 1k
 model rollershutter_door 1k
 model shrub_02 1k
 model shrub_04 1k
 model island_tree_02 1k
+texture leafy_grass 2k
+texture interlocking_concrete_pavers 2k
+texture gravel_floor_02 2k
+model grass_medium_01 1k
+model grass_medium_02 1k

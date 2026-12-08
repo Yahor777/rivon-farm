@@ -1,35 +1,52 @@
-# RVN-0001 boards, round 2 (540x960, 32 spp, OIDN)
+# RVN-0001 boards, round 3 (540x960, 32 spp, OIDN)
 
 Scene: `studio/SCENES/akademia_wood/wood_scenes.py`. The CLI and frame ranges are unchanged: A 1-140, B 1-76, C 1-184, D 1-92, E 1-140, F 1-214, G 1-145.
-Board frames: A100, B60, C165, D92, E120 (+ `E_first.jpg` f1), F120 (+ `F_first.jpg` f1), G120 (+ `G_first.jpg` f1).
-This round answers `review_animatic.md` (round 1 was 66/100).
+Board frames: A100, B60, C165, D92, E120, F120, G120.
+This round answers `STATUS.md` round 3. Everything else from round 2 is kept (listed further down).
 
-## What changed (by review item)
-- **Species: Scots pine in every shot** (`PINE` palette, sources talk about pine). Sapwood is pale. The heartwood is a red-brown core around the pith with a ragged edge that follows the rings, about 4 mm wide transition, and it also shows on the side faces where the core reaches them. The pith is often outside the section, so ends show arcs and are not all bullseyes. Latewood is a real band (about 30 % of each ring, sharp outer edge) and darker than earlywood. Ends are darker and matter than the sides. About 40 % of ends get radial drying checks, about 30 % get light greying or dust, about 8 % a blue crayon mark. Each board varies about 8 % in value.
-- **LCD (P0).** I rebuilt the 7-segment font (`seven_seg`): hexagonal segments with mitred ends, gaps at the joints, 7° italic. The space between digits is about 0.72 of a digit width, and the decimal point is a round dot in that space. Unlit segments are only about 6 % darker than the LCD background. B reads "18 %". D counts with the jaw (one digit set per frame) and holds "94.0" from f50 to f92 (1.4 s). The meter text is oriented as on real pin meters (pins at the top).
-- **B (P0).** The meter now lies flat on the oak bench, slides in, and its two 2x12 mm stainless pins go into the clean side grain of the beam (touch at f35, 4 mm deep by f46, hold). There is no upright tool and no knot under the pins: knots are switched off for this beam, and so is the heartwood colouring. Body is graphite soft-touch with charcoal bumpers and only a thin dark-orange accent line (well under 10 % of the device). It has keys, print and a battery seam. The LCD and the contact point sit in the y 700-1150 band (1080x1920).
-- **C (P1).** The wet beam now sits in a structure: a simple garden frame of 4 posts with two parallel beams resting on them, no RIVON parts. The hero beam is wet, darker and glossy, and dries in patches. Its check opens along the middle of the top face, about 4-5 mm wide, wandering up to ±3 mm and tapering. It twists 12° against the straight, dry beam next to it. The camera looks down both beams from their ends, so the end faces can be compared. The sun sweeps 40° as a time-lapse cue. Background is the same Polish garden as G.
-- **Workshop (B, D, E, F).** New set: honey pine board cladding, white plaster, a window with a white frame and a real garden outside (shrubs, tree, sky), pine shelves with jars and a hand plane, the timber rack, a ledged door, two enamel pendant lamps, an oiled oak bench (darker than the pine, so beams separate from it), and a warm floor. Removed: OSB, grey metal shelving, cardboard and tins. Ceiling panels keep the corners lit.
-- **D (P1).** LCD as above. A light streak runs along the steel bar. Both jaws are in frame at the start, then the camera moves to the LCD (f50 → f92). There is no nominal-size text anywhere.
-- **E (P0/P1).** RAL 9005 is now linear base about 0.003 (sRGB about 0.035), roughness 0.46-0.56, with orange peel and a trace of dust on upward faces. The connector reads black. Stability: the 500 mm beam's far end rests on an offcut plus a 9 mm plywood shim (beam bottom at bench + 103 mm), so nothing is cantilevered. The beam starts 60 mm in front of the arm, slows over the last 12 mm, seats at f95 (0.5 mm from the corner wall) and holds. The camera ends as a 3/4 macro on the arm mouth. Clearance is 1 mm per side; no intersection.
-- **F (P0/P1).** Two 220 mm pine sections, 3/4 view from about 38° above, warm light raking the cut faces at about 18°.
-  - Pressure-treated: everything that is not heartwood is treated. It uses the same heartwood mask the wood shader uses, so the boundary is the real heartwood edge, ragged and following the rings. The colour is green-olive to olive-brown in blotches (about ±10 %), with a hint of copper, and the grain stays visible.
-  - Dip-treated: a ragged 3-4 mm skin on the cut face. Its side faces look untreated except for a light surface tint.
-  - Motion: a 10° orbit. Focus pulls from the pressure sample to the dip sample over f72-f96 (on "A jeśli tak, to czym?", about 23.4 s). The rest of the beam lies behind, with sawdust and a pencil. Space is left above each sample for the edit's tags.
-- **G (P0/P1).** Uses the validated film pergola (`film_lib.build_pergola`): exact STEP Stopa / Trojak 3D / Mocowanie belek 2, timber, roof sheets, and wood screws seated in every hole from `layout.json`. That is 32 screws in the 4 Trojaks, checked earlier with 0 collisions and 0 misplaced screws. In the corner, the long beam runs to the wall and the end beam butts against it (owner rule). Materials are swapped to pine and RAL 9005.
-  - Garden: clipped hornbeam hedge built from leaf cards on a dark core, hydrangeas (leaf cards plus cream or pink florets), lawn, terrace, a two-storey rendered house with framed windows, sills and reflective glass (no black holes), and scanned trees.
-  - Warm low sun about 20°.
-  - Camera: starts close on the corner Trojak (logo to camera), then slowly pulls back and rises to show the pergola. The corner ends in the upper third and the lower third (terrace and lawn) stays calm.
-- **A (P1).** Ends as described above. The stagger is now 5-40 mm on about 70 % of the beams. There are two plain steel straps per packet and stickers in every layer. The sun is low and warm, at about 15° to the end-face plane, so the staggered ends throw shadows on each other. Background: a sunlit facade with framed windows and scanned trees.
-- **Not changed, by design.** The horizontal line on the Trojak front plate in G is the joint between STEP bodies s0 and s1. It is in the CAD and stays as is. A Bevel shading node softens edges; geometry is untouched.
+## Round 3 changes
+1. **End grain (all shots).** Pine ends are now restrained, close to KVH/C24 beam ends in a yard:
+   - The pith sits 52-137 mm from the beam axis, almost always outside the 94 mm section, so rings show as arcs and not targets.
+   - Ring contrast is low. Latewood is a soft band (85 % strength), only slightly darker than earlywood, with irregular spacing and slight wobble.
+   - Heartwood is only a little warmer and darker than sapwood, with a soft transition of about 8 mm.
+   - Fine crosscut saw marks. Radial checks appear on about 28 % of ends, are faint and do not reach the pith.
+   - F keeps a slightly more visible (not orange) heartwood on the pressure sample, so the untreated core reads.
+2. **C rebuilt.** The setting is now a Polish house terrace under construction:
+   - The house wall has a terrace door and windows, with sun and tree shadows on the facade.
+   - The new terrace is grey interlocking pavers (scanned), with a gravel edge, a concrete curb, a scanned lawn with grass clumps, a hornbeam hedge built from leaf cards, and hydrangeas.
+   - The frame has 6 posts on concrete pads, three beam lines resting on the posts, and 45° knee braces. The brace ends are cut flush to the post face and the beam underside, with no gaps and no intersections, and the grain runs along each brace. Material for the next bay is stacked on the terrace.
+   - The wet hero beam is the line nearest the camera, with the two dry straight lines behind it for comparison. Wet → dry, the check and the 12° twist are kept. The sun sweeps 40°.
+   - The camera is 3/4 and high, so the check on the top face is visible.
+3. **G.** The film pergola's profiled metal-sheet roof is removed (owner rule), and the open rafters stay.
+   - The lawn is scanned (Poly Haven leafy_grass, tinted fresh green).
+   - Grass clumps (scanned `grass_medium_01/02`) are scattered only beside the terrace, away from the logo zone.
+   - The hedge is leaf cards. The terrace is grey interlocking pavers with a gravel edge.
+   - Screws are still seated per `layout.json` (8 per Trojak). The lower third (terrace and lawn) stays calm.
+4. **E.** The final pose (f95 → f140) uses a wider lens (44 → 40 mm) and the camera moves left, so the whole RIVON logo on the connector is readable at the end. The seated beam stays in frame on the right.
+
+## Kept from round 2
+- 7-segment LCD font (B "18 %", D counting to "94.0", held for 1.4 s).
+- B: meter lying on the bench, pins into clean side grain.
+- D: steel glint and move to the LCD.
+- E: RAL 9005 (sRGB about 0.035, satin), beam supported on an offcut and shim, 1 mm play, no intersection.
+- F: pine sections; treated = all non-heartwood (same mask as the core colour); 3-4 mm dip skin; 10° orbit and focus pull f72-96.
+- Warm workshop set (pine cladding, window with garden, shelves, oak bench).
+- Scots pine everywhere.
+- The horizontal line on the Trojak plate is the joint between STEP bodies s0 and s1 (CAD, unchanged).
 
 ## Assets (Poly Haven, CC0) - `studio/SCENES/akademia_wood/assets.txt`
-textures 2k: coated_pine, oriented_strand_board (now unused, kept in the list for older scene versions), concrete_floor_worn_001, white_plaster_02, plywood, gravel_concrete
+textures 2k: coated_pine, concrete_floor_worn_001, white_plaster_02, plywood, gravel_concrete, leafy_grass, interlocking_concrete_pavers, gravel_floor_02
 HDRI 1k (lighting and reflections only): artist_workshop, brick_factory_01
-models 1k: hand_plane_no4, handsaw_wood, measuring_tape_01, wooden_crate_01, cardboard_box_01 (unused now), wooden_broom, rollershutter_door, shrub_02, shrub_04, island_tree_02
-Fetch with `python3 studio/AUTOMATION/ph_get.py studio/SCENES/akademia_wood/assets.txt $PH_CACHE`.
+models 1k: hand_plane_no4, handsaw_wood, measuring_tape_01, wooden_crate_01, wooden_broom, rollershutter_door, shrub_02, shrub_04, island_tree_02, grass_medium_01, grass_medium_02
+Fetch with `python3 studio/AUTOMATION/ph_get.py studio/SCENES/akademia_wood/assets.txt $PH_CACHE`. Unused entries (OSB, cardboard box) were removed from the list.
 
-## Render cost and flicker
-On 2 cores at 540x960 and 32 spp, wall time per still is 30-75 s including scene build (see the times below).
-Estimate for 1080x1920 on 4 cores: about 1-1.5 min/frame at 32 spp, about 3-5 min/frame at 128 spp. **≤60 s/frame is not met at 128 spp.**
-Flicker on fine detail (rings in A and F, LCD segments): use 64 spp for A and F, and run a 30-frame 1080x1920 test before the farm. Not done here.
+## Render cost (2 cores, this container)
+Board stills at 540x960 and 32 spp, wall time including a 5-12 s scene build: A 75 s, B 86, C 58, D 66, E 61, F 80, G 46.
+Flicker test: see the section below.
+
+## Flicker / full-res cost test (shot A, the heaviest scene)
+- **1080x1920 at 64 spp, one frame (A f70): 554 s wall on 2 cores** (about 10 s of that is scene build). That suggests roughly 4.5 min/frame on a 4-core runner, so **≤60 s/frame is not met** for A at 64 spp. Other shots measure 25-45 % cheaper at board settings (G and C cheapest, B and F heaviest).
+  - The full-res frame is clean: no visible noise; the end grain and stickers are crisp.
+- **Flicker:** frames 60-63 at 540x960 and 64 spp, about 138 s/frame here. The second temporal difference in the end-grain area is RMS 2.4/255 (99th percentile 10/255), and that figure also counts JPEG noise and the camera move. Side by side, the frames show no boiling of the rings, crayon marks or edges.
+  - I stopped the run after 4 of the planned 8 frames to free the CPU. **A 30-frame 1080x1920 test was not feasible here** (estimated 4.5 h on 2 cores); run it on the farm (20 runners → 2 frames each).
+- Farm recommendation: A and F at 64 spp, the rest at 40 spp, all with OIDN. Budget about 2.5-4.5 min/frame on 4 cores at full res. To get anywhere near 60 s/frame, the options are 24-32 spp with adaptive threshold 0.03, or GPU runners.
