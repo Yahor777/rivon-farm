@@ -1,0 +1,132 @@
+[
+  {
+    "claim": "VO1: pytanie o wilgotność ma sens — mokrego drewna nie zabezpiecza się; <20%, opt. ~18%",
+    "url": "https://www.altax.pl/ochrona-drewna/czy-mozna-impregnowac-mokre-drewno/",
+    "note": "Altax: nie impregnować/malować mokrego drewna; wilgotność poniżej 20%, optymalnie ok. 18%."
+  },
+  {
+    "claim": "VO2: mokra tarcica po wyschnięciu na konstrukcji może się skręcać i pękać",
+    "url": "https://kb.pl/aktualnosci/budowa-domu/jakie-drewno-wybrac-na-dach/",
+    "note": "kb.pl: bardzo mokra tarcica po wysychaniu może się kurczyć, skręcać, wyginać i pękać."
+  },
+  {
+    "claim": "VO2: drewno schnące po montażu kurczy się, połączenia mogą się poluzować",
+    "url": "https://drewnotex.pl/drewno-konstrukcyjne/kantowki-na-wymiar/",
+    "note": "Drewnotex (Brodnica): skurcz w poprzek włókien po montażu; otwory/wręby przestają pasować."
+  },
+  {
+    "claim": "VO2/B1: zmiana wilgotności zmienia pęknięcia, odkształcenia i wymiary przekroju; DG = średnia ≤20%, żaden odczyt >24%",
+    "url": "https://rk-hub.hope-erasmusproject.eu/index.php/en/item/download/47_415154e7034bf9e8b2f26a85817090d3",
+    "note": "TRADA WIS 4-7 (EN): dry graded wg EN 14081-1 = średnia ≤20%, max 24%."
+  },
+  {
+    "claim": "VO3/B2: po struganiu przekrój mniejszy; łącznik/okucie wymaga wymiaru końcowego, nie nazwy handlowej",
+    "url": "https://drewnotex.pl/drewno-konstrukcyjne/kantowki-na-wymiar/",
+    "note": "Drewnotex: surowe 90x90 po struganiu będzie mniejsze; okucie do pełnego przekroju może mieć luz."
+  },
+  {
+    "claim": "VO3/B2: część sprzedawców podaje wymiar już po struganiu (np. 20x95)",
+    "url": "https://dombal.com.pl/deski/",
+    "note": "Dombal: przekroje w tabeli to wymiary po struganiu — rynek niejednolity."
+  },
+  {
+    "claim": "B2: przykłady strugane C24: 45x95, 95x95; wilgotność 16–18%",
+    "url": "https://dombal.com.pl/drewno-budowlane-c24/",
+    "note": "Dombal C24 strugane 4-stronnie i fazowane; 16–18%."
+  },
+  {
+    "claim": "B2: przykłady strugane 4-stronnie: 38x63, 45x95, 95x95",
+    "url": "http://www.carlssondrewno.pl/index.php?id=drewno-konstrukcyjne-czterostronnie-strugane",
+    "note": "Carlsson Drewno — lista wymiarów strugane czterostronnie."
+  },
+  {
+    "claim": "B2: tartak sprzedaje surowe 100x100, 50x100, 45x90; struganie na życzenie",
+    "url": "https://swedhouse.pl/kantowki-drewno-konstrukcyjne/",
+    "note": "Swedhouse/Tartak Stawno; nie podaje wymiaru po struganiu — NIE używać '100->95'."
+  },
+  {
+    "claim": "VO4/B4: impregnat ciśnieniowy — wymagany okres sezonowania przed powłoką (ok. 12 tyg. zimą / ok. 6 mies. latem); wilgotność <20%",
+    "url": "https://osmouk.com/product/country-colour/",
+    "note": "Osmo UK, Country Colour — zalecenie produktowe, nie uniwersalne."
+  },
+  {
+    "claim": "VO4/B4: po solnych wodnych — farby/oleje po pełnym wyschnięciu (zwykle 24–48 h); po olejowych/woskowych kompatybilność ograniczona",
+    "url": "https://ochronadrewna.pl/impregnacja-zanurzeniowa-drewna-kiedy-ma-sens-i-jak-ja-wykonac/",
+    "note": "KORA ochronadrewna.pl — źródło średniej wiarygodności; liczby głębokości z tej strony nie na ekran."
+  },
+  {
+    "claim": "VO4/B3: ciśnieniowa nasyca cały biel; drewno pod dachem do utrwalenia; wilgotność ≤28%",
+    "url": "https://impra.com.pl/impralit/impregnacja-cisnieniowa",
+    "note": "Impra — zakład impregnacji."
+  },
+  {
+    "claim": "B3: próżniowo-ciśnieniowa wnika znacznie głębiej niż zanurzeniowa; twardziel nie nasyca się; klasy I–V",
+    "url": "http://www.bitrad.pl/impregnacja.html",
+    "note": "Bitrad — producent drewna impregnowanego ciśnieniowo."
+  },
+  {
+    "claim": "B3: ciśnieniowa daje pełne przesycenie strefy bielastej; przewaga nad metodami powierzchniowymi",
+    "url": "https://www.zanotowane.pl/50/7371/",
+    "note": "Przedruk artykułu dr inż. B. Mazeli (AR Poznań)."
+  },
+  {
+    "claim": "B3: zanurzanie >24 h — penetracja do 3 mm; ciśnieniowo-próżniowa dla klasy użytkowania 4",
+    "url": "https://www.bochemit.pl/pl/o-impregnacji/metody-impregnacji/a-27/",
+    "note": "Bochemit — sprzeczne z innymi źródłami co do mm => brak liczb na ekranie."
+  },
+  {
+    "claim": "B3: pędzel/natrysk ≤ kilka mm; kąpiel kilka–kilkanaście mm; ciśnieniowa w autoklawie",
+    "url": "https://inzynierbudownictwa.pl/impregnacja-tarcicy-konstrukcyjnej",
+    "note": "Inżynier Budownictwa; wewnętrznie niespójne co do czasu kąpieli."
+  },
+  {
+    "claim": "B3: klasy użytkowania PN-EN 335 (UC3 na zewnątrz bez gruntu, UC4 grunt/woda); pędzel 1–3 mm, zanurzeniowa 3–10 mm",
+    "url": "https://woodidea.pl/baza-wiedzy/impregnacja-drewna-metody",
+    "note": "Woodidea — popularny tekst; liczby mm nie na ekran."
+  },
+  {
+    "claim": "B3: EN 351-1 klasy penetracji NP1–NP6 (NP5 = cały biel) w relacji do EN 335",
+    "url": "https://www.nwpc.eu/index.php/finding-the-right-timber/ntr-wood-protection-classes-and-en-351-1-and-en-335/",
+    "note": "Nordic Wood Preservation Council."
+  },
+  {
+    "claim": "B3: PN-EN 351-1 NP5 = pełne przesycenie bielu (przykład polskiego dokumentu)",
+    "url": "https://www.plk-sa.pl/files/public/user_upload/pdf/Akty_prawne_i_przepisy/Instrukcje/Wydruk/Id/Id-113.pdf",
+    "note": "PKP PLK Id-113 — podkłady kolejowe; tylko jako definicja NP5."
+  },
+  {
+    "claim": "B1: KVH suszone komorowo do 15% ± 3%; 'ocena na sucho' TS = um ≤ 20%",
+    "url": "https://www.jaf-polska.pl/pl/broszury/2023/KVH_InformacjaTechnIczna_PL_web_2019.06.04_wytrzymalosc.pdf",
+    "note": "Überwachungsgemeinschaft KVH — Informacja techniczna (PL)."
+  },
+  {
+    "claim": "B1: tarcica konstrukcyjna zwykle suszona do wilgotności poniżej 20% (EN 14081-1)",
+    "url": "https://projekty-rozwojowe.lasy.gov.pl/documents/32238749/32300722/Wyk%C5%82ad+2+Wyb%C3%B3r+Wyd+2017.pdf/b898ef37-94f7-b009-cdae-518777f9c790",
+    "note": "ITD Poznań, A. Noskowiak, wykład dla Lasów Państwowych 2017."
+  },
+  {
+    "claim": "B1: C24 KD 15% (+/-3%), strugane 4-stronnie, faza 4 mm",
+    "url": "https://omwood.pl/drewno-konstrukcyjne/",
+    "note": "OM Wood Wadowice — praktyka rynkowa."
+  },
+  {
+    "claim": "B1: Castorama C24 suszone strugane 45x120 — wilgotność 8–22%, bez impregnacji, klasa zastosowania 1",
+    "url": "https://www.castorama.pl/drewno-complex-c24-ce-suszone-strugane-45x120x3000-mm/5063022667083_CAPL.prd",
+    "note": "Karta produktu — realny przykład."
+  },
+  {
+    "claim": "B1/B3: Castorama krawędziak 100x100 suszony, impregnowany ciśnieniowo, klasa zastosowania 3, wilgotność 14–28%",
+    "url": "https://www.castorama.pl/krawedziak-complex-suszony-impregnowany-100x100x3000-mm/5063022668042_CAPL.prd",
+    "note": "Pokazuje, że drewno impregnowane bywa wilgotniejsze niż 20%."
+  },
+  {
+    "claim": "B4: powłoki zewnętrzne Osmo — wilgotność drewna maks. 20%",
+    "url": "https://osmo.com.pl/assets/Downloads/Knowledge-and-advice-2024-EXPORT-PL-0624-max10.pdf",
+    "note": "Osmo PL — katalog 'Powłoki do drewna'."
+  },
+  {
+    "claim": "B4: ciśnieniowe utrwala się ok. 48 h; po zabiegu dosuszyć pod zadaszeniem; do malowania ≤12%",
+    "url": "https://muratordom.pl/budowa/dach/impregnacja-drewna-jak-zabezpieczac-tarcice-konstrukcyjna-aa-rb4H-WGdn-RP7i.html",
+    "note": "Murator — popularny; tylko wsparcie."
+  }
+]

@@ -1,0 +1,114 @@
+name: render-studio
+# RIVON Media Studio — renders one shot of a studio scene script on N parallel CPU runners.
+# Push a branch studio/<name> containing run.json:
+#   {"name":"RVN-0001-A","script":"studio/SCENES/akademia_wood/wood_scenes.py","args":"--shot A --lcd 18",
+#    "start":1,"end":130,"parts":8,"w":1080,"h":1920,"spp":128,"chunk":3,"assets":"studio/SCENES/akademia_wood/assets.txt"}
+# Frames (JPEG) are force-pushed per chunk to frames/<name>-NN (a re-push of the studio branch resumes).
+# finalize: H.264 shot file -> branch studio-out/<name> (shot.mp4 + run.json) and release "studio-<name>"; frame branches deleted.
+on:
+  push:
+    branches: ['studio/**']
+permissions:
+  contents: write
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.p.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          N=$(jq -r '.parts' run.json)
+          echo "parts=$(python3 -c "import json;print(json.dumps(list(range($N))))")" >> $GITHUB_OUTPUT
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJson(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Blender + assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 libxxf86vm1 libegl1 libxext6 fonts-dejavu-core >/dev/null
+          cd /tmp
+          for t in 1 2 3 4 5 6 7 8; do
+            gh release download tools-blender-5.2.3 -R ${{ github.repository }} -p "*.tar.xz" -O b.tar.xz --clobber 2>/dev/null \
+              || curl -sL -f --retry 3 -o b.tar.xz https://download.blender.org/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz || true
+            rm -rf blender blender-5.2.3-linux-x64; tar xf b.tar.xz 2>/dev/null && mv blender-5.2.3-linux-x64 blender && [ -x blender/blender ] && break
+            echo "blender download failed ($t), retrying"; sleep $((t*20))
+          done
+          [ -x /tmp/blender/blender ] || { echo "no blender"; exit 1; }
+          AS=$(jq -r '.assets // empty' $GITHUB_WORKSPACE/run.json)
+          if [ -n "$AS" ] && [ -f "$GITHUB_WORKSPACE/$AS" ]; then
+            for t in 1 2 3; do python3 $GITHUB_WORKSPACE/studio/AUTOMATION/ph_get.py $GITHUB_WORKSPACE/$AS /tmp/ph_cache && break; sleep 30; done
+          fi
+          git config --global user.name ci; git config --global user.email ci@example.com
+          nproc; free -g | head -2
+      - name: Render part, push every chunk
+        env:
+          PART: ${{ matrix.part }}
+          PH_CACHE: /tmp/ph_cache
+        run: |
+          R=$GITHUB_WORKSPACE/run.json
+          NAME=$(jq -r .name $R); SCRIPT=$GITHUB_WORKSPACE/$(jq -r .script $R); ARGS=$(jq -r '.args // ""' $R)
+          S0=$(jq -r .start $R); S1=$(jq -r .end $R); NP=$(jq -r .parts $R)
+          W=$(jq -r .w $R); H=$(jq -r .h $R); SPP=$(jq -r .spp $R); CH=$(jq -r '.chunk // 3' $R)
+          B=frames/$NAME-$(printf %02d $PART); OUT=$GITHUB_WORKSPACE/out; mkdir -p $OUT
+          if git ls-remote --exit-code --heads origin $B >/dev/null 2>&1; then git fetch -q origin $B && git archive FETCH_HEAD | tar -x -C $OUT; fi
+          LIST=$(python3 -c "print(' '.join(str(f) for f in range($S0+$PART,$S1+1,$NP)))")
+          [ -n "$LIST" ] || exit 0
+          c=0; FAILED=
+          for F in $LIST; do
+            [ -f $OUT/f_$(printf %04d $F).jpg ] && continue
+            for try in 1 2 3; do
+              /tmp/blender/blender -b -P $SCRIPT -- $ARGS --start $F --end $F --w $W --h $H --spp $SPP --out $OUT > /tmp/blog.txt 2>&1 || true
+              [ -f $OUT/f_$(printf %04d $F).jpg ] && break
+              echo "frame $F missing, attempt $try"; grep -E "rror|Traceback" -A3 /tmp/blog.txt | tail -20; sleep 5
+            done
+            [ -f $OUT/f_$(printf %04d $F).jpg ] || FAILED=1
+            c=$((c+1))
+            if [ $((c % CH)) = 0 ]; then
+              rm -rf /tmp/pr && mkdir /tmp/pr && cp $OUT/*.jpg /tmp/pr/ 2>/dev/null; cd /tmp/pr && git init -q -b $B && git add -A && git commit -q -m "$NAME part $PART" \
+                && for t in 1 2 3 4 5 6; do git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" $B && break; sleep $((t*15)); done; cd $GITHUB_WORKSPACE
+            fi
+          done
+          rm -rf /tmp/pr && mkdir /tmp/pr && cp $OUT/*.jpg /tmp/pr/ 2>/dev/null; cd /tmp/pr && git init -q -b $B && git add -A && git commit -q -m "$NAME part $PART final" \
+            && for t in 1 2 3 4 5 6; do git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" $B && break; sleep $((t*15)); done
+          [ -z "$FAILED" ] || exit 1
+  finalize:
+    needs: render
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect, check, encode
+        run: |
+          R=run.json; NAME=$(jq -r .name $R); NP=$(jq -r .parts $R); S0=$(jq -r .start $R); S1=$(jq -r .end $R)
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          mkdir -p /tmp/frames
+          for i in $(seq 0 $((NP-1))); do B=frames/$NAME-$(printf %02d $i)
+            if git ls-remote --exit-code --heads origin $B >/dev/null 2>&1; then git fetch -q origin $B && git archive FETCH_HEAD | tar -x -C /tmp/frames; fi; done
+          python3 -c "import os,sys;m=[f for f in range($S0,$S1+1) if not os.path.exists(f'/tmp/frames/f_{f:04d}.jpg')];print('missing',len(m),m[:30]);sys.exit(1 if m else 0)"
+          ffmpeg -v error -y -framerate 30 -start_number $S0 -i /tmp/frames/f_%04d.jpg -frames:v $(($S1-$S0+1)) -c:v libx264 -preset slow -crf 15 -pix_fmt yuv420p -movflags +faststart /tmp/shot.mp4
+          ls -la /tmp/shot.mp4
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NAME=$(jq -r .name run.json); NP=$(jq -r .parts run.json)
+          git config --global user.name ci; git config --global user.email ci@example.com
+          gh release delete studio-$NAME -y --cleanup-tag -R ${{ github.repository }} 2>/dev/null || true
+          gh release create studio-$NAME /tmp/shot.mp4 -R ${{ github.repository }} --target ${{ github.sha }} -t "studio $NAME" -n "RIVON Media Studio shot"
+          rm -rf /tmp/o && mkdir /tmp/o && cp /tmp/shot.mp4 run.json /tmp/o/
+          cd /tmp/o && git init -q -b studio-out/$NAME && git add -A && git commit -q -m "shot $NAME" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" studio-out/$NAME
+          for i in $(seq 0 $((NP-1))); do git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" --delete frames/$NAME-$(printf %02d $i) 2>/dev/null || true; done
