@@ -1,3 +1,45 @@
+# RVN-0001 boards, round 4 (C, E, F, G re-rendered; A, B, D untouched)
+
+A, B and D are already on the farm and were not changed. I checked this two ways. First, every function their code
+paths use (wood, workshop, meter, calipers, LCD, pbr, plain, lights, camera) is identical to round 3; the only
+difference in the render settings is C's exposure. Second, tiny test renders of A, B and D before and after the
+changes differ only by sampling noise (mean abs diff 0.0, 0.36 and 0.27 on 0-255; a repeat render of B gives 0.36).
+
+## Changes
+- **C.** The set is now a bright, warm afternoon at a Polish single-family house (`polish_house`): two storeys, light fine render, anthracite gable roof with overhang, fascia, gutter and downpipe.
+  - Windows are recessed, with real openings into the room. Each has an anthracite PVC frame and mullion, an aluminium sill, glass that reflects the garden, curtains and a room behind.
+  - The terrace has an HS door (no curtains) and is paved with large warm-grey 60 cm slabs (`large_floor_tiles_02`). Clean joints, no weeds.
+  - Also: gravel edge, curb, mown lawn (scanned grass detail on fresh green), hornbeam hedges, hydrangeas, and scanned trees for depth.
+  - Exposure +0.45, with the sun at 30°. Posts stand on 10 mm EPDM packers on the concrete pads (no metal supports).
+  - The twist is now 16° (8° at each end). The camera is a high 3/4 on the free ends, so the hero's top edge and end face rotate against the two straight neighbours, and the check on the top face is visible.
+- **E.** RAL 9005 now reads neutral black. I used a material variant (`powder_coat(neutral)`): a cool specular tint cancels the warm workshop bounce, specular is 0.22, the base is slightly cool, and roughness is 0.28-0.34. The rim, fill and top lights are neutral too.
+  - Plate colour at f140 is sRGB ≈ (17, 16, 15), |R − B| ≈ 2. The lower socket face, which sees the oak bench at a grazing angle, is ≈ (40, 32, 23), so still a little warm.
+- **F.**
+  - Dip sample: all four sides now carry the same light green tint as the end rim, with vertical runs and ±12 % unevenness. The rim on the cut face is 3.5 ± 0.5 mm with a ragged inner edge.
+  - Pressure sample: pith offset is 16 mm and the heartwood outline is irregular (lobes). The treated colour varies (green-olive to olive-brown, ±10 % value noise, grain kept).
+  - The raking light is harder (smaller, lower) so the rings read.
+- **G.** The 30 m block is gone. The pergola is now a terrace pergola in front of a modern two-storey house (same `polish_house`): 12.5 m wide, gable roof, light render, framed windows with reflective glass, curtains and interiors, and a 4 m HS terrace door. The slab terrace runs from the pergola to the door.
+  - Garden: mown lawn, clipped hornbeam hedges on both boundaries, hydrangeas, scanned trees. No weeds or tall grass anywhere.
+  - Light: warm low golden sun, 14° elevation, about 3500 K, from the front-right, with long shadows.
+  - Camera: f1 is close on the corner Trojak. The logo is readable and the plate is black (sRGB ≈ 15/19/20, |R − B| ≈ 5). By f145 the camera has pulled back low with a 30 mm lens, so the pergola is big in frame, and the lower third (slab terrace, lawn) is calm.
+  - Screws stay seated per `layout.json`. The metal sheet roof stays removed.
+  - The light panel that showed as a reflection in the door glass is now hidden from glossy rays.
+
+## Board mean luminance (0-255, 540x960)
+| board | frame | mean L |
+|---|---|---|
+| A | 100 | 125.6 (unchanged, round 3) |
+| B | 60 | 165.5 (unchanged) |
+| C | 165 | **142.0** (was 112) |
+| D | 92 | 165.3 (unchanged) |
+| E | 120 | 167.8 (`E_f140.jpg`: 166.9) |
+| F | 120 | 144.7 |
+| G | 120 | 139.2 (`G_f001.jpg`: 137.5, `G_f145.jpg`: 140.6) |
+
+Assets added: texture `large_floor_tiles_02` 2k (in assets.txt). Board render times on 2 cores at 32 spp: C 58 s, E 62 s, F 81 s, G 45 s.
+
+---
+
 # RVN-0001 boards, round 3 (540x960, 32 spp, OIDN)
 
 Scene: `studio/SCENES/akademia_wood/wood_scenes.py`. The CLI and frame ranges are unchanged: A 1-140, B 1-76, C 1-184, D 1-92, E 1-140, F 1-214, G 1-145.

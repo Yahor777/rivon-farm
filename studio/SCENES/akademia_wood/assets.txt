@@ -21,3 +21,4 @@ texture interlocking_concrete_pavers 2k
 texture gravel_floor_02 2k
 model grass_medium_01 1k
 model grass_medium_02 1k
+texture large_floor_tiles_02 2k

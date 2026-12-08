@@ -413,22 +413,27 @@ def emission(name, col, strength):
     return FL.mat_emission(name, col + (1,), strength)
 
 
-def powder_coat():
+def powder_coat(neutral=False):
     """RAL 9005 jet black powder coat: base ~ sRGB 0.035, satin (rough ~0.5), faint orange peel, a trace of dust on
     upward faces. Edge softening is shading-only (Bevel node) - the STEP geometry is never modified."""
     m, T = new_mat("RIVON_RAL9005_powder"); b = T.b
-    b.inputs["Base Color"].default_value = (0.0028, 0.0028, 0.0030, 1)
+    b.inputs["Base Color"].default_value = (0.0028, 0.0028, 0.0030, 1) if not neutral else (0.0012, 0.0022, 0.0040, 1)
+    if neutral:
+        b.inputs["Specular Tint"].default_value = (0.52, 0.76, 1.0, 1)
+        b.inputs["Specular IOR Level"].default_value = 0.22 if neutral != 2 else 0.12   # satin: less sky/sun sheen, reads RAL 9005 black
+        if neutral == 2:                                         # outdoor golden sun: stronger neutralisation of the warm sheen
+            b.inputs["Specular Tint"].default_value = (0.56, 0.78, 1.0, 1)
     b.inputs["Metallic"].default_value = 0.0; b.inputs["Specular IOR Level"].default_value = 0.42
     tc = T.n("ShaderNodeTexCoord")
     peel = T.noise(tc.outputs["Object"], 420.0, 3.0, 0.55)
     fine = T.noise(tc.outputs["Object"], 2600.0, 2.0, 0.5)
-    rr = T.maprange(fine.outputs["Fac"], 0.3, 0.7, 0.46, 0.56)
+    rr = T.maprange(fine.outputs["Fac"], 0.3, 0.7, 0.46, 0.56) if not neutral else T.maprange(fine.outputs["Fac"], 0.3, 0.7, 0.28, 0.34)
     # dust: faint, only on faces pointing up (world normal z), patchy
     geo = T.n("ShaderNodeNewGeometry"); sz = T.n("ShaderNodeSeparateXYZ"); T.l(geo.outputs["Normal"], sz.inputs[0])
     up = T.maprange(sz.outputs[2], 0.8, 1.0)
     dn = T.noise(tc.outputs["Object"], 60.0, 4.0, 0.7)
     dm = T.math("MULTIPLY", up, T.maprange(dn.outputs["Fac"], 0.55, 0.8, 0.0, 0.35))
-    T.l(T.mix(dm, b.inputs["Base Color"].default_value[:], srgb(150, 140, 128)), b.inputs["Base Color"])
+    T.l(T.mix(dm, b.inputs["Base Color"].default_value[:], srgb(150, 140, 128) if not neutral else srgb(140, 140, 140)), b.inputs["Base Color"])
     T.l(T.mixf(dm, rr, 0.85), b.inputs["Roughness"])
     bp = T.n("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.12; bp.inputs["Distance"].default_value = 0.0002
     T.l(peel.outputs["Fac"], bp.inputs["Height"])
@@ -1089,7 +1094,7 @@ def moisture_meter(reading):
 
 
 
-def trojak():
+def trojak(neutral=False):
     V, F, off = [], [], 0
     for fn in ("Trojak_3D_s0", "Trojak_3D_s1", "Trojak_3D_s2"):
         v, f = FL.read_stl(str(REPO / "videos/rivon_film/cad" / f"{fn}.stl")); V.append(v); F.append(f + off); off += len(v)
@@ -1102,7 +1107,7 @@ def trojak():
     if hasattr(me, "set_sharp_from_angle"):
         me.set_sharp_from_angle(angle=math.radians(30))
     tro = bpy.data.objects.new("TROJAK", me); FL.link(tro, COL)
-    tro.data.materials.append(powder_coat())
+    tro.data.materials.append(powder_coat(neutral))
     return tro
 
 
@@ -1239,6 +1244,134 @@ def shot_B():
     camera([(1, (0.16, -0.42, top_z + 0.40), (0.02, -0.11, top_z + 0.02), 55), (76, (0.15, -0.39, top_z + 0.37), (0.02, -0.105, top_z + 0.02), 55)], fstop=5.0)
 
 
+# ------------------------------------------------------------------ round 4: Polish single-family house + premium garden (C, G only)
+def window_glass_mat():
+    """Glass = fresnel mix of a clear transparent pass (interior and curtains visible) and a sharp sky/garden reflection."""
+    m = bpy.data.materials.get("glass_fresnel")
+    if m:
+        return m
+    m = bpy.data.materials.new("glass_fresnel"); m.use_nodes = True
+    nt = m.node_tree; N = nt.nodes; N.clear()
+    out = N.new("ShaderNodeOutputMaterial"); tr = N.new("ShaderNodeBsdfTransparent")
+    gl = N.new("ShaderNodeBsdfGlossy"); gl.inputs["Roughness"].default_value = 0.015
+    lw = N.new("ShaderNodeLayerWeight"); lw.inputs["Blend"].default_value = 0.32
+    mr = N.new("ShaderNodeMapRange"); mr.inputs[3].default_value = 0.22; mr.inputs[4].default_value = 1.0
+    nt.links.new(lw.outputs["Fresnel"], mr.inputs[0])
+    mx = N.new("ShaderNodeMixShader")
+    nt.links.new(mr.outputs[0], mx.inputs[0]); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(gl.outputs[0], mx.inputs[2])
+    nt.links.new(mx.outputs[0], out.inputs[0])
+    return m
+
+
+def mown_lawn(name="mown_lawn"):
+    """Freshly mown lawn: even fresh green, mowing stripes (+-6 %), soft patches, fine blade relief - no weeds."""
+    m, T = new_mat(name); b = T.b
+    tc = T.n("ShaderNodeTexCoord"); P = tc.outputs["Object"]
+    sp = T.n("ShaderNodeSeparateXYZ"); T.l(P, sp.inputs[0])
+    stripe = T.math("GREATER_THAN", T.math("FRACT", T.math("MULTIPLY", sp.outputs[0], 1 / 1.6)), 0.5)
+    patch = T.noise(P, 0.35, 3.0, 0.6); fine = T.noise(P, 220.0, 4.0, 0.7); tuft = T.noise(P, 45.0, 4.0, 0.7)
+    c0, c1 = srgb(104, 140, 62), srgb(90, 124, 52)
+    mid = T.noise(P, 7.0, 4.0, 0.65)
+    col = T.mix(T.maprange(stripe, 0, 1, 0.0, 0.55), c0, c1)
+    col = T.mix(T.maprange(mid.outputs["Fac"], 0.3, 0.7, 0.0, 0.5), col, srgb(72, 104, 44))
+    col = T.mix(T.maprange(patch.outputs["Fac"], 0.35, 0.7, 0.0, 0.35), col, srgb(118, 150, 66))
+    col = T.mix(T.maprange(fine.outputs["Fac"], 0.3, 0.7, 0.0, 0.4), col, srgb(64, 100, 38))
+    col = T.mix(T.maprange(tuft.outputs["Fac"], 0.35, 0.65, 0.0, 0.45), col, srgb(128, 156, 74))
+    # real blade detail: luminance of the scanned lawn (Poly Haven leafy_grass) modulates the mown green
+    mpg = T.n("ShaderNodeMapping"); mpg.inputs["Scale"].default_value = (1 / 1.1, 1 / 1.1, 1 / 1.1); T.l(P, mpg.inputs[0])
+    gi = T.img(ph_tex("leafy_grass", "diff"), mpg.outputs[0])
+    gbw = T.n("ShaderNodeRGBToBW"); T.l(gi.outputs[0], gbw.inputs[0])
+    gl_ = T.maprange(gbw.outputs[0], 0.12, 0.44, 0.6, 1.3)
+    col = T.mix(1.0, col, T.comb(gl_, gl_, gl_), "MULTIPLY")
+    T.l(col, b.inputs["Base Color"]); b.inputs["Roughness"].default_value = 0.78; b.inputs["Specular IOR Level"].default_value = 0.35
+    b.inputs["Sheen Weight"].default_value = 0.35; b.inputs["Sheen Tint"].default_value = srgb(200, 230, 170) + (1,)
+    bp = T.n("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.9; bp.inputs["Distance"].default_value = 0.006
+    T.l(T.math("ADD", gbw.outputs[0], T.math("MULTIPLY", tuft.outputs["Fac"], 0.3)), bp.inputs["Height"]); T.l(bp.outputs[0], b.inputs["Normal"])
+    return m
+
+
+def slabs_mat(name="slabs"):
+    """Large-format light warm-grey concrete terrace slabs (~60 x 60 cm, Poly Haven large_floor_tiles_02)."""
+    return pbr(name, "large_floor_tiles_02", scale=1.8, tint=srgb(255, 246, 232), val=1.75, sat=0.55, bump=0.35)
+
+
+def polish_house(name, cx, cy, rot_deg, W=12.0, D=9.0, H=5.8, pitch=35.0, openings=None, door=None):
+    """Modern Polish single-family house (2 storeys, light render, anthracite gable roof with overhang, gutter and
+    downpipe, recessed anthracite PVC windows with aluminium sills, glass with reflections, curtains and interiors,
+    large HS terrace door). Built in local coords: front facade at y = -D/2 facing -Y; then rotated/placed."""
+    root = bpy.data.objects.new(name, None); FL.link(root, COL)
+    def P(o):
+        o.parent = root; return o
+    render = plain(name + "_render", srgb(242, 238, 230), rough=0.9, noise_bump=0.7, col_var=0.05, noise_scale=260)   # fine white render
+    plinth = plain(name + "_plinth", srgb(92, 90, 88), rough=0.8, noise_bump=0.5, col_var=0.15, noise_scale=30)
+    anth = plain(name + "_anth", srgb(52, 54, 58), rough=0.4, spec=0.5)
+    alu = plain(name + "_alu", srgb(80, 82, 86), rough=0.3, metal=0.8)
+    roof_m = plain(name + "_roof", srgb(44, 44, 46), rough=0.55, noise_bump=0.3, noise_scale=60)
+    glass = window_glass_mat()
+    curtain = plain(name + "_curtain", srgb(196, 184, 166), rough=0.9, col_var=0.3, noise_scale=6)
+    room = plain(name + "_room", srgb(150, 136, 118), rough=0.9, col_var=0.3, noise_scale=1.5)
+    openings = openings or []
+    walls = FL.box(name + "_walls", (W, D, H), (0, 0, H / 2), render, COL, bevel=0); P(walls)
+    cut = []
+    rev = 0.14                                                     # window reveal depth
+    for k, (ox, oz, ow, oh) in enumerate(openings + ([door] if door else [])):
+        c = FL.box(f"{name}_cut{k}", (ow, 3.2, oh), (ox, -D / 2 + 1.45, oz + oh / 2), render, COL, bevel=0); P(c)   # opening into the room
+        c.hide_render = True; c.hide_viewport = True; cut.append(c)
+        # interior: dark-warm room box behind + curtains
+        rbox(f"{name}_room{k}", (ow + 0.4, 0.02, oh + 0.3), (ox, -D / 2 + rev + 1.6, oz + oh / 2), room, bevel=0).parent = root
+        isdoor = door is not None and (ox, oz, ow, oh) == tuple(door)
+        cw = ow * (0.10 if isdoor else 0.24)
+        for sx in (() if isdoor else (-1, 1)):          # HS terrace door: no curtains (clear view into the room)
+            rbox(f"{name}_cur{k}_{sx}", (cw, 0.03, oh - 0.05), (ox + sx * (ow / 2 - cw / 2 - 0.04), -D / 2 + rev + 0.25, oz + oh / 2), curtain, bevel=0.01).parent = root
+        # frame (70 mm profiles), mullion / sliding panel split, glass, sill
+        fy = -D / 2 + rev
+        ft = 0.07
+        for nm, sz, lc in (("l", (ft, 0.08, oh), (ox - ow / 2 + ft / 2, fy, oz + oh / 2)), ("r", (ft, 0.08, oh), (ox + ow / 2 - ft / 2, fy, oz + oh / 2)),
+                           ("b", (ow, 0.08, ft), (ox, fy, oz + ft / 2)), ("t", (ow, 0.08, ft), (ox, fy, oz + oh - ft / 2)),
+                           ("m", (0.06 if not isdoor else 0.09, 0.09, oh), (ox + (0.0 if not isdoor else ow * 0.0), fy - 0.005, oz + oh / 2))):
+            rbox(f"{name}_fr{k}{nm}", sz, lc, anth, bevel=0.004).parent = root
+        g = rbox(f"{name}_gl{k}", (ow - 0.1, 0.01, oh - 0.1), (ox, fy - 0.01, oz + oh / 2), glass, bevel=0); g.parent = root
+        g.visible_shadow = False
+        if not isdoor:
+            rbox(f"{name}_sill{k}", (ow + 0.1, rev + 0.06, 0.025), (ox, -D / 2 - 0.02, oz - 0.0125), alu, bevel=0.003).parent = root
+        else:
+            rbox(f"{name}_thr{k}", (ow, rev + 0.04, 0.02), (ox, -D / 2 + rev / 2, oz - 0.01), alu, bevel=0.002).parent = root
+    if cut:
+        un = cut[0]
+        if len(cut) > 1:
+            jn = bpy.data.meshes.new(name + "_cutters"); import bmesh as _b
+            bm_ = _b.new()
+            for c in cut:
+                tmp = c.data.copy(); tmp.transform(Matrix.Translation(c.location)); bm_.from_mesh(tmp); bpy.data.meshes.remove(tmp)
+            bm_.to_mesh(jn); bm_.free()
+            un = bpy.data.objects.new(name + "_cutters", jn); FL.link(un, COL); un.parent = root; un.hide_render = True; un.hide_viewport = True
+        bo = walls.modifiers.new("open", "BOOLEAN"); bo.operation = "DIFFERENCE"; bo.object = un; bo.solver = "EXACT"
+    rbox(name + "_plinth", (W + 0.02, D + 0.02, 0.45), (0, 0, 0.225), plinth, bevel=0).parent = root
+    # gable roof along X with 0.55 m overhangs, fascia, gutter on the front eave, downpipe at the left corner
+    t = math.tan(math.radians(pitch)); ov = 0.55; Rh = (D / 2) * t
+    sl = math.hypot(D / 2 + ov, (D / 2 + ov) * t)
+    for s in (-1, 1):
+        rs = FL.box(f"{name}_roof{s}", (W + 2 * ov, sl, 0.18), (0, s * (D / 2 + ov) / 2, H + Rh - (D / 2 + ov) * t / 2 + 0.09), roof_m, COL, bevel=0)
+        rs.rotation_euler = (-s * math.radians(pitch), 0, 0); P(rs)
+    gv = [(-D / 2, H), (D / 2, H), (0, H + Rh)]
+    for sx in (-1, 1):                                            # gable triangles (render)
+        V = [(sx * W / 2, y_, z_) for y_, z_ in gv]
+        me = bpy.data.meshes.new(f"{name}_gable{sx}"); me.from_pydata(V, [], [[0, 1, 2]]); me.materials.append(render)
+        o = bpy.data.objects.new(f"{name}_gable{sx}", me); FL.link(o, COL); P(o)
+        so = o.modifiers.new("t", "SOLIDIFY"); so.thickness = 0.3; so.offset = -sx * 1.0 if False else 0.0
+    rbox(name + "_fascia", (W + 2 * ov, 0.03, 0.22), (0, -D / 2 - ov, H - ov * t + 0.02), anth, bevel=0.003).parent = root
+    gut = FL.cyl(name + "_gutter", 0.065, W + 2 * ov, (0, -D / 2 - ov - 0.07, H - ov * t - 0.04), anth, COL, seg=20, rot=(0, math.radians(90), 0)); P(gut)
+    dp = FL.cyl(name + "_downpipe", 0.05, H - ov * t, (-W / 2 + 0.25, -D / 2 - 0.1, (H - ov * t) / 2), anth, COL, seg=16); P(dp)
+    root.location = (cx, cy, 0); root.rotation_euler = (0, 0, math.radians(rot_deg))
+    return root
+
+
+def golden_sun(energy=5.0, elev=14.0, az=240.0, sky_strength=0.10):
+    world("brick_factory_01", 0.42, rot_deg=110, sky=dict(sky_type="NISHITA", sun_elevation=math.radians(elev), sun_rotation=math.radians(az - 90),
+                                                           altitude=120.0, air_density=1.3, dust_density=2.4, _strength=sky_strength, sun_disc=False))
+    return sun(energy, elev, az, color=srgb(255, 184, 120), angle=1.6)      # ~3400-3600 K, long soft shadows
+
+
 def knee_brace(name, x_face, sx, y, zt, mat, leg=0.5, t=0.07):
     """45-degree knee brace between a post face (x = x_face) and the beam underside (z = zt), ends cut flush (no gaps,
     no intersection). Object local Z runs along the brace so the wood grain follows it."""
@@ -1262,24 +1395,28 @@ def knee_brace(name, x_face, sx, y, zt, mat, leg=0.5, t=0.07):
 def shot_C():
     """Wet beam already IN a structure (simple garden frame, no RIVON parts) dries in a time-lapse: colour/gloss change,
     a drying check opens along the top, the beam twists visibly against the straight dry neighbour; sun sweeps."""
-    # Polish house terrace under construction: house wall with a terrace door, new grey paver terrace, gravel edge,
-    # lawn with real grass clumps, hornbeam hedge on the side; low warm sun from the front-left
-    garden(sun_e=4.2, sun_elev=24, sun_az=330, house=(-3.6, 0.3, 90.0), hedge=False)
-    leaf_hedge("c_hedge", (-3.0, 3.6), (6.0, 3.6), height=1.7, depth=0.8, density=650, seed=31)
+    # Round 4: bright warm afternoon at a Polish single-family house; the terrace frame is being built next to it.
+    sun(5.6, 30, 330, color=srgb(255, 214, 168), angle=1.2)
+    world("brick_factory_01", 0.5, rot_deg=110, sky=dict(sky_type="NISHITA", sun_elevation=math.radians(30), sun_rotation=math.radians(240),
+                                                          altitude=150.0, air_density=1.0, dust_density=1.5, _strength=0.16, sun_disc=False))
+    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), mown_lawn(), bevel=0)
+    polish_house("c_house", -3.45 - 4.5, 0.3, 90.0, W=12.0, D=9.0,
+                 openings=[(-4.0, 0.9, 1.4, 1.5), (3.8, 0.9, 1.4, 1.5), (-3.0, 3.35, 1.5, 1.45), (0.0, 3.35, 1.5, 1.45), (3.0, 3.35, 1.5, 1.45)],
+                 door=(0.0, 0.02, 3.2, 2.3))
+    leaf_hedge("c_hedge", (-3.0, 3.8), (7.0, 3.8), height=1.7, depth=0.8, density=650, seed=31)
+    leaf_hedge("c_hedge2", (7.0, 3.8), (7.0, -6.0), height=1.7, depth=0.8, density=500, seed=32)
     flw = [plain("c_fl_a", srgb(236, 230, 216), rough=0.7), plain("c_fl_b", srgb(220, 190, 204), rough=0.7)]
     for k in range(5):
-        leaf_ball(f"c_hydr_{k}", (-2.2 + 1.6 * k, 2.85, 0.1), 0.42, n=1800, flowers=[flw[k % 2]], seed=40 + k)
-    pav = pbr("pavers_c", "interlocking_concrete_pavers", scale=1.1, sat=0.18, val=1.9, bump=0.6)
-    grav = pbr("gravel_c", "gravel_floor_02", scale=1.2, val=1.05, bump=0.8)
-    rbox("c_terrace", (5.3, 3.4, 0.08), (-0.85, 0.3, -0.03), pav, bevel=0.004)
-    rbox("c_gravel", (5.9, 4.0, 0.05), (-0.65, 0.3, -0.045), grav, bevel=0)
-    rbox("c_curb", (0.06, 3.5, 0.10), (1.85, 0.3, -0.02), plain("curb", srgb(150, 148, 142), 0.8, noise_bump=0.4), bevel=0.004)
-    grass_patch(0.5, 2.85, 4.5, 0.4, n=260, seed=5)
-    # terrace door + door frame in the house wall (x = -3.45)
-    dfr = plain("door_frame", srgb(70, 68, 66), rough=0.4); dgl = plain("door_glass", srgb(96, 104, 110), rough=0.02, spec=1.0, col_var=0.3, noise_scale=3)
-    rbox("c_door_f", (0.07, 2.0, 2.3), (-3.42, 0.3, 1.15), dfr, bevel=0.006)
-    rbox("c_door_g", (0.07, 1.86, 2.16), (-3.41, 0.3, 1.15), dgl, bevel=0)
-    rbox("c_door_m", (0.08, 0.06, 2.16), (-3.40, 0.3, 1.15), dfr, bevel=0.004)
+        leaf_ball(f"c_hydr_{k}", (-1.8 + 1.7 * k, 3.05, 0.1), 0.42, n=1800, flowers=[flw[k % 2]], seed=40 + k)
+    try:
+        tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
+        for k, (x, y, sc) in enumerate(((4.0, -5.5, 1.1), (9.5, 6.0, 1.2), (-1.0, 9.0, 1.0), (12.0, -2.0, 1.1))):
+            instance(tr, (x, y, 0), rot=(0, 0, k * 1.7), scale=sc)
+    except Exception as e:
+        print("WARN trees C", e)
+    rbox("c_terrace", (5.3, 3.4, 0.08), (-0.85, 0.3, -0.03), slabs_mat("slabs_c"), bevel=0.004)
+    rbox("c_gravel", (5.9, 4.0, 0.05), (-0.65, 0.3, -0.045), pbr("gravel_c", "gravel_floor_02", scale=1.2, val=1.15, bump=0.8), bevel=0)
+    rbox("c_curb", (0.06, 3.5, 0.10), (1.85, 0.3, -0.02), plain("curb", srgb(170, 168, 162), 0.8, noise_bump=0.4), bevel=0.004)
     m_dry = wood("pine_c_dry", seed=0.27)
     m = wood("pine_c", seed=0.33)
     T = NT(m); b = T.b
@@ -1310,7 +1447,8 @@ def shot_C():
     for x in (-1.0, 1.0):
         for y in (-0.6, 0.0, 0.6):
             rbox(f"c_pad_{x}_{y}", (0.26, 0.26, 0.06), (x, y, 0.03), pad, bevel=0.006)
-            beam(f"c_post_{x}_{y}", zt - 0.06, (x, y, 0.06 + (zt - 0.06) / 2), m_dry, rot=(0, 0, 0))
+            rbox(f"c_pack_{x}_{y}", (0.1, 0.1, 0.01), (x, y, 0.065), plain("epdm", srgb(26, 26, 28), 0.8), bevel=0.001)   # 10 mm EPDM packer
+            beam(f"c_post_{x}_{y}", zt - 0.07, (x, y, 0.07 + (zt - 0.07) / 2), m_dry, rot=(0, 0, 0))
             for sx in ((1,) if x < 0 else (-1,)):   # knee braces 70x70 toward the span, ends cut flush to post / beam
                 knee_brace(f"c_brace_{x}_{y}_{sx}", x + sx * BEAM / 2, sx, y, zt, m_dry)
     Lb = 2.6
@@ -1326,14 +1464,15 @@ def shot_C():
     for f, v in ((1, 0.0), (70, 0.0), (170, 1.0)):
         sk.value = v; sk.keyframe_insert("value", frame=f)
     tw = ob.modifiers.new("twist", "SIMPLE_DEFORM"); tw.deform_method = "TWIST"; tw.deform_axis = "Z"
-    for f, v in ((1, 0.0), (60, 0.0), (172, 12.0)):
+    for f, v in ((1, 0.0), (60, 0.0), (172, 16.0)):
         tw.angle = math.radians(v); tw.keyframe_insert("angle", frame=f)
     sl = [o for o in bpy.data.objects if o.type == "LIGHT" and o.data.type == "SUN"][0]
     r0 = sl.rotation_euler.copy(); sl.keyframe_insert("rotation_euler", frame=1)
-    sl.rotation_euler = (r0.x, r0.y, r0.z + math.radians(40)); sl.keyframe_insert("rotation_euler", frame=184)
+    sl.rotation_euler = (r0.x, r0.y, r0.z + math.radians(35)); sl.keyframe_insert("rotation_euler", frame=184)
     S.frame_start, S.frame_end = 1, 184
     top = zt + BEAM
-    camera([(1, (1.72, -1.42, top + 0.62), (0.15, -0.45, top - 0.12), 35), (184, (1.60, -1.33, top + 0.57), (0.15, -0.45, top - 0.12), 35)], fstop=6.3)
+    # 3/4 on the free ends: the hero's end face and top edge rotate against the two straight neighbours; check on top
+    camera([(1, (2.20, -1.65, top + 0.95), (0.70, -0.32, top - 0.10), 35), (184, (2.05, -1.55, top + 0.88), (0.66, -0.32, top - 0.10), 35)], fstop=6.3)
 
 
 def shot_D():
@@ -1359,10 +1498,10 @@ def shot_D():
 def shot_E():
     top_z = workshop()
     area("key", (-0.5, -1.1, 1.7), (0.25, -0.05, 1.0), 170, 1.4, srgb(255, 232, 205))
-    area("rim", (0.9, 0.9, 1.5), (0.2, -0.05, 1.0), 110, 0.8, srgb(255, 220, 180))
-    area("fill", (1.3, -0.6, 1.0), (0.2, -0.05, 1.0), 50, 1.6)
-    area("top_strip", (0.25, -0.05, 1.7), (0.25, -0.05, 1.0), 60, 1.4, srgb(255, 244, 230), size_y=0.25)
-    tro = trojak(); tro.location = (0, 0, top_z + 0.100)      # lower socket (z -100..0) stands on the bench
+    area("rim", (0.9, 0.9, 1.5), (0.2, -0.05, 1.0), 110, 0.8, srgb(248, 248, 250))          # neutral rim on the metal
+    area("fill", (1.3, -0.6, 1.0), (0.2, -0.05, 1.0), 50, 1.6, srgb(246, 248, 252))
+    area("top_strip", (0.25, -0.05, 1.7), (0.25, -0.05, 1.0), 60, 1.4, srgb(250, 250, 252), size_y=0.25)
+    tro = trojak(neutral=True); tro.location = (0, 0, top_z + 0.100)      # lower socket (z -100..0) stands on the bench
     pal_e = dict(PINE); pal_e["knot"] = PINE["late"]
     m = wood("pine_e", pal_e, seed=0.27)
     yc, zc = -0.050, top_z + 0.100 + 0.050
@@ -1382,7 +1521,8 @@ def shot_E():
             (140, (0.47, -0.68, top_z + 0.24), (0.15, -0.06, top_z + 0.10), 40)], fstop=5.6)
 
 
-def treated(name, depth, pith, heart_r, sapwood=True, side_tint=0.6, seed=0.0):
+def treated(name, depth, pith, heart_r, sapwood=True, side_tint=0.6, seed=0.0, cols=(srgb(100, 112, 64), srgb(124, 114, 62)),
+            rag_range=(0.45, 1.4), lum_range=(0.5, 1.12), drips=False):
     """Pine section. Treated zone on the cut (end) face = all sapwood (r > heart_r, ragged, 2-4 mm transition) for the
     pressure sample, or a ragged skin of ~depth from the faces for the dip sample. Treated colour: green-olive with
     blotchy value (+-10 %), a hint of copper, wood structure kept. Side faces: side_tint amount of the same colour."""
@@ -1392,11 +1532,15 @@ def treated(name, depth, pith, heart_r, sapwood=True, side_tint=0.6, seed=0.0):
     tc = T.n("ShaderNodeTexCoord"); sp = T.n("ShaderNodeSeparateXYZ"); T.l(tc.outputs["Object"], sp.inputs[0])
     sn = T.n("ShaderNodeSeparateXYZ"); T.l(tc.outputs["Normal"], sn.inputs[0])
     endmask = T.maprange(T.math("ABSOLUTE", sn.outputs[2]), 0.6, 0.85)
+    # irregular heartwood outline for this sample only (lobes following the rings), material-local edit
+    hn_ = T.N["HEART"]; src_h = hn_.inputs[0].links[0].from_socket
+    lob = T.noise(tc.outputs["Object"], 13.0, 2.0, 0.55)
+    T.l(T.math("MULTIPLY_ADD", T.math("SUBTRACT", lob.outputs["Fac"], 0.5), 0.022, src_h), hn_.inputs[0])
     x, y, z = sp.outputs
     ax = T.math("ABSOLUTE", x); ay = T.math("ABSOLUTE", y)
     edge = T.math("SUBTRACT", BEAM / 2, T.math("MAXIMUM", ax, ay))
     n1 = T.noise(tc.outputs["Object"], 70.0, 4.0, 0.65); n2 = T.noise(tc.outputs["Object"], 14.0, 3.0, 0.5)
-    rag = T.math("MULTIPLY_ADD", n1.outputs["Fac"], 0.6, T.math("MULTIPLY", n2.outputs["Fac"], 0.9))      # ~0.45 .. 1.4
+    rag = T.maprange(T.math("MULTIPLY_ADD", n1.outputs["Fac"], 0.6, T.math("MULTIPLY", n2.outputs["Fac"], 0.4)), 0.3, 0.7, rag_range[0], rag_range[1])
     skin = T.maprange(T.math("SUBTRACT", edge, T.math("MULTIPLY", rag, depth)), 0.0006, -0.0006)
     if sapwood:          # treated = everything that is not heartwood (same mask the wood shader uses for the core colour)
         tz = T.math("MAXIMUM", T.math("SUBTRACT", 1.0, T.N["HEART"].outputs[0]), skin)
@@ -1414,9 +1558,15 @@ def treated(name, depth, pith, heart_r, sapwood=True, side_tint=0.6, seed=0.0):
     tz = T.math("MAXIMUM", T.math("MULTIPLY", tz, endmask), T.math("MULTIPLY", T.math("SUBTRACT", 1.0, endmask), side_tint))
     src = base_src(m)
     bwn = T.n("ShaderNodeRGBToBW"); T.l(src, bwn.inputs[0])
-    lum = T.maprange(bwn.outputs[0], 0.15, 0.7, 0.62, 1.0)
+    lum = T.maprange(bwn.outputs[0], 0.15, 0.7, lum_range[0], lum_range[1])
     blot = T.noise(tc.outputs["Object"], 25.0, 4.0, 0.6)
-    tcol = T.mix(T.maprange(blot.outputs["Fac"], 0.35, 0.65), srgb(100, 112, 64), srgb(124, 114, 62))   # green-olive .. olive-brown
+    tcol = T.mix(T.maprange(blot.outputs["Fac"], 0.35, 0.65), cols[0], cols[1])   # green-olive .. olive-brown
+    vn = T.noise(tc.outputs["Object"], 11.0, 3.0, 0.6)                              # +-10 % value, uneven uptake
+    lum = T.math("MULTIPLY", lum, T.maprange(vn.outputs["Fac"], 0.3, 0.7, 0.88, 1.12))
+    if drips:   # dipped piece: vertical runs / drips on the side faces
+        mp_ = T.n("ShaderNodeMapping"); mp_.inputs["Scale"].default_value = (60.0, 60.0, 2.5); T.l(tc.outputs["Object"], mp_.inputs[0])
+        dn_ = T.noise(mp_.outputs[0], 1.0, 3.0, 0.6)
+        lum = T.math("MULTIPLY", lum, T.mixf(endmask, T.maprange(dn_.outputs["Fac"], 0.35, 0.7, 0.86, 1.1), 1.0))
     cop = T.noise(tc.outputs["Object"], 9.0, 2.0, 0.5)
     tcol = T.mix(T.maprange(cop.outputs["Fac"], 0.6, 0.75, 0.0, 0.35), tcol, srgb(150, 112, 70))         # copper hint
     tint = T.mix(1.0, tcol, T.comb(lum, lum, lum), "MULTIPLY")
@@ -1429,11 +1579,14 @@ def shot_F():
     """Two 220 mm pine sections standing, cut faces up, 3/4 from above (~38 deg); raking warm light across the cut
     faces; slow 10 deg orbit; focus pulls from the pressure-treated to the dip-treated sample at ~f80 ("A jesli tak...")."""
     top_z = workshop(sun_az=150, sun_elev=16, sun_e=3.5)
-    area("rake", (-0.75, 0.15, top_z + 0.42), (0.0, 0.0, top_z + 0.2), 220, 0.6, srgb(255, 222, 176))   # ~18 deg to the cut faces
+    area("rake", (-0.75, 0.15, top_z + 0.40), (0.0, 0.0, top_z + 0.2), 300, 0.35, srgb(255, 222, 176))  # ~15 deg, harder: rings read
     area("fill", (0.6, -0.8, 1.6), (0, 0, 1.0), 45, 1.4)
     H = 0.22
-    mp = treated("pine_press", 0.0035, pith=(0.006, -0.010), heart_r=0.025, sapwood=True, side_tint=1.0, seed=0.11)
-    md = treated("pine_dip", 0.0036, pith=(0.012, -0.020), heart_r=None, sapwood=False, side_tint=0.35, seed=0.63)
+    mp = treated("pine_press", 0.0035, pith=(0.014, -0.009), heart_r=0.024, sapwood=True, side_tint=1.0, seed=0.11,
+                 cols=(srgb(96, 112, 60), srgb(128, 116, 60)), lum_range=(0.48, 1.15))
+    # dipped piece: the SAME thin tint on all four sides as on the 3.5 +- 0.5 mm rim of the cut face (lighter green)
+    md = treated("pine_dip", 0.0035, pith=(0.012, -0.020), heart_r=None, sapwood=False, side_tint=1.0, seed=0.63,
+                 cols=(srgb(138, 150, 96), srgb(150, 146, 92)), rag_range=(0.86, 1.14), lum_range=(0.62, 1.1), drips=True)
     secs = {}
     for name, m, x, rz in (("press", mp, -0.085, 8), ("dip", md, 0.085, -5)):
         secs[name] = beam(f"sec_{name}", H, (x, 0.0, top_z + H / 2), m, rot=(0, 0, math.radians(rz)), r=0.0025)
@@ -1452,14 +1605,15 @@ def shot_F():
 
 def shot_G():
     """Closing beauty: the validated film pergola (exact STEP Stopa / Trojak 3D / Mocowanie belek 2, timber, wood screws
-    seated in every hole, roof sheets) in a warm low-sun Polish garden. Start close on the corner Trojak (logo to the
-    camera), slow pull-back and rise revealing the pergola; corner sits in the upper third, lower third calm (logo)."""
-    garden(sun_e=4.6, sun_elev=20, sun_az=300, house=(-6.5, 9.5, 30.0), hedge_line=(-3.5, 5.5))
+    seated in every hole; roof sheets removed - owner rule) as a terrace pergola at a modern Polish single-family house,
+    warm low golden sun. Start close on the corner Trojak (logo to the camera), slow pull-back revealing the whole
+    pergola big in frame; lower third = calm terrace slabs / mown lawn for the logo."""
+    golden_sun(5.6, 14.0, 300.0)        # low golden sun from front-right: no sun sheen on the logo face at f1, facade lit
+    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), mown_lawn(), bevel=0)
     root = FL.build_pergola("PERGOLA")
-    # owner rule: no profiled metal-sheet roofing -> remove the film's roof sheets, keep the open rafters
     for o in [o for o in bpy.data.objects if o.name.startswith("SHEET_")]:
         bpy.data.objects.remove(o, do_unlink=True)
-    pc = powder_coat(); pine = wood("pine_g", seed=0.61)
+    pc = powder_coat(neutral=2); pine = wood("pine_g", seed=0.61)
     for o in bpy.data.collections["PERGOLA"].all_objects:
         if o.type != "MESH":
             continue
@@ -1468,15 +1622,28 @@ def shot_G():
                 ms.material = pc
             elif ms.material and ms.material.name.startswith("pine_planed"):
                 ms.material = pine
-    area("g_fill", (0.6, -6.5, 2.2), (-1.7, -2.95, 2.4), 900, 2.5, srgb(255, 236, 212))     # soft bounce on the logo face
-    rbox("g_terrace", (4.4, 6.8, 0.08), (0.0, 0.0, -0.03), pbr("pavers_g", "interlocking_concrete_pavers", scale=1.1, sat=0.18, val=1.9, bump=0.6), bevel=0.004)
-    rbox("g_gravel", (5.0, 7.4, 0.05), (0.0, 0.0, -0.045), pbr("gravel_g", "gravel_floor_02", scale=1.2, val=1.05, bump=0.8), bevel=0)
-    grass_patch(-4.2, 1.5, 1.2, 3.5, n=140, seed=10)            # only beside the terrace, out of the logo zone
+    polish_house("g_house", 0.3, 5.45 + 4.5, 0.0, W=12.5, D=9.0,
+                 openings=[(-4.4, 0.9, 1.4, 1.5), (4.6, 0.9, 1.6, 1.5), (-3.8, 3.35, 1.5, 1.45), (0.0, 3.35, 2.4, 1.45), (3.8, 3.35, 1.5, 1.45)],
+                 door=(-0.3, 0.02, 4.0, 2.3))
+    rbox("g_terrace", (4.6, 9.2, 0.08), (0.0, 0.9, -0.03), slabs_mat("slabs_g"), bevel=0.004)
+    rbox("g_edge", (4.76, 9.36, 0.06), (0.0, 0.9, -0.04), plain("g_edge_m", srgb(150, 148, 144), 0.8, noise_bump=0.4), bevel=0.003)
+    leaf_hedge("g_hedge_l", (-6.5, -11.0), (-6.5, 9.0), height=1.8, depth=0.9, density=650, seed=51)
+    leaf_hedge("g_hedge_r", (7.5, 9.0), (7.5, -11.0), height=1.8, depth=0.9, density=650, seed=52)
+    flw = [plain("g_fl_a", srgb(236, 230, 216), rough=0.7), plain("g_fl_b", srgb(220, 190, 204), rough=0.7)]
+    for k in range(6):
+        leaf_ball(f"g_hydr_{k}", (-5.75, -6.0 + 2.2 * k, 0.1), 0.45, n=1800, flowers=[flw[k % 2]], seed=60 + k)
+    try:
+        tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
+        for k, (x, y, sc) in enumerate(((-9.5, 3.0, 1.2), (10.0, -2.0, 1.1), (-6.0, 16.0, 1.2), (8.5, 16.0, 1.1), (-8.5, -9.0, 1.0))):
+            instance(tr, (x, y, 0), rot=(0, 0, k * 1.9), scale=sc)
+    except Exception as e:
+        print("WARN trees G", e)
+    gf = area("g_fill", (0.6, -6.5, 2.2), (-1.7, -2.95, 2.4), 500, 2.5, srgb(246, 244, 240))     # soft neutral bounce on the logo face
+    gf.visible_glossy = False                        # no light-panel reflection in the terrace door glass
     S.frame_start, S.frame_end = 1, 145
     c = Vector((-1.70, -2.95, 2.55))                 # corner C1 (Trojak, logo face -Y)
     camera([(1, (-0.85, -4.05, 2.12), tuple(c + Vector((0.12, 0.0, -0.18))), 38),
-            (145, (0.25, -5.9, 2.05), tuple(c + Vector((0.55, 0.4, -0.55))), 34)], fstop=4.0)
-
+            (145, (1.55, -7.7, 1.45), (-0.15, -0.3, 1.75), 30)], fstop=4.5)
 
 
 SHOTS = {"A": shot_A, "B": shot_B, "C": shot_C, "D": shot_D, "E": shot_E, "F": shot_F, "G": shot_G}
@@ -1516,7 +1683,7 @@ S.render.fps = 30
 S.render.resolution_x, S.render.resolution_y = A.w, A.h
 S.view_settings.view_transform = "AgX"
 S.view_settings.look = "AgX - Medium High Contrast"
-S.view_settings.exposure = {"A": -0.45, "B": -0.6, "C": 0.0, "D": -0.2, "E": -0.2, "F": -0.3, "G": 0.1}[A.shot] + EXPOSURE
+S.view_settings.exposure = {"A": -0.45, "B": -0.6, "C": 0.45, "D": -0.2, "E": -0.2, "F": -0.3, "G": 0.1}[A.shot] + EXPOSURE
 S.render.image_settings.file_format = "JPEG"; S.render.image_settings.quality = 94
 Path(A.out).mkdir(parents=True, exist_ok=True)
 if A.still:

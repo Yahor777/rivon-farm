@@ -27,7 +27,9 @@ const SHOTS: Cut[] = order.map((id, i) => ({
   from: Math.round(cuts[id] * FPS),
   to: i < order.length - 1 ? Math.round(cuts[order[i + 1]] * FPS) : TOTAL,
 }));
-const XF = 6; // short crossfade between shots (frames)
+const XF = 6;
+// screen positions (px, 1080x1920) of the two samples' tops in shot F — set from the final board
+const TAGS = { press: [360, 760] as [number, number], dip: [740, 760] as [number, number] }; // short crossfade between shots (frames)
 
 const Fonts: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [h] = useState(() => delayRender("manrope"));
@@ -54,8 +56,10 @@ const Shot: React.FC<{ id: string; dur: number; still: boolean }> = ({ id, dur, 
 // ---------------------------------------------------------------- typography
 const Caption: React.FC<{ text: string; dur: number }> = ({ text, dur }) => {
   const f = useCurrentFrame();
-  const o = Math.min(k(f, [0, 6], [0, 1]), k(f, [dur - 5, dur], [1, 0]));
+  const o = Math.min(k(f, [0, 6], [0, 1]), k(f, [dur - 9, dur], [1, 0]));
   return (
+    <>
+    <div style={{ position: "absolute", left: 60, top: 1200, width: 960, height: 240, opacity: o * 0.9, background: "radial-gradient(ellipse 50% 50% at 50% 50%, rgba(11,12,13,.42), rgba(11,12,13,0) 100%)" }} />
     <div
       style={{
         position: "absolute", top: 1258, left: 100, width: 880, textAlign: "center", fontFamily: FONT, fontWeight: 600,
@@ -66,6 +70,7 @@ const Caption: React.FC<{ text: string; dur: number }> = ({ text, dur }) => {
     >
       {text}
     </div>
+    </>
   );
 };
 
@@ -101,6 +106,23 @@ const Fact: React.FC<{ text: string; dur: number; top?: number }> = ({ text, dur
   );
 };
 
+const TopBackdrop: React.FC<{ dur: number }> = ({ dur }) => {
+  const f = useCurrentFrame();
+  const o = Math.min(k(f, [0, 12], [0, 1]), k(f, [dur - 10, dur], [1, 0]));
+  return <div style={{ position: "absolute", left: 0, top: 220, width: 1080, height: 520, opacity: o, background: "radial-gradient(ellipse 70% 55% at 30% 40%, rgba(11,12,13,.40), rgba(11,12,13,0) 100%)" }} />;
+};
+
+const Tag: React.FC<{ text: string; x: number; y: number; dur: number }> = ({ text, x, y, dur }) => {
+  const f = useCurrentFrame();
+  const o = Math.min(k(f, [0, 12], [0, 1]), k(f, [dur - 9, dur], [1, 0]));
+  return (
+    <div style={{ position: "absolute", left: x, top: y, transform: "translateX(-50%)", opacity: o, translate: `0px ${k(f, [0, 14], [12, 0])}px`, display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+      <div style={{ fontFamily: FONT, fontWeight: 600, fontSize: 34, color: "white", padding: "8px 18px", borderRadius: 30, background: "rgba(11,12,13,.45)", backdropFilter: "blur(6px)" }}>{text}</div>
+      <div style={{ width: 2, height: 46, background: "rgba(255,255,255,.85)", scale: `1 ${k(f, [6, 18], [0, 1])}`, transformOrigin: "top" }} />
+    </div>
+  );
+};
+
 const Title: React.FC<{ dur: number }> = ({ dur }) => {
   const f = useCurrentFrame();
   const o = Math.min(k(f, [6, 22], [0, 1]), k(f, [dur - 10, dur], [1, 0]));
@@ -115,19 +137,12 @@ const Title: React.FC<{ dur: number }> = ({ dur }) => {
   );
 };
 
-const Scrim: React.FC = () => (
-  <>
-    <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(11,12,13,.38) 0%, rgba(11,12,13,.16) 22%, rgba(11,12,13,0) 34%)" }} />
-    <AbsoluteFill style={{ background: "linear-gradient(0deg, rgba(11,12,13,.36) 0%, rgba(11,12,13,.18) 24%, rgba(11,12,13,0) 36%)" }} />
-  </>
-);
-
 const EndLogo: React.FC = () => {
   const f = useCurrentFrame();
   const o = k(f, [0, 14], [0, 1]);
   return (
     <AbsoluteFill>
-      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(11,12,13,0) 50%, rgba(11,12,13,.6) 85%)", opacity: o }} />
+      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(11,12,13,0) 52%, rgba(11,12,13,.55) 76%, rgba(11,12,13,.55) 100%)", opacity: o }} />
       <Img src={staticFile("logo_w.png")} style={{ position: "absolute", left: 280, top: 1210, width: 520, opacity: o, filter: `blur(${(1 - o) * 12}px)`, scale: k(f, [0, 40], [1.04, 1]) }} />
       <div style={{ position: "absolute", top: 1322, width: 1080, textAlign: "center", fontFamily: FONT, fontWeight: 600, fontSize: 30, letterSpacing: "0.04em", color: "rgba(255,255,255,.72)", opacity: k(f, [10, 24], [0, 1]) }}>
         Łączniki konstrukcyjne do drewna
@@ -149,18 +164,17 @@ export const Pilot1: React.FC<{ still: boolean }> = ({ still }) => {
             <Shot id={c.id} dur={c.to - c.from + XF} still={still} />
           </Sequence>
         ))}
-        <Scrim />
-        <Sequence from={0} durationInFrames={s("B").from} name="title"><Title dur={s("B").from} /></Sequence>
+        <Sequence from={0} durationInFrames={s("B").from} name="title"><TopBackdrop dur={s("B").from} /><Title dur={s("B").from} /></Sequence>
         {[
           { n: "Pytanie 1", t: "Wilgotność", fact: "Suszone:\nwilgotność poniżej 20%", from: s("B").from, to: s("C").from + sec(2.2) },
-          { n: "Pytanie 2", t: "Wymiar po struganiu", fact: "Po struganiu\nprzekrój mniejszy", from: s("D").from, to: s("E").from + sec(1.4) },
+          { n: "Pytanie 2", t: "Wymiar po struganiu", fact: "Po struganiu\nprzekrój mniejszy", from: s("D").from, to: s("E").from - 4 },
           { n: "Pytanie 3", t: "Impregnacja", fact: "Ciśnieniowa wnika głębiej\nniż zanurzeniowa", from: s("F").from, to: s("G").from - sec(0.2) },
         ].map((q) => {
           const swap = q.from + sec(1.6);
           return (
             <React.Fragment key={q.n}>
               <Sequence from={q.from} durationInFrames={swap - q.from + 6} name={q.n}>
-                <Eyebrow n={q.n} label={q.t} dur={swap - q.from + 6} />
+                <TopBackdrop dur={q.to - q.from} /><Eyebrow n={q.n} label={q.t} dur={swap - q.from + 6} />
               </Sequence>
               <Sequence from={swap} durationInFrames={q.to - swap} name={q.n + " fact"}>
                 <Fact text={q.fact} dur={q.to - swap} top={330} />
@@ -168,6 +182,10 @@ export const Pilot1: React.FC<{ still: boolean }> = ({ still }) => {
             </React.Fragment>
           );
         })}
+        <Sequence from={s("F").from + sec(0.4)} durationInFrames={s("G").from - s("F").from - sec(0.6)} name="tags">
+          <Tag text="ciśnieniowa" x={TAGS.press[0]} y={TAGS.press[1]} dur={s("G").from - s("F").from - sec(0.6)} />
+          <Tag text="zanurzeniowa" x={TAGS.dip[0]} y={TAGS.dip[1]} dur={s("G").from - s("F").from - sec(0.6)} />
+        </Sequence>
         {caps.map((c, i) => (
           <Sequence key={i} from={sec(c.start)} durationInFrames={Math.max(12, sec((caps[i + 1]?.start ?? c.end + 0.4) - c.start))} name={`cap ${i}`}>
             <Caption text={c.text} dur={Math.max(12, sec((caps[i + 1]?.start ?? c.end + 0.4) - c.start))} />
