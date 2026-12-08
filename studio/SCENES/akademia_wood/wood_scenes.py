@@ -163,7 +163,7 @@ def srgb(r, g, b):
 
 PINE = dict(early=srgb(230, 202, 152), late=srgb(210, 166, 108), knot=srgb(118, 78, 46),
             end_early=srgb(222, 194, 150), end_late=srgb(186, 138, 86),
-            heart=srgb(214, 160, 104))       # multiplier for heartwood (red-brown, darker)
+            heart=srgb(222, 190, 140))       # multiplier for heartwood (red-brown, darker)
 
 
 def wood(name, pal=PINE, ring_w=0.0040, rough_side=0.52, tile=0.9, img="coated_pine", seed=0.0, pith=None, saw_marks=0.3,
@@ -186,7 +186,7 @@ def wood(name, pal=PINE, ring_w=0.0040, rough_side=0.52, tile=0.9, img="coated_p
     r4 = T.math("FRACT", T.math("MULTIPLY", rr, 11.31)); r5 = T.math("FRACT", T.math("MULTIPLY", rr, 5.97))
     # ---- pith & distance (shared by end grain rings and heartwood on all faces)
     if pith is None:
-        px = T.math("MULTIPLY_ADD", r2, 0.12, -0.06); py = T.math("MULTIPLY_ADD", r3, 0.12, -0.06)
+        px = T.math("MULTIPLY_ADD", r2, 0.19, -0.095); py = T.math("MULTIPLY_ADD", r3, 0.19, -0.095)   # pith often outside
     else:
         px, py = pith
     dx = T.math("SUBTRACT", x, px); dy = T.math("SUBTRACT", y, py)
@@ -197,12 +197,12 @@ def wood(name, pal=PINE, ring_w=0.0040, rough_side=0.52, tile=0.9, img="coated_p
     d = T.math("MULTIPLY_ADD", nlow.outputs["Fac"], 0.010, d0)
     d = T.math("MULTIPLY_ADD", nhi.outputs["Fac"], 0.0007, d)
     # heartwood: radius per board (or given), ragged, follows the rings
-    hr = T.math("MULTIPLY_ADD", r4, 0.030, 0.014) if heart_r is None else heart_r
+    hr = T.math("MULTIPLY_ADD", r4, 0.03, 0.035) if heart_r is None else heart_r
     hn = T.noise(P, 30.0, 3.0, 0.6)
     hn2_ = T.noise(P, 28.0, 2.0, 0.5)
     hd = T.math("MULTIPLY_ADD", T.math("SUBTRACT", hn.outputs["Fac"], 0.5), 0.005,
-                T.math("MULTIPLY_ADD", T.math("SUBTRACT", hn2_.outputs["Fac"], 0.5), 0.016, d))
-    heart = T.maprange(T.math("SUBTRACT", hd, hr), 0.002, -0.002)           # 1 inside the core, 2-4 mm transition
+                T.math("MULTIPLY_ADD", T.math("SUBTRACT", hn2_.outputs["Fac"], 0.5), 0.016, T.math("SUBTRACT", d, 0.005)))
+    heart = T.maprange(T.math("SUBTRACT", hd, hr), 0.0025, -0.0025)         # 1 inside the core, ~4 mm transition
     heart.node.name = "HEART"
     # ---- side grain (scanned): u along length, v across the face
     xface = T.math("GREATER_THAN", anx, any_)
@@ -787,7 +787,7 @@ def leaf_ball(name, centre, radius, n=500, flowers=None, seed=3, squash=0.8):
     rnd = np.random.default_rng(seed)
     v = rnd.normal(0, 1, (n, 3)); v /= np.linalg.norm(v, axis=1)[:, None]; v[:, 2] = np.abs(v[:, 2]) * squash
     pts = np.array(centre) + v * radius * rnd.uniform(0.85, 1.05, (n, 1))
-    rbox(name + "_core", (radius * 1.6, radius * 1.6, radius * 1.2), (centre[0], centre[1], centre[2] + radius * 0.3), plain("shrub_core", srgb(30, 44, 22), 0.9), bevel=0.05)
+    FL.sphere(name + "_core", radius * 0.9, tuple(centre), plain("shrub_core", srgb(30, 44, 22), 0.9), COL, seg=12, scale=(1, 1, squash))
     leaf_cloud(name, pts, v, size=0.07, seed=seed)
     if flowers:
         heads = v[v[:, 2] > 0.25][: max(4, n // 60)]
@@ -812,7 +812,7 @@ def garden(sun_e=4.2, sun_elev=22, sun_az=330, house=(-5.6, 7.6, 36.0), hedge_li
 
     def along(cx, cy, t, d=0.0):                                 # t along the facade line, d away from the camera
         return (cx + ux * t - nx_ * d, cy + uy * t - ny_ * d)
-    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), plain("lawn_m", srgb(96, 128, 56), rough=0.9, noise_bump=1.0, col_var=0.45, noise_scale=240), bevel=0)
+    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), plain("lawn_m", srgb(98, 126, 60), rough=0.9, noise_bump=1.0, col_var=0.35, noise_scale=90), bevel=0)
     # clipped hedge (hornbeam/thuja), 1.8 m, along the line in front of the house
     # clipped hornbeam hedge, 1.8 m, along a line in front of the house; hydrangeas in front
     hx0, hy0 = hedge_line
@@ -822,7 +822,7 @@ def garden(sun_e=4.2, sun_elev=22, sun_az=330, house=(-5.6, 7.6, 36.0), hedge_li
     flw = [plain("hydr_fl_a", srgb(236, 230, 216), rough=0.7), plain("hydr_fl_b", srgb(220, 190, 204), rough=0.7)]
     for k in range(7):
         x, y = along(hx0, hy0, -6.0 + 1.9 * k, -0.95)
-        leaf_ball(f"hydr_{k}", (x, y, 0.25), 0.45, n=700, flowers=[flw[k % 2]], seed=20 + k)
+        leaf_ball(f"hydr_{k}", (x, y, 0.12), 0.48, n=2200, flowers=[flw[k % 2]], seed=20 + k)
     # house: rendered facade, plinth, eaves, framed windows with sills, glass reflecting sky + sheer curtains
     fac = plain("facade_g", srgb(240, 234, 224), rough=0.85, noise_bump=0.5, col_var=0.06, noise_scale=40)
     rbox("house", (14, 0.3, 7.0), (hx, hy, 3.5), fac, bevel=0, rot=(0, 0, th))
@@ -1118,8 +1118,8 @@ def shot_A():
     low warm sun raking across the end faces (each staggered end throws a shadow on its neighbour)."""
     world("brick_factory_01", 0.7, rot_deg=150, sky=dict(sky_type="NISHITA", sun_elevation=math.radians(18), sun_rotation=math.radians(-60),
                                                           altitude=200.0, air_density=1.2, dust_density=1.6, _strength=0.12, sun_disc=False))
-    sun(6.0, 17, 196, color=srgb(255, 206, 150), angle=0.8)          # ~15 deg to the end-face plane
-    area("yard_fill", (1.5, -3.0, 1.2), (0, 0, 0.6), 1200, 3.0, srgb(255, 236, 214))   # soft bounce from the yard
+    sun(5.0, 17, 196, color=srgb(255, 206, 150), angle=0.8)          # ~15 deg to the end-face plane
+    area("yard_fill", (1.5, -3.0, 1.2), (0, 0, 0.6), 600, 3.0, srgb(255, 236, 214))    # soft bounce from the yard
     rbox("ground", (60, 60, 0.02), (0, 0, -0.01), pbr("yard_ground", "gravel_concrete", scale=2.2, val=1.15, sat=0.75, bump=0.6), bevel=0)
     m = wood("pine_yard", ring_w=0.0042)
     rough_m = wood("bearer_rough", dict(early=srgb(160, 128, 92), late=srgb(118, 88, 58), knot=srgb(70, 50, 30),
@@ -1201,17 +1201,17 @@ def shot_B():
     bench_props(top_z, exclude_x=(-0.7, 0.62))
     meter = moisture_meter(A.lcd or "18")
     R = Matrix(((-1, 0, 0), (0, 0, -1), (0, -1, 0)))             # pins -> +Y (into the beam), display -> up
-    yaw = Matrix.Rotation(math.radians(24), 3, "Z")
+    yaw = Matrix.Rotation(math.radians(6), 3, "Z")
     meter.rotation_euler = (yaw @ R).to_euler()
     zc = top_z + 0.0157                                           # body (31 mm) rests on the bench
     face = -BEAM / 2
     dirv = yaw @ Vector((0, 1, 0))
     x0 = 0.02
-    for f, ins in ((1, -0.05), (35, 0.0), (46, 0.004), (76, 0.004)):
+    for f, ins in ((1, -0.05), (35, 0.0), (46, 0.003), (76, 0.003)):
         p = Vector((x0, face, zc)) - dirv * (0.012 - ins)
         meter.location = p; meter.keyframe_insert("location", frame=f)
     S.frame_start, S.frame_end = 1, 76
-    camera([(1, (0.40, -0.27, top_z + 0.17), (0.0, -0.075, top_z + 0.022), 55), (76, (0.37, -0.24, top_z + 0.155), (0.0, -0.07, top_z + 0.022), 55)], fstop=4.5)
+    camera([(1, (0.16, -0.42, top_z + 0.40), (0.02, -0.11, top_z + 0.02), 55), (76, (0.15, -0.39, top_z + 0.37), (0.02, -0.105, top_z + 0.02), 55)], fstop=5.0)
 
 
 def shot_C():
@@ -1261,7 +1261,7 @@ def shot_C():
     sl.rotation_euler = (r0.x, r0.y, r0.z + math.radians(40)); sl.keyframe_insert("rotation_euler", frame=184)
     S.frame_start, S.frame_end = 1, 184
     top = zt + BEAM
-    camera([(1, (2.25, 0.05, top + 0.36), (0.2, 0.28, top - 0.06), 35), (184, (2.05, 0.08, top + 0.32), (0.2, 0.28, top - 0.06), 35)], fstop=5.6)
+    camera([(1, (2.55, 0.22, top + 0.40), (0.2, 0.30, top - 0.08), 35), (184, (2.35, 0.24, top + 0.36), (0.2, 0.30, top - 0.08), 35)], fstop=5.6)
 
 
 def shot_D():
@@ -1291,7 +1291,8 @@ def shot_E():
     area("fill", (1.3, -0.6, 1.0), (0.2, -0.05, 1.0), 50, 1.6)
     area("top_strip", (0.25, -0.05, 1.7), (0.25, -0.05, 1.0), 60, 1.4, srgb(255, 244, 230), size_y=0.25)
     tro = trojak(); tro.location = (0, 0, top_z + 0.100)      # lower socket (z -100..0) stands on the bench
-    m = wood("pine_e", seed=0.27)
+    pal_e = dict(PINE); pal_e["knot"] = PINE["late"]
+    m = wood("pine_e", pal_e, seed=0.27)
     yc, zc = -0.050, top_z + 0.100 + 0.050
     L = 0.50
     end_seat = 0.0025 + 0.0005
@@ -1306,7 +1307,7 @@ def shot_E():
     bench_props(top_z, exclude_x=(-0.45, 1.2), shavings=False)
     S.frame_start, S.frame_end = 1, 140
     camera([(1, (0.80, -0.86, top_z + 0.33), (0.18, -0.04, top_z + 0.10), 50), (95, (0.62, -0.58, top_z + 0.24), (0.27, -0.05, top_z + 0.11), 50),
-            (140, (0.52, -0.42, top_z + 0.19), (0.30, -0.05, top_z + 0.11), 50)], fstop=5.6)
+            (140, (0.60, -0.50, top_z + 0.21), (0.26, -0.05, top_z + 0.105), 50)], fstop=5.6)
 
 
 def treated(name, depth, pith, heart_r, sapwood=True, side_tint=0.6, seed=0.0):
@@ -1391,6 +1392,7 @@ def shot_G():
                 ms.material = pc
             elif ms.material and ms.material.name.startswith("pine_planed"):
                 ms.material = pine
+    area("g_fill", (0.6, -6.5, 2.2), (-1.7, -2.95, 2.4), 900, 2.5, srgb(255, 236, 212))     # soft bounce on the logo face
     rbox("g_terrace", (4.4, 6.8, 0.06), (0.0, 0.0, -0.03), pbr("paving_g", "concrete_floor_worn_001", scale=1.2, val=3.0, sat=0.7), bevel=0)
     S.frame_start, S.frame_end = 1, 145
     c = Vector((-1.70, -2.95, 2.55))                 # corner C1 (Trojak, logo face -Y)
@@ -1436,7 +1438,7 @@ S.render.fps = 30
 S.render.resolution_x, S.render.resolution_y = A.w, A.h
 S.view_settings.view_transform = "AgX"
 S.view_settings.look = "AgX - Medium High Contrast"
-S.view_settings.exposure = {"A": 0.15, "B": -0.6, "C": 0.0, "D": -0.2, "E": -0.2, "F": -0.3, "G": 0.1}[A.shot] + EXPOSURE
+S.view_settings.exposure = {"A": -0.3, "B": -0.6, "C": 0.0, "D": -0.2, "E": -0.2, "F": -0.3, "G": 0.1}[A.shot] + EXPOSURE
 S.render.image_settings.file_format = "JPEG"; S.render.image_settings.quality = 94
 Path(A.out).mkdir(parents=True, exist_ok=True)
 if A.still:
