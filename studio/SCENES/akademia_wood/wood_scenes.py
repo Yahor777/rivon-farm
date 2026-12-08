@@ -1,19 +1,22 @@
 """RIVON Akademia — timber scenes (RVN-0001 "3 pytania do sprzedawcy drewna" and later wood topics).
 
-blender -b -P wood_scenes.py -- --shot A --start 1 --end 130 --w 1080 --h 1920 --spp 128 --out DIR [--still]
-Shots (30 fps):
-  A  timber yard: stack of planed beams on bearers, slow push-in to the beam ends
-  B  moisture meter: pins press into the side of a beam, LCD shows the reading (--lcd text)
-  C  wet → dry: a wet beam dries in time-lapse, a drying check opens along the top, slight twist
-  D  digital calipers close on a planed beam section (--lcd text)
-  E  beam slides into the arm of the real RIVON Trojak 3D (exact STEP mesh), stops flush
-  F  impregnation cutaway: pressure-treated vs dip-treated sections, cut faces up
-Geometry of RIVON parts comes only from videos/rivon_film/cad (never edited)."""
-import sys, math, argparse
+blender -b -P wood_scenes.py -- --shot A --start 1 --end 140 --w 1080 --h 1920 --spp 128 --out DIR [--still] [--lcd 18]
+Shots (30 fps, frame ranges from the recorded voice):
+  A 1-140  timber yard: stacks of planed beams on bearers under a timber shed, slow push-in to the beam ends
+  B 1-76   moisture meter: pins touch the top face at ~f35 and sink in, LCD shows the reading (--lcd, default 18)
+  C 1-184  wet -> dry time-lapse: dark glossy wet beam dries, a drying check opens along the top, slight twist (done ~f170)
+  D 1-92   digital calipers close on a planed beam's section (--lcd, default 94.0)
+  E 1-140  planed 94x94 beam slides into the arm of the real RIVON Trojak 3D (exact STEP mesh), seats at ~f95 and holds
+  F 1-214  impregnation cutaway: pressure-treated (all sapwood) vs dip-treated (thin skin) sections, cut faces up
+  G 1-145  closing beauty: pergola corner in a garden - post in the lower socket, two beams in the arms
+Poly Haven (CC0) assets: studio/SCENES/akademia_wood/assets.txt, fetched by studio/AUTOMATION/ph_get.py into $PH_CACHE.
+HDRIs are used for lighting/reflections only (camera rays see the procedural sky or the built set, never the photo).
+Geometry of RIVON parts comes only from videos/rivon_film/cad (never edited; only material/light/camera here)."""
+import os, sys, math, argparse, random
 from pathlib import Path
 import numpy as np
-import bpy
-from mathutils import Vector, Euler
+import bpy, bmesh
+from mathutils import Vector
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -29,329 +32,1212 @@ A = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene
 COL = FL.collection("WOOD")
-BEAM = 0.094   # planed section of the series model (94 x 94 mm) - fits the Trojak socket in the layout
+BEAM = 0.094          # planed section 94 x 94 mm (fits the Trojak socket: 96 mm clear inside, 1 mm play per side)
+PH = Path(os.environ.get("PH_CACHE", "/home/claude/ph_cache"))
+RNG = random.Random(7)
+EXPOSURE = float(os.environ.get("WOOD_EXPOSURE", "0"))
+AREA_SCALE = 0.25          # calibrated: key + window + fill land a ~70 % albedo surface near 0.8 linear
 
 
-# ------------------------------------------------------------------ materials
-def pine(name, tone=(0.62, 0.40, 0.20), dark=(0.44, 0.25, 0.11)):
-    m = FL.mat_pine(); m.name = name
-    for n in m.node_tree.nodes:
-        if n.type == "VALTORGB" and len(n.color_ramp.elements) == 2 and abs(n.color_ramp.elements[0].position - 0.25) < 1e-3:
-            n.color_ramp.elements[0].color = tone + (1,); n.color_ramp.elements[1].color = dark + (1,)
-    b = m.node_tree.nodes["Principled BSDF"]
-    bump = [n for n in m.node_tree.nodes if n.type == "BUMP"][0]
-    bv = m.node_tree.nodes.new("ShaderNodeBevel"); bv.inputs["Radius"].default_value = 0.0018; bv.samples = 8
-    m.node_tree.links.new(bv.outputs["Normal"], bump.inputs["Normal"])
-    b.inputs["Subsurface Weight"].default_value = 0.04; b.inputs["Subsurface Radius"].default_value = (0.02, 0.008, 0.004)
+def ph_tex(pid, kind, res="2k"):
+    p = PH / "tex" / f"{pid}_{res}_{kind}.jpg"
+    if not p.exists():
+        raise FileNotFoundError(f"{p} missing - run studio/AUTOMATION/ph_get.py studio/SCENES/akademia_wood/assets.txt $PH_CACHE")
+    return bpy.data.images.load(str(p), check_existing=True)
+
+
+# ------------------------------------------------------------------ node helpers
+class NT:
+    """Tiny node-building helper around a material node tree."""
+    def __init__(self, m):
+        self.m = m; self.nt = m.node_tree; self.N = self.nt.nodes
+        self.b = self.N.get("Principled BSDF")
+
+    def n(self, kind, **kw):
+        nd = self.N.new(kind)
+        for k, v in kw.items():
+            if k.startswith("_"):
+                nd.inputs[int(k[1:])].default_value = v
+            elif k in nd.inputs and not hasattr(nd, k):
+                nd.inputs[k].default_value = v
+            else:
+                setattr(nd, k, v)
+        return nd
+
+    def l(self, a, b):
+        self.nt.links.new(a, b); return b
+
+    def math(self, op, a, b=None, c=None, clamp=False):
+        nd = self.N.new("ShaderNodeMath"); nd.operation = op; nd.use_clamp = clamp
+        for i, v in enumerate((a, b, c)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                nd.inputs[i].default_value = v
+            else:
+                self.l(v, nd.inputs[i])
+        return nd.outputs[0]
+
+    def mix(self, fac, a, b, blend="MIX"):
+        nd = self.N.new("ShaderNodeMix"); nd.data_type = "RGBA"; nd.blend_type = blend
+        for sock, v in ((nd.inputs[0], fac), (nd.inputs[6], a), (nd.inputs[7], b)):
+            if isinstance(v, (int, float)):
+                sock.default_value = v
+            elif isinstance(v, tuple):
+                sock.default_value = v if len(v) == 4 else v + (1,)
+            else:
+                self.l(v, sock)
+        return nd.outputs[2]
+
+    def mixf(self, fac, a, b):
+        nd = self.N.new("ShaderNodeMix"); nd.data_type = "FLOAT"
+        for sock, v in ((nd.inputs[0], fac), (nd.inputs[2], a), (nd.inputs[3], b)):
+            if isinstance(v, (int, float)):
+                sock.default_value = v
+            else:
+                self.l(v, sock)
+        return nd.outputs[0]
+
+    def maprange(self, v, a, b, c=0.0, d=1.0, interp="LINEAR"):
+        nd = self.N.new("ShaderNodeMapRange"); nd.interpolation_type = interp
+        nd.inputs[1].default_value = a; nd.inputs[2].default_value = b; nd.inputs[3].default_value = c; nd.inputs[4].default_value = d
+        self.l(v, nd.inputs[0]); return nd.outputs[0]
+
+    def ramp(self, v, stops):
+        nd = self.N.new("ShaderNodeValToRGB"); el = nd.color_ramp.elements
+        el[0].position, el[0].color = stops[0][0], stops[0][1] + (1,)
+        el[1].position, el[1].color = stops[-1][0], stops[-1][1] + (1,)
+        for p, c in stops[1:-1]:
+            e = el.new(p); e.color = c + (1,)
+        self.l(v, nd.inputs[0]); return nd.outputs[0]
+
+    def noise(self, vec, scale, detail=2.0, rough=0.5, dim="3D"):
+        nd = self.N.new("ShaderNodeTexNoise"); nd.noise_dimensions = dim
+        nd.inputs["Scale"].default_value = scale; nd.inputs["Detail"].default_value = detail; nd.inputs["Roughness"].default_value = rough
+        if vec is not None:
+            self.l(vec, nd.inputs["Vector"])
+        return nd
+
+    def img(self, image, vec, cs="sRGB", proj="FLAT", interp="Linear"):
+        t = self.N.new("ShaderNodeTexImage"); t.image = image; t.image.colorspace_settings.name = cs
+        t.projection = proj; t.interpolation = interp
+        if proj == "BOX":
+            t.projection_blend = 0.25
+        if vec is not None:
+            self.l(vec, t.inputs[0])
+        return t
+
+    def comb(self, x, y, z=0.0):
+        nd = self.N.new("ShaderNodeCombineXYZ")
+        for i, v in enumerate((x, y, z)):
+            if isinstance(v, (int, float)):
+                nd.inputs[i].default_value = v
+            else:
+                self.l(v, nd.inputs[i])
+        return nd.outputs[0]
+
+    def vmath(self, op, a, b):
+        nd = self.N.new("ShaderNodeVectorMath"); nd.operation = op
+        for i, v in enumerate((a, b)):
+            if isinstance(v, tuple):
+                nd.inputs[i].default_value = v
+            else:
+                self.l(v, nd.inputs[i])
+        return nd
+
+
+def new_mat(name):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    return m, NT(m)
+
+
+def srgb(r, g, b):
+    f = lambda c: (c / 255.0) ** 2.2
+    return (f(r), f(g), f(b))
+
+
+# ------------------------------------------------------------------ wood
+SPRUCE = dict(early=srgb(232, 206, 158), late=srgb(198, 150, 86), knot=srgb(112, 80, 50),
+              end_early=srgb(222, 196, 148), end_late=srgb(168, 118, 60))
+
+
+def wood(name, pal=SPRUCE, ring_w=0.0032, rough_side=0.52, tile=0.9, img="coated_pine", seed=0.0, pith=None, saw_marks=0.3, lo=0.018, hi=0.085):
+    """Planed softwood. Side faces: scanned pine (Poly Haven coated_pine) remapped to fresh spruce/pine colours,
+    fibres along the object Z (long) axis. End faces: procedural growth rings around an off-centre pith with
+    irregular ring widths, sharp latewood bands and cross-cut saw marks. Per-object colour variation.
+    Exposes node outputs: BSDF base colour / roughness are fed through nodes the effect hooks can splice into."""
+    m, T = new_mat(name); b = T.b
+    tc = T.n("ShaderNodeTexCoord"); oi = T.n("ShaderNodeObjectInfo")
+    P = tc.outputs["Object"]; Nn = tc.outputs["Normal"]
+    sp = T.n("ShaderNodeSeparateXYZ"); T.l(P, sp.inputs[0])
+    sn = T.n("ShaderNodeSeparateXYZ"); T.l(Nn, sn.inputs[0])
+    x, y, z = sp.outputs
+    anx, any_, anz = (T.math("ABSOLUTE", s) for s in sn.outputs)
+    r = oi.outputs["Random"]
+    rr = T.math("ADD", r, seed)
+    r2 = T.math("FRACT", T.math("MULTIPLY", rr, 7.137)); r3 = T.math("FRACT", T.math("MULTIPLY", rr, 3.711))
+    # ---- side grain (scanned): u along length, v across the face
+    xface = T.math("GREATER_THAN", anx, any_)
+    v = T.mixf(xface, x, y)
+    u = T.math("MULTIPLY_ADD", z, 1.0 / tile, T.math("MULTIPLY", rr, 13.7))
+    vv = T.math("MULTIPLY_ADD", v, 1.0 / tile, T.math("MULTIPLY", r2, 5.3))
+    uv = T.comb(u, vv)
+    im = T.img(ph_tex(img, "diff"), uv)
+    bw = T.n("ShaderNodeRGBToBW"); T.l(im.outputs[0], bw.inputs[0])
+    sval = T.maprange(bw.outputs[0], lo, hi)
+    side = T.ramp(sval, [(0.0, pal["knot"]), (0.22, pal["late"]), (0.55, tuple(0.5 * (a + c) for a, c in zip(pal["late"], pal["early"]))), (1.0, pal["early"])])
+    # ---- end grain (procedural rings)
+    if pith is None:
+        px = T.math("MULTIPLY_ADD", r2, 0.16, -0.08); py = T.math("MULTIPLY_ADD", r3, 0.16, -0.08)
+    else:
+        px, py = pith
+    dx = T.math("SUBTRACT", x, px); dy = T.math("SUBTRACT", y, py)
+    dy = T.math("MULTIPLY", dy, T.math("MULTIPLY_ADD", r3, 0.25, 0.9))       # slightly elliptic rings
+    d = T.vmath("LENGTH", T.comb(dx, dy), (0, 0, 0)).outputs["Value"]
+    nlow = T.noise(P, 6.0, 2.0, 0.5)                                         # wobbly rings (not perfect circles)
+    nhi = T.noise(P, 90.0, 3.0, 0.6)
+    d = T.math("MULTIPLY_ADD", nlow.outputs["Fac"], 0.006, d)
+    d = T.math("MULTIPLY_ADD", nhi.outputs["Fac"], 0.0007, d)
+    # irregular ring widths: phase scaled by a slow noise of the distance itself
+    wn = T.noise(T.comb(T.math("MULTIPLY", d, 40.0), rr, 0.0), 1.0, 1.0, 0.5)
+    rw = T.math("MULTIPLY", T.math("MULTIPLY_ADD", wn.outputs["Fac"], 0.9, 0.55), ring_w)
+    ph = T.math("FRACT", T.math("DIVIDE", d, rw))
+    late = T.math("POWER", ph, 6.0)
+    late = T.maprange(late, 0.25, 0.95)
+    end = T.mix(late, pal["end_early"], pal["end_late"])
+    knd = T.noise(P, 40.0, 4.0, 0.6)                                         # fine tonal mottling on the end
+    end = T.mix(T.maprange(knd.outputs["Fac"], 0.3, 0.7, 0.0, 0.18), end, pal["end_late"])
+    endmask = T.maprange(anz, 0.6, 0.85)
+    col = T.mix(endmask, side, end)
+    # per-board variation (hue/sat/value) - restrained
+    hsv = T.n("ShaderNodeHueSaturation")
+    T.l(T.math("MULTIPLY_ADD", r, 0.024, 0.492), hsv.inputs["Hue"])
+    T.l(T.math("MULTIPLY_ADD", r2, 0.25, 0.88), hsv.inputs["Saturation"])
+    T.l(T.math("MULTIPLY_ADD", r3, 0.22, 0.86), hsv.inputs["Value"])
+    T.l(col, hsv.inputs["Color"]); hsv.name = "WOOD_COL"
+    # sapwood stain spots / slight blue-ish dust? no: just very faint darker streaks along the fibre
+    T.l(hsv.outputs[0], b.inputs["Base Color"])
+    # roughness: planed side has a soft sheen, end grain is matte
+    rimg = T.img(ph_tex(img, "rough"), uv, cs="Non-Color")
+    rside = T.maprange(rimg.outputs[0], 0.0, 1.0, rough_side - 0.08, rough_side + 0.12)
+    rough = T.mixf(endmask, rside, 0.82)
+    T.l(rough, b.inputs["Roughness"])
+    b.inputs["Specular IOR Level"].default_value = 0.45
+    # height: side fibres (from scan) + rings + saw marks on the end
+    sawv = T.math("ADD", T.math("MULTIPLY", x, 0.8), T.math("MULTIPLY", y, 0.6))
+    sawn = T.noise(T.comb(T.math("MULTIPLY", sawv, 900.0), T.math("MULTIPLY", rr, 50.0), 0.0), 1.0, 2.0, 0.5)
+    hside = T.math("MULTIPLY", sval, 0.5)
+    hend = T.math("ADD", T.math("MULTIPLY", late, 0.5), T.math("MULTIPLY", sawn.outputs["Fac"], saw_marks))
+    h = T.mixf(endmask, hside, hend); hn = h.node; hn.name = "HEIGHT"
+    bump = T.n("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.22; bump.inputs["Distance"].default_value = 0.0004
+    T.l(h, bump.inputs["Height"]); T.l(bump.outputs[0], b.inputs["Normal"])
     return m
 
 
-def wet_dry(m, key_frames):
-    """Darker, glossier when wet; animated value 'WET' (1 → 0) on a Value node."""
-    nt = m.node_tree; N = nt.nodes; L = nt.links.new; b = N["Principled BSDF"]
-    wet = N.new("ShaderNodeValue"); wet.name = "WET"
-    src = b.inputs["Base Color"].links[0].from_socket
-    mul = N.new("ShaderNodeMix"); mul.data_type = "RGBA"; mul.blend_type = "MULTIPLY"
-    L(wet.outputs[0], mul.inputs[0]); L(src, mul.inputs[6]); mul.inputs[7].default_value = (0.52, 0.48, 0.44, 1)
-    L(mul.outputs[2], b.inputs["Base Color"])
-    rr = N.new("ShaderNodeMapRange"); rr.inputs["To Min"].default_value = 0.62; rr.inputs["To Max"].default_value = 0.30
-    L(wet.outputs[0], rr.inputs["Value"]); L(rr.outputs["Result"], b.inputs["Roughness"])
-    for f, v in key_frames:
-        wet.outputs[0].default_value = v; wet.outputs[0].keyframe_insert("default_value", frame=f)
-    return wet
+def base_src(m):
+    return m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].links[0].from_socket
 
 
-def check_crack(m, open_keys, length_axis="Z"):
-    """Drying check along the top face: dark, slightly recessed line whose width animates. Object space."""
-    nt = m.node_tree; N = nt.nodes; L = nt.links.new; b = N["Principled BSDF"]
-    tc = N.new("ShaderNodeTexCoord"); sep = N.new("ShaderNodeSeparateXYZ"); L(tc.outputs["Object"], sep.inputs[0])
-    noise = N.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value = 9.0; noise.inputs["Detail"].default_value = 6
-    L(tc.outputs["Object"], noise.inputs["Vector"])
-    wob = N.new("ShaderNodeMath"); wob.operation = "MULTIPLY_ADD"; wob.inputs[1].default_value = 0.006; wob.inputs[2].default_value = -0.003
-    L(noise.outputs["Fac"], wob.inputs[0])
-    off = N.new("ShaderNodeMath"); off.operation = "ADD"; L(sep.outputs["X"], off.inputs[0]); L(wob.outputs[0], off.inputs[1])
-    ab = N.new("ShaderNodeMath"); ab.operation = "ABSOLUTE"; L(off.outputs[0], ab.inputs[0])
-    width = N.new("ShaderNodeValue"); width.name = "CRACK"
-    top = N.new("ShaderNodeMath"); top.operation = "GREATER_THAN"; top.inputs[1].default_value = BEAM / 2 - 0.002; L(sep.outputs["Y"], top.inputs[0])
-    lt = N.new("ShaderNodeMath"); lt.operation = "LESS_THAN"; L(ab.outputs[0], lt.inputs[0]); L(width.outputs[0], lt.inputs[1])
-    # crack fades out toward both beam ends (checks rarely run the full length)
-    endf = N.new("ShaderNodeMapRange"); endf.inputs["From Min"].default_value = 0.42; endf.inputs["From Max"].default_value = 0.30
-    absz = N.new("ShaderNodeMath"); absz.operation = "ABSOLUTE"; L(sep.outputs["Z"], absz.inputs[0]); L(absz.outputs[0], endf.inputs["Value"])
-    mask = N.new("ShaderNodeMath"); mask.operation = "MULTIPLY"; L(lt.outputs[0], mask.inputs[0]); L(top.outputs[0], mask.inputs[1])
-    mask2 = N.new("ShaderNodeMath"); mask2.operation = "MULTIPLY"; L(mask.outputs[0], mask2.inputs[0]); L(endf.outputs["Result"], mask2.inputs[1])
-    dark = N.new("ShaderNodeMix"); dark.data_type = "RGBA"; L(mask2.outputs[0], dark.inputs[0])
-    L(b.inputs["Base Color"].links[0].from_socket, dark.inputs[6]); dark.inputs[7].default_value = (0.03, 0.018, 0.01, 1)
-    L(dark.outputs[2], b.inputs["Base Color"])
-    bump = [n for n in N if n.type == "BUMP"][0]
-    h = N.new("ShaderNodeMath"); h.operation = "MULTIPLY_ADD"; h.inputs[1].default_value = -1.0
-    L(mask2.outputs[0], h.inputs[0]); L(bump.inputs["Height"].links[0].from_socket, h.inputs[2]); L(h.outputs[0], bump.inputs["Height"])
-    for f, v in open_keys:
-        width.outputs[0].default_value = v; width.outputs[0].keyframe_insert("default_value", frame=f)
+# ------------------------------------------------------------------ geometry
+def beam_mesh(name, L, w=BEAM, h=None, r=0.0022, n_top=1, n_len=1, corner_seg=3):
+    """Closed beam mesh, long axis = local Z (-L/2..L/2), section w x h with rounded arrises (radius r).
+    Flat faces stay flat-shaded via extra vertices next to the arcs. n_top: subdivisions across the top face,
+    n_len: subdivisions along the length (for twist / crack)."""
+    h = h or w
+    hx, hy = w / 2, h / 2
+    pts = []
+    corners = [((hx - r, hy - r), 0), ((-hx + r, hy - r), 90), ((-hx + r, -hy + r), 180), ((hx - r, -hy + r), 270)]
+    eps = min(0.0008, r * 0.4)
+    for ci, ((cx, cy), a0) in enumerate(corners):
+        for k in range(corner_seg + 1):
+            a = math.radians(a0 + 90.0 * k / corner_seg)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+        # flat side to the next corner
+        p0 = np.array(pts[-1]); nxt = corners[(ci + 1) % 4]
+        a1 = math.radians(nxt[1]); p1 = np.array((nxt[0][0] + r * math.cos(a1), nxt[0][1] + r * math.sin(a1)))
+        dvec = (p1 - p0); Ls = np.linalg.norm(dvec); dvec /= Ls
+        ns = n_top if ci == 0 else 1                       # corner 0 -> 1 is the top face (+Y)
+        inner = [eps] + [eps + (Ls - 2 * eps) * i / ns for i in range(1, ns)] + [Ls - eps]
+        for t in inner:
+            pts.append(tuple(p0 + dvec * t))
+    ring = np.array(pts); nr = len(ring)
+    zs = np.linspace(-L / 2, L / 2, n_len + 1)
+    V = np.zeros(((n_len + 1) * nr, 3))
+    for j, zz in enumerate(zs):
+        V[j * nr:(j + 1) * nr, :2] = ring; V[j * nr:(j + 1) * nr, 2] = zz
+    F = []
+    for j in range(n_len):
+        for i in range(nr):
+            a, bb = j * nr + i, j * nr + (i + 1) % nr
+            F.append([a, bb, bb + nr, a + nr])
+    F.append(list(range(nr))[::-1]); F.append([n_len * nr + i for i in range(nr)])
+    me = bpy.data.meshes.new(name); me.from_pydata(V.tolist(), [], F); me.update()
+    for p in me.polygons:
+        p.use_smooth = len(p.vertices) == 4
+    return me
 
 
-def impregnated(m, depth, color=(0.36, 0.42, 0.20)):
-    """Cut face shows the treated zone: tint within `depth` of the outer surface (object XY), ragged edge."""
-    nt = m.node_tree; N = nt.nodes; L = nt.links.new; b = N["Principled BSDF"]
-    tc = N.new("ShaderNodeTexCoord"); sep = N.new("ShaderNodeSeparateXYZ"); L(tc.outputs["Object"], sep.inputs[0])
-    ax = N.new("ShaderNodeMath"); ax.operation = "ABSOLUTE"; L(sep.outputs["X"], ax.inputs[0])
-    ay = N.new("ShaderNodeMath"); ay.operation = "ABSOLUTE"; L(sep.outputs["Y"], ay.inputs[0])
-    mx = N.new("ShaderNodeMath"); mx.operation = "MAXIMUM"; L(ax.outputs[0], mx.inputs[0]); L(ay.outputs[0], mx.inputs[1])
-    edge = N.new("ShaderNodeMath"); edge.operation = "SUBTRACT"; edge.inputs[0].default_value = BEAM / 2; L(mx.outputs[0], edge.inputs[1])
-    noise = N.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value = 60; noise.inputs["Detail"].default_value = 4
-    L(tc.outputs["Object"], noise.inputs["Vector"])
-    rag = N.new("ShaderNodeMath"); rag.operation = "MULTIPLY_ADD"; rag.inputs[1].default_value = depth * 0.35; rag.inputs[2].default_value = depth * 0.82
-    L(noise.outputs["Fac"], rag.inputs[0])
-    sm = N.new("ShaderNodeMapRange"); sm.inputs["From Min"].default_value = 0.0; sm.inputs["To Min"].default_value = 1.0; sm.inputs["To Max"].default_value = 0.0
-    L(edge.outputs[0], sm.inputs["Value"]); L(rag.outputs[0], sm.inputs["From Max"])
-    mix = N.new("ShaderNodeMix"); mix.data_type = "RGBA"; mix.blend_type = "MULTIPLY"
-    pw = N.new("ShaderNodeMath"); pw.operation = "POWER"; pw.inputs[1].default_value = 0.5; L(sm.outputs["Result"], pw.inputs[0])
-    L(pw.outputs[0], mix.inputs[0]); L(b.inputs["Base Color"].links[0].from_socket, mix.inputs[6]); mix.inputs[7].default_value = color + (1,)
-    L(mix.outputs[2], b.inputs["Base Color"])
-
-
-def dark_plastic(name, col=(0.035, 0.037, 0.04), rough=0.42):
-    m = FL.simple(name, col + (1,), rough=rough)
-    nt = m.node_tree; b = nt.nodes["Principled BSDF"]
-    n = nt.nodes.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = 900
-    bump = nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.06
-    nt.links.new(n.outputs["Fac"], bump.inputs["Height"]); nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
-    return m
-
-
-def steel_brushed(name):
-    m = FL.simple(name, (0.62, 0.63, 0.64, 1), rough=0.28, metal=1.0)
-    nt = m.node_tree; b = nt.nodes["Principled BSDF"]
-    tc = nt.nodes.new("ShaderNodeTexCoord"); mp = nt.nodes.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (2, 600, 600)
-    n = nt.nodes.new("ShaderNodeTexNoise"); n.inputs["Detail"].default_value = 3
-    nt.links.new(tc.outputs["Object"], mp.inputs[0]); nt.links.new(mp.outputs[0], n.inputs["Vector"])
-    r = nt.nodes.new("ShaderNodeMapRange"); r.inputs["To Min"].default_value = 0.22; r.inputs["To Max"].default_value = 0.34
-    nt.links.new(n.outputs["Fac"], r.inputs["Value"]); nt.links.new(r.outputs["Result"], b.inputs["Roughness"])
-    return m
-
-
-def lcd_mat():
-    m = FL.simple("lcd", (0.50, 0.56, 0.46, 1), rough=0.25)
-    return m
-
-
-def text_obj(name, s, size, loc, rot, mat, coll, extrude=0.0):
-    cu = bpy.data.curves.new(name, "FONT"); cu.body = s; cu.size = size; cu.align_x = "CENTER"; cu.align_y = "CENTER"; cu.extrude = extrude
-    for fp in ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
-        if Path(fp).exists():
-            cu.font = bpy.data.fonts.load(fp); break
-    ob = bpy.data.objects.new(name, cu); ob.location = loc; ob.rotation_euler = rot; ob.data.materials.append(mat); FL.link(ob, coll)
+def beam(name, length, loc, mat, rot=(0, math.radians(90), 0), coll=None, **kw):
+    """Long axis = object Z (so end grain shows rings), rotated to lie along world X by default."""
+    me = beam_mesh(name, length, **kw); me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me); ob.location = loc; ob.rotation_euler = rot; FL.link(ob, coll or COL)
     return ob
 
 
-def beam(name, length, loc, mat, rot=(0, math.radians(90), 0), bevel=0.0025):
-    """Long axis = object Z (so end grain rings come out right), rotated to lie along world X by default."""
-    ob = FL.box(name, (BEAM, BEAM, length), loc, mat, COL, bevel=bevel)
+def rbox(name, size, loc, mat, bevel=0.003, seg=3, rot=(0, 0, 0), coll=None):
+    ob = FL.box(name, size, loc, mat, coll or COL, bevel=0)
     ob.rotation_euler = rot
+    if bevel:
+        bv = ob.modifiers.new("bev", "BEVEL"); bv.width = bevel; bv.segments = seg; bv.limit_method = "ANGLE"
+        bv.harden_normals = False
+        for p in ob.data.polygons:
+            p.use_smooth = True
+        ob.data.set_sharp_from_angle(angle=math.radians(35)) if hasattr(ob.data, "set_sharp_from_angle") else None
     return ob
 
 
-# ------------------------------------------------------------------ environment
-def world_daylight(strength=1.0, sun_elev=28, sun_rot=-35):
-    w = bpy.data.worlds.new("sky"); S.world = w; w.use_nodes = True
-    nt = w.node_tree; bg = nt.nodes["Background"]
-    sky = nt.nodes.new("ShaderNodeTexSky")
-    try:
-        sky.sky_type = "NISHITA"
-    except Exception:
-        pass
-    for attr, val in (("sun_elevation", math.radians(sun_elev)), ("sun_rotation", math.radians(sun_rot)), ("altitude", 300.0), ("air_density", 1.4), ("dust_density", 2.0)):
-        if hasattr(sky, attr):
-            setattr(sky, attr, val)
-    nt.links.new(sky.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = 0.22 * strength
-    sun = bpy.data.lights.new("sun", "SUN"); sun.energy = 3.2 * strength; sun.angle = math.radians(1.5); sun.color = (1.0, 0.88, 0.74)
-    so = bpy.data.objects.new("sun", sun); so.rotation_euler = (math.radians(90 - sun_elev), 0, math.radians(sun_rot + 180)); FL.link(so, COL)
+def import_ph_model(pid, loc=(0, 0, 0), rot=(0, 0, 0), scale=1.0, res="1k"):
+    p = PH / "models" / f"{pid}_{res}" / f"{pid}_{res}.gltf"
+    if not p.exists():
+        raise FileNotFoundError(f"{p} missing - run ph_get.py")
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=str(p))
+    new = [o for o in bpy.data.objects if o not in before]
+    for o in list(new):
+        if o.type not in ("MESH", "EMPTY") or any(k in o.name.lower() for k in ("graffiti", "icosphere", "wgt", "ctrl", "tgt_", "def_")):
+            new.remove(o); bpy.data.objects.remove(o, do_unlink=True)
+    root = bpy.data.objects.new(f"PH_{pid}", None); FL.link(root, COL)
+    for o in new:
+        FL.link(o, COL)
+        if o.parent is None:
+            o.parent = root
+    root.location = loc; root.rotation_euler = rot; root.scale = (scale,) * 3
+    return root
 
 
-def area(name, loc, target, energy, size, color=(1.0, 0.9, 0.8)):
-    L = bpy.data.lights.new(name, "AREA"); L.energy = energy; L.size = size; L.color = color
-    o = bpy.data.objects.new(name, L); o.location = loc; FL.link(o, COL)
-    d = Vector(target) - Vector(loc); o.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+def instance(root, loc, rot=(0, 0, 0), scale=1.0):
+    """Linked duplicate of an imported model hierarchy."""
+    nr = bpy.data.objects.new(root.name + "_i", None); FL.link(nr, COL)
+    def dup(o, parent):
+        for c in o.children:
+            d = c.copy(); FL.link(d, COL); d.parent = parent; d.matrix_parent_inverse = c.matrix_parent_inverse.copy(); dup(c, d)
+    dup(root, nr)
+    nr.location = loc; nr.rotation_euler = rot; nr.scale = (scale,) * 3
+    return nr
+
+
+# ------------------------------------------------------------------ materials (other)
+def pbr(name, pid, scale=1.0, tint=None, rough_add=0.0, bump=0.4, proj="BOX", val=1.0, sat=1.0):
+    m, T = new_mat(name); b = T.b
+    tc = T.n("ShaderNodeTexCoord")
+    mp = T.n("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (1 / scale,) * 3
+    T.l(tc.outputs["Object"], mp.inputs[0])
+    d = T.img(ph_tex(pid, "diff"), mp.outputs[0], proj=proj)
+    col = d.outputs[0]
+    if tint:
+        col = T.mix(1.0, col, tint, "MULTIPLY")
+    if val != 1.0 or sat != 1.0:
+        hs = T.n("ShaderNodeHueSaturation"); hs.inputs["Value"].default_value = val; hs.inputs["Saturation"].default_value = sat
+        T.l(col, hs.inputs["Color"]); col = hs.outputs[0]
+    T.l(col, b.inputs["Base Color"])
+    rg = T.img(ph_tex(pid, "rough"), mp.outputs[0], cs="Non-Color", proj=proj)
+    T.l(T.math("ADD", rg.outputs[0], rough_add, clamp=True), b.inputs["Roughness"])
+    if bump:
+        bw = T.n("ShaderNodeRGBToBW"); T.l(d.outputs[0], bw.inputs[0])
+        bp = T.n("ShaderNodeBump"); bp.inputs["Strength"].default_value = bump; bp.inputs["Distance"].default_value = 0.002 * scale
+        T.l(bw.outputs[0], bp.inputs["Height"]); T.l(bp.outputs[0], b.inputs["Normal"])
+    return m
+
+
+def plain(name, col, rough=0.5, metal=0.0, spec=0.5, coat=0.0, noise_bump=0.0, emis=None):
+    m, T = new_mat(name); b = T.b
+    b.inputs["Base Color"].default_value = col + (1,) if len(col) == 3 else col
+    b.inputs["Roughness"].default_value = rough; b.inputs["Metallic"].default_value = metal
+    b.inputs["Specular IOR Level"].default_value = spec
+    if coat:
+        b.inputs["Coat Weight"].default_value = coat; b.inputs["Coat Roughness"].default_value = 0.08
+    if noise_bump:
+        tc = T.n("ShaderNodeTexCoord"); nz = T.noise(tc.outputs["Object"], 700.0, 4.0, 0.6)
+        bp = T.n("ShaderNodeBump"); bp.inputs["Strength"].default_value = noise_bump; bp.inputs["Distance"].default_value = 0.0002
+        T.l(nz.outputs["Fac"], bp.inputs["Height"]); T.l(bp.outputs[0], b.inputs["Normal"])
+        rr = T.maprange(nz.outputs["Fac"], 0.3, 0.7, rough * 0.85, rough * 1.15); T.l(rr, b.inputs["Roughness"])
+    if emis:
+        b.inputs["Emission Color"].default_value = emis[0] + (1,); b.inputs["Emission Strength"].default_value = emis[1]
+    return m
+
+
+def emission(name, col, strength):
+    return FL.mat_emission(name, col + (1,), strength)
+
+
+def powder_coat():
+    """RAL 9005 jet black powder coat: satin dielectric, faint orange-peel micro texture (owner standard)."""
+    m, T = new_mat("RIVON_RAL9005_powder"); b = T.b
+    b.inputs["Base Color"].default_value = (0.010, 0.010, 0.011, 1)
+    b.inputs["Metallic"].default_value = 0.0; b.inputs["Specular IOR Level"].default_value = 0.55
+    tc = T.n("ShaderNodeTexCoord")
+    peel = T.noise(tc.outputs["Object"], 420.0, 3.0, 0.55)
+    fine = T.noise(tc.outputs["Object"], 2600.0, 2.0, 0.5)
+    rr = T.maprange(fine.outputs["Fac"], 0.3, 0.7, 0.36, 0.46); T.l(rr, b.inputs["Roughness"])
+    bp = T.n("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.12; bp.inputs["Distance"].default_value = 0.0002
+    T.l(peel.outputs["Fac"], bp.inputs["Height"])
+    # shading-only edge roundness (powder coat softens laser-cut edges); geometry untouched
+    bv = T.n("ShaderNodeBevel"); bv.samples = 4; bv.inputs["Radius"].default_value = 0.0007
+    T.l(bv.outputs[0], bp.inputs["Normal"]); T.l(bp.outputs[0], b.inputs["Normal"])
+    b.inputs["Coat Weight"].default_value = 0.0
+    return m
+
+
+# ------------------------------------------------------------------ light / world / camera
+def world(hdri, strength=0.8, rot_deg=0.0, cam_col=None, sky=None):
+    """HDRI lights the scene; camera rays see cam_col or a procedural sky - never the photo."""
+    w = bpy.data.worlds.new("world"); S.world = w; w.use_nodes = True
+    nt = w.node_tree; N = nt.nodes; Lk = nt.links.new
+    out = N["World Output"]; bg = N["Background"]
+    env = N.new("ShaderNodeTexEnvironment"); env.image = bpy.data.images.load(str(PH / "hdri" / f"{hdri}_1k.hdr"), check_existing=True)
+    mp = N.new("ShaderNodeMapping"); tc = N.new("ShaderNodeTexCoord"); mp.inputs["Rotation"].default_value = (0, 0, math.radians(rot_deg))
+    Lk(tc.outputs["Generated"], mp.inputs[0]); Lk(mp.outputs[0], env.inputs[0]); Lk(env.outputs[0], bg.inputs[0])
+    bg.inputs[1].default_value = strength
+    bg2 = N.new("ShaderNodeBackground")
+    if sky:
+        st = N.new("ShaderNodeTexSky")
+        for attr, val in sky.items():
+            if hasattr(st, attr):
+                try:
+                    setattr(st, attr, val)
+                except Exception:
+                    pass
+        Lk(st.outputs[0], bg2.inputs[0]); bg2.inputs[1].default_value = sky.get("_strength", 0.1)
+    else:
+        bg2.inputs[0].default_value = (cam_col or (0.8, 0.72, 0.62)) + (1,); bg2.inputs[1].default_value = 1.0
+    lp = N.new("ShaderNodeLightPath"); mx = N.new("ShaderNodeMixShader")
+    Lk(lp.outputs["Is Camera Ray"], mx.inputs[0]); Lk(bg.outputs[0], mx.inputs[1]); Lk(bg2.outputs[0], mx.inputs[2])
+    Lk(mx.outputs[0], out.inputs[0])
+    return w
+
+
+def sun(energy, elev, azim, color=(1.0, 0.86, 0.70), angle=1.2):
+    """azim: direction the light comes FROM, degrees counter-clockwise from +X."""
+    L = bpy.data.lights.new("sun", "SUN"); L.energy = energy; L.color = color; L.angle = math.radians(angle)
+    o = bpy.data.objects.new("sun", L); FL.link(o, COL)
+    d = Vector((math.cos(math.radians(azim)) * math.cos(math.radians(elev)), math.sin(math.radians(azim)) * math.cos(math.radians(elev)), math.sin(math.radians(elev))))
+    o.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
     return o
 
 
-def ground_gravel():
-    m = FL.simple("gravel", (0.33, 0.31, 0.28, 1), rough=0.9)
-    nt = m.node_tree; b = nt.nodes["Principled BSDF"]
-    vo = nt.nodes.new("ShaderNodeTexVoronoi"); vo.inputs["Scale"].default_value = 140
-    rp = nt.nodes.new("ShaderNodeValToRGB"); rp.color_ramp.elements[0].color = (0.22, 0.2, 0.18, 1); rp.color_ramp.elements[1].color = (0.46, 0.43, 0.39, 1)
-    nt.links.new(vo.outputs["Distance"], rp.inputs[0]); nt.links.new(rp.outputs["Color"], b.inputs["Base Color"])
-    bump = nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.8
-    nt.links.new(vo.outputs["Distance"], bump.inputs["Height"]); nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
-    bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, 0)); g = bpy.context.active_object; g.data.materials.append(m); FL.link(g, COL)
+def area(name, loc, target, energy, size, color=(1.0, 0.9, 0.78), size_y=None, spread=None, cam_vis=False):
+    L = bpy.data.lights.new(name, "AREA"); L.energy = energy * AREA_SCALE; L.color = color
+    if size_y:
+        L.shape = "RECTANGLE"; L.size = size; L.size_y = size_y
+    else:
+        L.size = size
+    if spread:
+        L.spread = math.radians(spread)
+    o = bpy.data.objects.new(name, L); o.location = loc; FL.link(o, COL)
+    o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    o.visible_camera = cam_vis
+    return o
 
 
-def workbench(top_z=0.85):
-    """Oiled beech workbench top + soft background: carpentry workshop feel, warm."""
-    top = FL.box("bench", (1.8, 0.9, 0.06), (0, 0, top_z - 0.03), pine("beech", (0.66, 0.46, 0.27), (0.55, 0.36, 0.2)), COL, bevel=0.004)
-    top.rotation_euler = (0, 0, 0)
-    wall = FL.box("wall", (6, 0.1, 4), (0, 2.6, 2), FL.simple("plaster", (0.80, 0.76, 0.70, 1), rough=0.85), COL, bevel=0)
-    floor = FL.box("floor", (12, 12, 0.02), (0, 0, -0.01), FL.simple("concrete", (0.42, 0.40, 0.37, 1), rough=0.8), COL, bevel=0)
-    return top
-
-
-def camera(keys, lens=50, fstop=4.0, focus=None):
+def camera(keys, lens=50, fstop=4.0, focus=True, sensor=36):
+    """keys: (frame, loc, target[, lens]). Smooth eased Bezier moves, no shake."""
     cam = bpy.data.objects.new("CAM", bpy.data.cameras.new("CAM")); FL.link(cam, COL); S.camera = cam
-    cam.data.lens = lens; cam.data.sensor_width = 36
-    if focus is not None:
-        cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = fstop
+    cam.data.lens = lens; cam.data.sensor_width = sensor; cam.data.clip_start = 0.01
+    foc = None
+    if focus:
+        cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = fstop; cam.data.dof.aperture_blades = 7
         foc = bpy.data.objects.new("FOCUS", None); FL.link(foc, COL); cam.data.dof.focus_object = foc
-    for f, loc, tgt in keys:
+    for k in keys:
+        f, loc, tgt = k[:3]
         cam.location = loc; cam.keyframe_insert("location", frame=f)
         cam.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat("-Z", "Y").to_euler(); cam.keyframe_insert("rotation_euler", frame=f)
-        if focus is not None:
+        if len(k) > 3:
+            cam.data.lens = k[3]; cam.data.keyframe_insert("lens", frame=f)
+        if foc:
             foc.location = tgt; foc.keyframe_insert("location", frame=f)
-    ease_all()
     return cam
 
 
 def ease_all():
-    """Soft camera ease (brand: cubic-bezier(.45,0,.2,1)) — Bezier keys with auto-clamped handles, no linear moves."""
-    for ob in bpy.data.objects:
-        ad = ob.animation_data
-        if not ad or not ad.action:
+    """Soft ease on every animated property (brand curve ~ cubic-bezier(.45,0,.2,1)); no linear or jerky moves."""
+    def fcurves(ad):
+        act = ad.action
+        if act is None:
+            return []
+        if hasattr(act, "fcurves"):
+            try:
+                return list(act.fcurves)
+            except Exception:
+                pass
+        out = []
+        for layer in getattr(act, "layers", []):
+            for strip in layer.strips:
+                for cb in strip.channelbags:
+                    out += list(cb.fcurves)
+        return out
+    ids = list(bpy.data.objects) + list(bpy.data.materials) + list(bpy.data.cameras) + list(bpy.data.lights) + list(bpy.data.shape_keys) + list(bpy.data.node_groups)
+    for idb in ids:
+        ad = getattr(idb, "animation_data", None)
+        if not ad:
             continue
-        for fc in getattr(ad.action, "fcurves", []) or []:
+        for fc in fcurves(ad):
             for kp in fc.keyframe_points:
                 kp.interpolation = "BEZIER"; kp.handle_left_type = kp.handle_right_type = "AUTO_CLAMPED"
+    for m in bpy.data.materials:
+        if m.node_tree and m.node_tree.animation_data:
+            for fc in fcurves(m.node_tree.animation_data):
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "BEZIER"; kp.handle_left_type = kp.handle_right_type = "AUTO_CLAMPED"
+
+
+# ------------------------------------------------------------------ sets
+def sawdust(cx, cy, z, rx, ry, n=900, seed=3, mat=None, size=0.0012, density_falloff=True):
+    """Fine sawdust: tiny flat flakes scattered on a surface (cheap geometry, no particles)."""
+    rnd = np.random.default_rng(seed)
+    pts = rnd.normal(0, 1, (n, 2)) * np.array([rx, ry]) * 0.5 if density_falloff else (rnd.random((n, 2)) - 0.5) * np.array([rx, ry]) * 2
+    V, F = [], []
+    for i, (px, py) in enumerate(pts):
+        s = size * (0.4 + rnd.random() * 1.4); a = rnd.random() * math.pi
+        ca, sa = math.cos(a), math.sin(a)
+        e = 0.6 + rnd.random() * 1.6
+        quad = [(-s * e, -s * 0.5), (s * e, -s * 0.5), (s * e * 0.7, s * 0.5), (-s * e * 0.8, s * 0.6)]
+        base = len(V)
+        for qx, qy in quad:
+            V.append((cx + px + qx * ca - qy * sa, cy + py + qx * sa + qy * ca, z + 0.0002 + rnd.random() * 0.0004))
+        F.append([base, base + 1, base + 2, base + 3])
+    me = bpy.data.meshes.new("sawdust"); me.from_pydata(V, [], F); me.update()
+    me.materials.append(mat or plain("sawdust_m", srgb(226, 190, 140), rough=0.9))
+    ob = bpy.data.objects.new("sawdust", me); FL.link(ob, COL)
+    return ob
+
+
+def shaving(name, loc, rot_z, mat, width=0.03, turns=0.95, r0=0.012, length=0.16, seed=1):
+    """A curled hand-plane shaving: thin ribbon rolling into a loose spiral."""
+    rnd = random.Random(seed)
+    V, F = [], []
+    n = 60
+    for i in range(n + 1):
+        t = i / n
+        ang = t * turns * 2 * math.pi
+        rad = r0 * (1.0 + 1.8 * (1 - t)) if t > 0.25 else None
+        if rad is None:      # flat-ish start lying on the bench
+            px, pz = -length * (0.25 - t) * 3.0, 0.0
+        else:
+            a = (t - 0.25) / 0.75 * turns * 2 * math.pi
+            rr = r0 * (1.0 + 0.9 * (1 - (t - 0.25) / 0.75))
+            px, pz = rr * math.sin(a), rr * (1 - math.cos(a))
+        wob = 0.002 * math.sin(t * 17 + seed)
+        for s in (-1, 1):
+            V.append((px, s * width / 2 * (0.8 + 0.2 * math.sin(t * 9)) + wob, pz + 0.0003))
+    for i in range(n):
+        a = 2 * i
+        F.append([a, a + 2, a + 3, a + 1])
+    me = bpy.data.meshes.new(name); me.from_pydata(V, [], F); me.update()
+    for p in me.polygons:
+        p.use_smooth = True
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me); ob.location = loc; ob.rotation_euler = (0, 0, rot_z); FL.link(ob, COL)
+    so = ob.modifiers.new("thick", "SOLIDIFY"); so.thickness = 0.0003
+    return ob
+
+
+def workshop(bench_len=2.0, bench_depth=0.82, window_side="left", props=True, sun_az=123, sun_elev=20, sun_e=3.0, hdri_s=0.55):
+    """Bright carpentry workshop around a laminated workbench at the origin (top at z = 0.85).
+    Back wall (+Y): plaster + OSB panelling, large window on the left with daylight + sun, timber rack, tools.
+    Right: steel shelving with boxes. Floor: worn concrete with a little sawdust."""
+    top_z = 0.85
+    world("artist_workshop", hdri_s, rot_deg=40, cam_col=srgb(235, 222, 200))
+    bench_m = wood("bench_beech", dict(early=srgb(226, 198, 154), late=srgb(200, 162, 114), knot=srgb(180, 140, 96),
+                                     end_early=srgb(200, 150, 100), end_late=srgb(160, 104, 60)), rough_side=0.68, img="plywood", tile=1.2, seed=0.37, lo=0.06, hi=0.24)
+    # laminated top: 7 staves along X (each its own tone), 60 mm thick
+    nst = 9; sw = bench_depth / nst
+    for i in range(nst):
+        beam(f"bench_stave_{i}", bench_len, (0, -bench_depth / 2 + sw * (i + 0.5), top_z - 0.03), bench_m,
+             rot=(0, math.radians(90), 0), w=0.06, h=sw - 0.0004, r=0.0012)
+    legm = wood("bench_leg", seed=0.71)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            beam(f"leg_{sx}{sy}", top_z - 0.06, (sx * (bench_len / 2 - 0.12), sy * (bench_depth / 2 - 0.08), (top_z - 0.06) / 2), legm, rot=(0, 0, 0), w=0.08, r=0.002)
+        beam(f"stretch_{sx}", bench_depth - 0.1, (sx * (bench_len / 2 - 0.12), 0, 0.18), legm, rot=(math.radians(90), 0, 0), w=0.06, r=0.002)
+    beam("stretch_long", bench_len - 0.2, (0, bench_depth / 2 - 0.08, 0.18), legm, w=0.06, r=0.002)
+    # lower shelf boards under the bench
+    for i in range(5):
+        beam(f"shelf_board_{i}", bench_len - 0.32, (0, -0.28 + i * 0.13, 0.215), legm, w=0.022, h=0.12, rot=(0, math.radians(90), 0), r=0.001)
+    # room
+    floor = rbox("floor", (14, 14, 0.02), (0, 0, -0.01), pbr("concrete", "concrete_floor_worn_001", scale=2.5, val=2.2, sat=0.8), bevel=0)
+    plaster = pbr("plaster", "white_plaster_02", scale=2.0, tint=srgb(245, 236, 222), bump=0.2)
+    osb = pbr("osb", "oriented_strand_board", scale=1.2, val=0.95, bump=0.25)
+    wy = 1.75
+    # back wall with a window opening x in [-1.75, -0.35], z in [1.0, 2.3] (left) - built from 4 blocks
+    wx0, wx1, wz0, wz1 = (-1.75, -0.35, 1.0, 2.35) if window_side == "left" else (0.35, 1.75, 1.0, 2.35)
+    def wall_block(nm, x0, x1, z0, z1, m, y=wy, t=0.12):
+        rbox(nm, (x1 - x0, t, z1 - z0), ((x0 + x1) / 2, y + t / 2, (z0 + z1) / 2), m, bevel=0)
+    W0, W1, H = -5.0, 5.0, 3.6
+    wall_block("wall_l", W0, wx0, 0, H, plaster); wall_block("wall_r", wx1, W1, 0, H, plaster)
+    wall_block("wall_b", wx0, wx1, 0, wz0, plaster); wall_block("wall_t", wx0, wx1, wz1, H, plaster)
+    # OSB panelling on the back wall (right of the window), panels 1.25 x 2.5 with 3 mm joints
+    for i, x in enumerate(np.arange(wx1 + 0.12, 4.2, 1.252)):
+        rbox(f"osb_{i}", (1.25, 0.012, 2.5), (x + 0.625, wy - 0.006, 1.25 + 0.02), osb, bevel=0.001, seg=1)
+    # window: frame + mullion + sill, outside = bright daylight (emissive card, blown out like a real photo)
+    frame_m = plain("window_frame", srgb(236, 234, 228), rough=0.35)
+    ft = 0.06
+    for nm, sz, lc in (("wf_l", (ft, 0.1, wz1 - wz0), (wx0 + ft / 2, wy + 0.05, (wz0 + wz1) / 2)),
+                       ("wf_r", (ft, 0.1, wz1 - wz0), (wx1 - ft / 2, wy + 0.05, (wz0 + wz1) / 2)),
+                       ("wf_b", (wx1 - wx0, 0.1, ft), ((wx0 + wx1) / 2, wy + 0.05, wz0 + ft / 2)),
+                       ("wf_t", (wx1 - wx0, 0.1, ft), ((wx0 + wx1) / 2, wy + 0.05, wz1 - ft / 2)),
+                       ("wf_m", (0.045, 0.08, wz1 - wz0), ((wx0 + wx1) / 2, wy + 0.05, (wz0 + wz1) / 2)),
+                       ("wf_h", (wx1 - wx0, 0.08, 0.04), ((wx0 + wx1) / 2, wy + 0.05, wz0 + 0.62 * (wz1 - wz0)))):
+        rbox(nm, sz, lc, frame_m, bevel=0.004, seg=2)
+    rbox("sill", (wx1 - wx0 + 0.1, 0.24, 0.03), ((wx0 + wx1) / 2, wy - 0.06, wz0 - 0.015), plain("sill_m", srgb(225, 222, 215), rough=0.3), bevel=0.003)
+    outside = rbox("outside", (8, 0.02, 5), ((wx0 + wx1) / 2, wy + 1.6, 1.6), emission("daylight_card", srgb(255, 246, 232), 3.0), bevel=0)
+    outside.visible_shadow = False; outside.visible_diffuse = False; outside.visible_glossy = False; outside.visible_transmission = False; outside.visible_volume_scatter = False
+    # soft greenery hint outside (very out of focus): a few dark-ish blobs in front of the bright card
+    # ceiling (plaster) + exposed timber joists: blocks the sky dome so the light is directional (window + key)
+    rbox("ceiling", (10, 8, 0.05), (0, -1.5, H + 0.025), plaster, bevel=0)
+    jm = wood("joist", seed=0.55)
+    for k in range(9):
+        beam(f"joist_{k}", 7.5, (-4.0 + 1.0 * k, -1.8, H - 0.11), jm, rot=(math.radians(90), 0, 0), w=0.08, h=0.2, r=0.002)
+    rbox("wall_left", (0.12, 8, H), (-5.0, -2.2, H / 2), plaster, bevel=0)
+    rbox("wall_right", (0.12, 8, H), (5.0, -2.2, H / 2), osb, bevel=0)
+    # behind the camera: dark acoustic panel wall = negative fill (keeps the black powder coat deep, adds contrast)
+    rbox("wall_front", (10, 0.12, H), (0, -4.5, H / 2), plain("neg_fill", srgb(26, 26, 28), rough=0.9), bevel=0)
+    # daylight through the window (+ sun streak on the bench)
+    win_c = ((wx0 + wx1) / 2, wy + 0.2, (wz0 + wz1) / 2)
+    area("window_light", (win_c[0], wy + 0.25, win_c[2]), (win_c[0] + 0.3, -1.0, 0.8), 420, wx1 - wx0, srgb(255, 246, 236), size_y=wz1 - wz0)
+    sun(sun_e, sun_elev, sun_az, color=srgb(255, 222, 180), angle=2.0)
+    # soft ceiling panels over the side zones: the shelving / door areas never fall into dark shadow
+    area("ceil_left", (-2.6, 0.6, 3.4), (-2.6, 0.9, 0.0), 700, 2.2, srgb(255, 240, 222), size_y=1.4)
+    area("ceil_right", (2.8, 0.6, 3.4), (2.8, 0.9, 0.0), 600, 2.2, srgb(255, 240, 222), size_y=1.4)
+    area("ceil_back", (0.0, 1.2, 3.4), (0.0, 1.3, 0.0), 400, 3.0, srgb(255, 242, 228), size_y=0.8)
+    # timber rack on the back wall: steel brackets + boards/beams of different sections
+    steel_dark = plain("bracket", srgb(40, 42, 46), rough=0.45, metal=0.6)
+    rack_m = wood("rack_wood", seed=0.13)
+    for i, x in enumerate((0.3, 1.5, 2.7)):
+        for z in (1.45, 1.85):
+            rbox(f"brk_{i}_{z}", (0.04, 0.36, 0.035), (x, wy - 0.18, z), steel_dark, bevel=0.002)
+    for j, (z, w_, h_, dy) in enumerate(((1.45, 0.094, 0.094, -0.06), (1.45, 0.094, 0.094, -0.17), (1.45, 0.045, 0.145, -0.27),
+                                        (1.85, 0.145, 0.032, -0.09), (1.85, 0.12, 0.032, -0.24))):
+        beam(f"rack_{j}", 3.2 + 0.1 * (j % 2), (1.5 + 0.05 * j, wy + dy, z + 0.018 + h_ / 2), rack_m, w=h_, h=w_, rot=(0, math.radians(90), 0), r=0.002)
+    # boards leaning against the wall (right), planks + offcuts
+    for j in range(5):
+        beam(f"lean_{j}", 2.1 - 0.12 * j, (2.95 + 0.09 * j, wy - 0.28 + 0.02 * j, 1.0 - 0.06 * j), rack_m, w=0.12 + 0.02 * (j % 2), h=0.028,
+             rot=(math.radians(-14), 0, math.radians(2 * (j % 3))), r=0.001)
+    if props:
+        try:
+            import_ph_model("cardboard_box_01", loc=(-3.35, 1.3, 0.02))
+            import_ph_model("wooden_crate_01", loc=(-2.8, 1.25, 0.0), rot=(0, 0, 0.2))
+            import_ph_model("wooden_broom", loc=(-2.2, 1.6, 0.0), rot=(math.radians(-12), 0, 0.3))
+            import_ph_model("handsaw_wood", loc=(0.9, wy - 0.03, 1.05), rot=(math.radians(90), 0, 0))
+        except Exception as e:
+            print("WARN props:", e)
+    # steel shelving (left, against the back wall): galvanised uprights, plywood shelves, boxes / tins / clamps
+    galv = plain("galv", srgb(170, 172, 174), rough=0.38, metal=1.0, noise_bump=0.2)
+    ply = pbr("plywood", "plywood", scale=1.0, bump=0.2)
+    sx0, sy0 = -3.4, wy - 0.25
+    for ux in (0.0, 1.0, 2.0):
+        for uy in (-0.2, 0.2):
+            rbox(f"upr_{ux}_{uy}", (0.035, 0.035, 2.2), (sx0 + ux, sy0 + uy, 1.1), galv, bevel=0.002)
+    tins = [plain(f"tin_{k}", c, rough=0.35, metal=0.3) for k, c in enumerate((srgb(180, 40, 30), srgb(40, 70, 120), srgb(200, 190, 170), srgb(60, 110, 70)))]
+    cbox = plain("cardboard", srgb(176, 136, 92), rough=0.85, noise_bump=0.3)
+    rs = random.Random(5)
+    for lv, z in enumerate((0.25, 0.75, 1.25, 1.75, 2.15)):
+        rbox(f"shelf_{lv}", (2.08, 0.44, 0.018), (sx0 + 1.0, sy0, z), ply, bevel=0.002)
+        x = sx0 + 0.06
+        while x < sx0 + 1.9:
+            kind = rs.random()
+            if kind < 0.45:
+                w_, d_, h_ = rs.uniform(0.25, 0.45), rs.uniform(0.28, 0.38), rs.uniform(0.18, 0.34)
+                rbox(f"box_{lv}_{x:.2f}", (w_, d_, h_), (x + w_ / 2, sy0 + rs.uniform(-0.03, 0.03), z + 0.009 + h_ / 2), cbox, bevel=0.004)
+            elif kind < 0.8:
+                w_ = 0.0
+                for t in range(rs.randint(2, 4)):
+                    r_ = rs.uniform(0.05, 0.08); h_ = rs.uniform(0.10, 0.18)
+                    FL.cyl(f"tin_{lv}_{x:.2f}_{t}", r_, h_, (x + w_ + r_, sy0 + rs.uniform(-0.08, 0.08), z + 0.009 + h_ / 2), tins[rs.randint(0, 3)], COL, seg=24, bevel=0.002)
+                    w_ += 2 * r_ + 0.01
+            else:
+                w_ = rs.uniform(0.15, 0.3)
+            x += w_ + rs.uniform(0.03, 0.08)
+    # a second, simple door in the back wall (far right): ledged timber door with frame
+    door_m = wood("door_wood", seed=0.8)
+    for k in range(7):
+        beam(f"door_board_{k}", 2.05, (3.6 + 0.13 * k, wy - 0.02, 1.03), door_m, rot=(0, 0, 0), w=0.13, h=0.025, r=0.001)
+    for zz in (0.35, 1.7):
+        beam(f"door_ledge_{zz}", 0.86, (4.0, wy - 0.05, zz), door_m, rot=(0, math.radians(90), 0), w=0.12, h=0.025, r=0.001)
+    rbox("door_handle", (0.02, 0.05, 0.14), (3.62, wy - 0.08, 1.05), plain("handle_m", srgb(30, 30, 32), 0.4, metal=0.8), bevel=0.004)
+    # sawdust on floor near the bench + on the bench
+    sawdust(0.4, -0.7, 0.0, 1.4, 0.9, n=1500, seed=11, size=0.0025)
+    sawdust(0.0, 0.0, top_z, bench_len * 0.7, bench_depth * 0.5, n=1300, seed=5, size=0.0011)
+    return top_z
+
+
+def bench_props(top_z, exclude_x=(-0.5, 0.5), seed=2):
+    """Hand plane, tape, a few shavings - kept outside exclude_x so the hero subject stays clear."""
+    sh_m = plain("shaving_m", srgb(236, 206, 160), rough=0.55)
+    sh_m.node_tree.nodes["Principled BSDF"].inputs["Subsurface Weight"].default_value = 0.0
+    try:
+        import_ph_model("hand_plane_no4", loc=(exclude_x[1] + 0.25, 0.12, top_z), rot=(0, 0, math.radians(200)))
+        import_ph_model("measuring_tape_01", loc=(exclude_x[0] - 0.22, 0.18, top_z), rot=(0, 0, math.radians(30)))
+    except Exception as e:
+        print("WARN bench props:", e)
+    for k in range(4):
+        shaving(f"shav_{k}", (exclude_x[1] + 0.1 + 0.09 * k, -0.12 + 0.07 * (k % 2), top_z), 0.6 * k + 0.3, sh_m, width=0.026 + 0.006 * (k % 2), seed=k)
+
+
+# ------------------------------------------------------------------ tools (meter, calipers): built to real proportions
+SEG = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g", " ": ""}
+
+
+def seven_seg(name, text, h, loc, rot, on_mat, off_mat, slant=0.08, parent=None):
+    """LCD digits as real 7-segment polygons (lit) + faint unlit 'ghost' segments, like a real reflective LCD."""
+    w = h * 0.55; t = h * 0.15; g = t * 0.14
+    def seg_poly(s, ox):
+        hw = w / 2; hh = h / 2
+        horiz = {"a": hh, "g": 0.0, "d": -hh}
+        if s in horiz:
+            y = horiz[s]; x0, x1 = -hw + g + t / 2, hw - g - t / 2
+            P = [(x0, y), (x0 + t / 2, y + t / 2), (x1 - t / 2, y + t / 2), (x1, y), (x1 - t / 2, y - t / 2), (x0 + t / 2, y - t / 2)]
+        else:
+            x = {"b": hw, "c": hw, "e": -hw, "f": -hw}[s]
+            y0, y1 = (g + t / 2, hh - g - t / 2) if s in "bf" else (-hh + g + t / 2, -g - t / 2)
+            P = [(x, y0), (x + t / 2, y0 + t / 2), (x + t / 2, y1 - t / 2), (x, y1), (x - t / 2, y1 - t / 2), (x - t / 2, y0 + t / 2)]
+        return [(px + ox + slant * py, py) for px, py in P]
+    lit_V, lit_F, off_V, off_F = [], [], [], []
+    chars = []
+    for ch in text:
+        if ch == "." and chars:
+            chars[-1] = (chars[-1][0], True)
+        else:
+            chars.append((ch, False))
+    adv = w + t * 1.6
+    x0 = -adv * (len(chars) - 1) / 2
+    for i, (ch, dot) in enumerate(chars):
+        ox = x0 + i * adv
+        for s in "abcdefg":
+            P = seg_poly(s, ox)
+            V, F = (lit_V, lit_F) if s in SEG.get(ch, "") else (off_V, off_F)
+            b0 = len(V); V += [(p[0], p[1], 0.0) for p in P]; F.append(list(range(b0, b0 + len(P))))
+        # decimal point
+        V, F = (lit_V, lit_F) if dot else (off_V, off_F)
+        cx, cy = ox + w / 2 + t * 0.9, -h / 2; b0 = len(V)
+        V += [(cx - t / 2, cy - t / 2, 0), (cx + t / 2, cy - t / 2, 0), (cx + t / 2, cy + t / 2, 0), (cx - t / 2, cy + t / 2, 0)]; F.append([b0, b0 + 1, b0 + 2, b0 + 3])
+    objs = []
+    for nm, V, F, m, dz in ((name + "_on", lit_V, lit_F, on_mat, 0.00006), (name + "_off", off_V, off_F, off_mat, 0.00003)):
+        if not V:
+            continue
+        me = bpy.data.meshes.new(nm); me.from_pydata(V, [], F); me.update(); me.materials.append(m)
+        o = bpy.data.objects.new(nm, me); FL.link(o, COL); o.location = Vector(loc) + Vector((0, 0, 0)); o.rotation_euler = rot
+        if parent:
+            o.parent = parent
+        objs.append(o)
+    return objs
+
+
+def text_obj(name, s, size, loc, rot, mat, parent=None, font="DejaVuSans-Bold.ttf", align="CENTER"):
+    cu = bpy.data.curves.new(name, "FONT"); cu.body = s; cu.size = size; cu.align_x = align; cu.align_y = "CENTER"
+    fp = Path("/usr/share/fonts/truetype/dejavu") / font
+    if fp.exists():
+        cu.font = bpy.data.fonts.load(str(fp), check_existing=True)
+    ob = bpy.data.objects.new(name, cu); ob.location = loc; ob.rotation_euler = rot; ob.data.materials.append(mat); FL.link(ob, COL)
+    if parent:
+        ob.parent = parent
+    return ob
+
+
+def lcd_mats():
+    bg = plain("lcd_bg", srgb(176, 186, 160), rough=0.18, spec=0.6, emis=(srgb(190, 205, 170), 0.35))
+    on = plain("lcd_on", srgb(8, 9, 8), rough=0.65, spec=0.2)
+    off = plain("lcd_off", srgb(168, 178, 152), rough=0.22, emis=(srgb(186, 198, 168), 0.32))
+    return bg, on, off
+
+
+def stainless(name, aniso_axis="X", scale=900.0):
+    """Brushed stainless: anisotropic-looking streak roughness along aniso_axis (object space)."""
+    m, T = new_mat(name); b = T.b
+    b.inputs["Base Color"].default_value = srgb(200, 202, 204) + (1,); b.inputs["Metallic"].default_value = 1.0
+    tc = T.n("ShaderNodeTexCoord"); mp = T.n("ShaderNodeMapping")
+    sc = {"X": (2.0, scale, scale), "Y": (scale, 2.0, scale), "Z": (scale, scale, 2.0)}[aniso_axis]
+    mp.inputs["Scale"].default_value = sc; T.l(tc.outputs["Object"], mp.inputs[0])
+    nz = T.noise(mp.outputs[0], 1.0, 6.0, 0.7)
+    T.l(T.maprange(nz.outputs["Fac"], 0.3, 0.7, 0.16, 0.30), b.inputs["Roughness"])
+    bp = T.n("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.05; bp.inputs["Distance"].default_value = 0.0001
+    T.l(nz.outputs["Fac"], bp.inputs["Height"]); T.l(bp.outputs[0], b.inputs["Normal"])
+    if hasattr(b, "distribution"):
+        pass
+    b.inputs["Anisotropic"].default_value = 0.6
+    tg = T.n("ShaderNodeTangent"); tg.direction_type = "RADIAL"; tg.axis = {"X": "X", "Y": "Y", "Z": "Z"}[aniso_axis]
+    T.l(tg.outputs[0], b.inputs["Tangent"])
+    return m
+
+
+def rubber(name, col=srgb(28, 29, 31), rough=0.72):
+    return plain(name, col, rough=rough, spec=0.35, noise_bump=0.25)
+
+
+def soft_plastic(name, col, rough=0.5):
+    return plain(name, col, rough=rough, spec=0.5, noise_bump=0.08)
+
+
+def rounded(name, size, loc, mat, radius, seg=4, parent=None, rot=(0, 0, 0)):
+    """Box with large rounded edges (moulded plastic look): bevel + weighted smooth."""
+    ob = FL.box(name, size, loc, mat, COL, bevel=0); ob.rotation_euler = rot
+    bv = ob.modifiers.new("bev", "BEVEL"); bv.width = radius; bv.segments = seg; bv.limit_method = "NONE"; bv.harden_normals = False
+    for p in ob.data.polygons:
+        p.use_smooth = True
+    if parent:
+        ob.parent = parent
+    return ob
+
+
+def moisture_meter(reading):
+    """Pin-type wood moisture meter (~ 140 x 64 x 30 mm): graphite moulded body with orange-brown rubber over-mould,
+    large LCD, 3 rubber buttons, pin head with two stainless 8 mm pins. Local origin = between the pin tips, body along +Z."""
+    root = bpy.data.objects.new("METER", None); FL.link(root, COL)
+    body_m = soft_plastic("meter_body", srgb(46, 48, 52), 0.42)
+    over_m = rubber("meter_rubber", srgb(196, 92, 34), 0.62)
+    grip_m = rubber("meter_grip", srgb(30, 31, 33), 0.75)
+    pin_m = stainless("pins", "Z", 1500)
+    bg, on, off = lcd_mats()
+    face_m = plain("meter_face", srgb(22, 23, 25), rough=0.25, spec=0.6)
+    # pin head block
+    rounded("m_head", (0.056, 0.030, 0.024), (0, 0, 0.008 + 0.012), grip_m, 0.006, parent=root)
+    for x in (-0.012, 0.012):
+        p = FL.cyl(f"pin_{x}", 0.0008, 0.010, (x, 0, 0.004), pin_m, COL, seg=16); p.parent = root
+        tip = FL.cyl(f"pinbase_{x}", 0.0022, 0.004, (x, 0, 0.0095), pin_m, COL, seg=20); tip.parent = root
+    # rubber over-mould frame + body
+    rounded("m_over", (0.068, 0.032, 0.150), (0, 0, 0.032 + 0.075), over_m, 0.011, seg=5, parent=root)
+    rounded("m_body", (0.058, 0.0335, 0.136), (0, -0.0004, 0.034 + 0.070), body_m, 0.008, seg=5, parent=root)
+    # front face (glossy black window) + LCD
+    rounded("m_face", (0.050, 0.002, 0.052), (0, -0.0170, 0.118), face_m, 0.004, seg=3, parent=root)
+    rounded("m_lcd", (0.042, 0.0012, 0.030), (0, -0.0178, 0.122), bg, 0.0015, seg=2, parent=root)
+    for o in seven_seg("m_digits", (reading or "18").replace("%", ""), 0.016, (-0.004, -0.0186, 0.123), (math.radians(90), 0, 0), on, off):
+        o.parent = root
+    pc = text_obj("m_pct", "%", 0.0065, (0.0145, -0.0186, 0.1165), (math.radians(90), 0, 0), on, parent=root)
+    text_obj("m_lab", "WOOD", 0.0028, (-0.0135, -0.0186, 0.1335), (math.radians(90), 0, 0), on, parent=root)
+    # buttons
+    for i, x in enumerate((-0.014, 0.0, 0.014)):
+        b_ = FL.cyl(f"m_btn{i}", 0.0042, 0.003, (x, -0.0172, 0.080), grip_m, COL, seg=24, rot=(math.radians(90), 0, 0)); b_.parent = root
+    # tiny print under the screen
+    text_obj("m_print", "MOISTURE  %", 0.0030, (0, -0.0176, 0.092), (math.radians(90), 0, 0), plain("print", srgb(180, 182, 186), 0.5), parent=root)
+    return root
+
+
+def calipers(reading, jaw_gap):
+    """150 mm digital calipers, real proportions: stainless bar 16 x 3.5 mm with engraved mm scale, outside jaws 40 mm,
+    inside jaws, black slider housing with LCD + 3 buttons, thumb roller. Origin = inner face of the fixed jaw at bar centre;
+    measuring direction +X. Returns (root, slider)."""
+    root = bpy.data.objects.new("CAL", None); FL.link(root, COL)
+    st = stainless("cal_steel", "X", 1100)
+    eng = plain("engrave", srgb(30, 30, 32), rough=0.5)
+    blk = soft_plastic("cal_house", srgb(24, 25, 27), 0.35)
+    bg, on, off = lcd_mats()
+    T = 0.0035
+    # bar: from x=-0.012 (behind the fixed jaw) to 0.215
+    rounded("cal_bar", (0.235, T, 0.016), (0.105, 0, 0), st, 0.0005, seg=2, parent=root)
+    # engraved scale (front face, y = -T/2): mm ticks along the bar
+    V, F = [], []
+    for k in range(0, 156):
+        x = 0.001 * k + 0.004; ln = 0.0045 if k % 10 == 0 else (0.0032 if k % 5 == 0 else 0.002)
+        b0 = len(V); hw = 0.00009
+        V += [(x - hw, 0, 0.0075 - ln), (x + hw, 0, 0.0075 - ln), (x + hw, 0, 0.0075), (x - hw, 0, 0.0075)]; F.append([b0, b0 + 1, b0 + 2, b0 + 3])
+    me = bpy.data.meshes.new("scale"); me.from_pydata(V, [], F); me.update(); me.materials.append(eng)
+    so = bpy.data.objects.new("cal_scale", me); FL.link(so, COL); so.parent = root; so.location = (0, -T / 2 - 0.00005, 0)
+    for k in range(0, 16):
+        text_obj(f"cal_n{k}", str(k), 0.0021, (0.004 + 0.01 * k, -T / 2 - 0.00006, 0.0007), (math.radians(90), 0, 0), eng, parent=root)
+    # fixed jaw (outside jaw down, inside jaw up); jaw inner face at x=0
+    def jaw(nm, sign, parent):
+        Vj = [(0, 0), (0, -0.040), (sign * 0.0035, -0.046), (sign * 0.011, -0.030), (sign * 0.013, -0.008), (sign * 0.016, 0.008),
+              (sign * 0.008, 0.008), (sign * 0.004, 0.024), (sign * 0.0005, 0.022), (0, 0.008)]
+        verts = [(x, 0, z) for x, z in Vj]
+        me = bpy.data.meshes.new(nm); me.from_pydata(verts, [], [list(range(len(verts)))[:: (1 if sign < 0 else -1)]]); me.update(); me.materials.append(st)
+        o = bpy.data.objects.new(nm, me); FL.link(o, COL); o.parent = parent; o.location = (0, 0, 0)
+        sol = o.modifiers.new("t", "SOLIDIFY"); sol.thickness = T; sol.offset = 0.0
+        bv = o.modifiers.new("b", "BEVEL"); bv.width = 0.0004; bv.segments = 2; bv.limit_method = "ANGLE"
+        return o
+    jaw("cal_fixed", -1, root)
+    slide = bpy.data.objects.new("SLIDE", None); FL.link(slide, COL); slide.parent = root
+    jaw("cal_jaw", 1, slide)
+    rounded("cal_slframe", (0.050, T + 0.003, 0.022), (0.030, 0, -0.001), st, 0.001, seg=2, parent=slide)
+    rounded("cal_house", (0.066, 0.0105, 0.027), (0.046, -0.0062, 0.0035), blk, 0.003, seg=4, parent=slide)
+    rounded("cal_lcd", (0.038, 0.0008, 0.0125), (0.050, -0.0116, 0.006), bg, 0.0008, seg=2, parent=slide)
+    for o in seven_seg("cal_digits", reading, 0.0088, (0.0490, -0.0122, 0.0060), (math.radians(90), 0, 0), on, off):
+        o.parent = slide
+    text_obj("cal_mm", "mm", 0.0026, (0.0665, -0.0122, 0.0035), (math.radians(90), 0, 0), on, parent=slide)
+    for i, (x, lab) in enumerate(((0.024, "ON/OFF"), (0.0715, "ZERO"))):
+        bt = FL.cyl(f"cal_b{i}", 0.0028, 0.002, (x, -0.0116, -0.004), plain(f"btn{i}", srgb(58, 60, 64), 0.5), COL, seg=20, rot=(math.radians(90), 0, 0)); bt.parent = slide
+        text_obj(f"cal_bl{i}", lab, 0.0015, (x, -0.0118, 0.0001), (math.radians(90), 0, 0), plain("print2", srgb(210, 210, 212), 0.5), parent=slide)
+    roller = FL.cyl("cal_roller", 0.0045, 0.003, (0.010, 0, -0.0115), st, COL, seg=24, rot=(math.radians(90), 0, 0)); roller.parent = slide
+    lock = FL.cyl("cal_lock", 0.0025, 0.004, (0.040, 0, 0.0115), st, COL, seg=16); lock.parent = slide
+    # depth rod not shown; slider position = jaw gap
+    slide.location = (jaw_gap, 0, 0)
+    return root, slide
 
 
 # ------------------------------------------------------------------ shots
 def shot_A():
-    world_daylight(1.0, 24, -60); ground_gravel()
-    m = pine("pine_yard")
-    # stack: 5 layers x 6 beams on bearers, under a simple timber shed roof (shade + warm bounce)
-    for layer in range(5):
-        for i in range(6):
-            x = (i - 2.5) * (BEAM + 0.012); z = 0.12 + layer * (BEAM + 0.025) + BEAM / 2
-            ln = 4.0 + 0.04 * ((i * 7 + layer * 3) % 5)
-            b = beam(f"stack_{layer}_{i}", ln, (x, ln / 2 - 0.02 * ((i + layer) % 3), z), m, rot=(math.radians(-90), 0, 0))
-        for j, y in enumerate((0.3, 1.9, 3.5)):
-            FL.box(f"bearer_{layer}_{j}", (0.75, 0.04, 0.025), (0, y, 0.12 + layer * (BEAM + 0.025) - 0.0125 + (0.0 if layer else -0.05)), m, COL, bevel=0.002)
-    for k, x in enumerate((-2.2, 2.2)):
-        for y in (-0.5, 5.0):
-            FL.box(f"shed_post_{k}_{y}", (0.12, 0.12, 3.2), (x, y, 1.6), m, COL, bevel=0.004)
-    FL.box("shed_roof", (5.2, 6.4, 0.06), (0, 2.25, 3.25), FL.simple("roof", (0.18, 0.17, 0.16, 1), rough=0.7), COL, bevel=0.0)
-    for i in range(3):                      # second stack behind (out of focus depth)
-        for j in range(4):
-            beam(f"back_{i}_{j}", 4.0, (3.2 + j * 0.11, 2.0, 0.17 + i * 0.12), m, rot=(math.radians(-90), 0, 0))
-    S.frame_start, S.frame_end = 1, 130
-    camera([(1, (0.55, -1.45, 0.62), (0.0, 0.0, 0.42)), (130, (0.30, -0.78, 0.50), (0.0, 0.0, 0.40))], lens=40, fstop=2.8, focus=True)
+    """Timber yard (skład drewna): planed beams in packets on bearers, timber shed, low warm afternoon sun."""
+    world("brick_factory_01", 0.9, rot_deg=150, sky=dict(sky_type="NISHITA", sun_elevation=math.radians(22), sun_rotation=math.radians(-30),
+                                                          altitude=200.0, air_density=1.2, dust_density=1.6, _strength=0.12, sun_disc=False))
+    sun(5.5, 24, 232, color=srgb(255, 214, 168), angle=1.0)
+    ground = rbox("ground", (60, 60, 0.02), (0, 0, -0.01), pbr("yard_ground", "gravel_concrete", scale=2.2, val=1.1, sat=0.75, bump=0.6), bevel=0)
+    m = wood("pine_yard", ring_w=0.0034)
+    rough_m = wood("bearer_rough", dict(early=srgb(160, 128, 92), late=srgb(118, 88, 58), knot=srgb(70, 50, 30),
+                                        end_early=srgb(150, 118, 84), end_late=srgb(112, 84, 54)), rough_side=0.8, seed=0.5)
+    stick_m = wood("sticker", seed=0.9)
+    rnd = np.random.default_rng(4)
+
+    def packet(cx, y0, nx, nz, L, yaw=0.0, name="p", hero=False):
+        """Packet of planed 94x94 beams, ends toward -Y at y0, on 3 bearers; stickers (22 x 40) between layers."""
+        gap = 0.006; layer_h = BEAM + 0.022
+        z0 = 0.10
+        for j, yb in enumerate((0.35, L * 0.5, L - 0.4)):
+            beam(f"{name}_bear_{j}", nx * (BEAM + gap) + 0.16, (cx, y0 + yb, 0.05), rough_m, rot=(0, math.radians(90), 0), w=0.10, r=0.004)
+        for k in range(nz):
+            z = z0 + k * layer_h + BEAM / 2
+            for i in range(nx):
+                x = cx + (i - (nx - 1) / 2) * (BEAM + gap) + rnd.normal(0, 0.0012)
+                st = rnd.normal(0, 0.006) + (0.035 if rnd.random() < 0.12 else 0.0)
+                ln = L - abs(st) * 0.0
+                beam(f"{name}_{k}_{i}", ln, (x, y0 + st + ln / 2, z + rnd.normal(0, 0.0005)), m, rot=(math.radians(-90), 0, rnd.normal(0, 0.002)),
+                     n_top=1, r=0.0025)
+            if k < nz - 1:
+                for j, yb in enumerate((0.35, L * 0.5, L - 0.4)):
+                    beam(f"{name}_stk_{k}_{j}", nx * (BEAM + gap) + 0.02, (cx, y0 + yb + rnd.normal(0, 0.01), z + BEAM / 2 + 0.011), stick_m,
+                         rot=(0, math.radians(90), 0), w=0.022, h=0.040, r=0.001)
+
+    packet(0.0, 0.0, 6, 9, 4.2, name="hero", hero=True)
+    packet(-0.95, 0.55, 6, 7, 4.2, name="left")
+    packet(0.98, 0.9, 5, 8, 4.0, name="right")
+    packet(-1.95, 1.4, 6, 10, 4.2, name="far_l")
+    packet(2.0, 1.8, 6, 6, 4.0, name="far_r")
+    # timber shed (wiata): glulam posts, beams, dark roof sheet
+    post_m = wood("glulam", seed=0.21)
+    for x in (-2.75, 2.75):
+        for y in (-0.6, 2.4, 5.4):
+            beam(f"shed_post_{x}_{y}", 3.4, (x, y, 1.7), post_m, rot=(0, 0, 0), w=0.14, r=0.003)
+        beam(f"shed_beam_{x}", 6.4, (x, 2.4, 3.48), post_m, rot=(math.radians(90), 0, 0), w=0.14, h=0.20, r=0.003)
+    for y in (-0.6, 2.4, 5.4):
+        beam(f"shed_tie_{y}", 5.8, (0, y, 3.62), post_m, rot=(0, math.radians(90), 0), w=0.08, h=0.16, r=0.003)
+    for k in range(9):
+        beam(f"purlin_{k}", 6.6, (-2.8 + 0.7 * k, 2.4, 3.75), post_m, rot=(math.radians(90), 0, 0), w=0.06, h=0.12, r=0.002)
+    rbox("shed_roof", (6.4, 7.4, 0.03), (0, 2.4, 3.84), plain("roof_sheet", srgb(70, 66, 62), rough=0.6), bevel=0)
+    # background (sunlit, beyond the shed's shadow): sales building / warehouse with windows, gate and trees
+    fac = pbr("facade", "white_plaster_02", scale=2.5, tint=srgb(246, 238, 224))
+    FY = 13.0
+    rbox("warehouse", (22, 0.3, 6.5), (1.0, FY, 3.25), fac, bevel=0)
+    rbox("warehouse_plinth", (22, 0.32, 0.45), (1.0, FY - 0.01, 0.225), plain("plinth", srgb(128, 124, 118), 0.85), bevel=0)
+    rbox("fascia", (22, 0.5, 0.5), (1.0, FY - 0.1, 6.5), plain("fascia_m", srgb(58, 58, 60), 0.5), bevel=0.01)
+    gl = plain("win_glass", srgb(60, 70, 78), rough=0.06, spec=0.9); fr = plain("win_fr", srgb(60, 60, 62), 0.4)
+    for k, x in enumerate((-7.0, -4.6, 3.4, 5.8, 8.2)):
+        rbox(f"fw_{k}", (1.6, 0.06, 1.5), (x, FY - 0.16, 3.6), fr, bevel=0.01)
+        rbox(f"fg_{k}", (1.5, 0.06, 1.4), (x, FY - 0.18, 3.6), gl, bevel=0)
+    try:
+        import_ph_model("rollershutter_door", loc=(-1.2, FY - 0.17, 0), rot=(0, 0, 0), scale=1.6)
+    except Exception as e:
+        print("WARN door", e)
+    try:                                         # real tree silhouettes (scanned, out of focus) instead of primitive blobs
+        tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
+        for k, (x, y, sc) in enumerate(((-9.5, 11.0, 1.1), (-13.0, 8.0, 1.2), (-6.5, 16.0, 1.0), (5.5, 16.5, 1.1), (11.0, 15.0, 1.2), (13.0, 8.5, 1.0))):
+            instance(tr, (x, y, 0), rot=(0, 0, k * 1.9), scale=sc)
+    except Exception as e:
+        print("WARN trees", e)
+    # a few offcuts and a pallet in the foreground right, sawdust on the ground in front of the ends
+    sawdust(0.0, -0.35, 0.0, 1.6, 0.5, n=1600, seed=21, size=0.003, mat=plain("yard_dust", srgb(214, 180, 132), rough=0.95))
+    for k in range(3):
+        beam(f"offcut_{k}", 0.25 + 0.1 * k, (0.75 + 0.15 * k, -0.55 + 0.1 * k, BEAM / 2), m, rot=(0, math.radians(90), 0.4 + 0.5 * k))
+    S.frame_start, S.frame_end = 1, 140
+    camera([(1, (0.78, -1.75, 0.62), (0.05, 0.0, 0.62), 40), (140, (0.46, -1.02, 0.58), (0.0, 0.0, 0.60), 44)], fstop=3.2)
 
 
 def shot_B():
-    workbench(); world_daylight(0.6, 30, 20)
-    area("key", (-0.9, -0.9, 1.7), (0, 0, 0.85), 260, 1.2)
-    area("rim", (1.2, 0.8, 1.2), (0, 0, 0.9), 120, 0.6, (1.0, 0.82, 0.62))
-    m = pine("pine_b"); bm = beam("beam_b", 1.2, (0.0, 0.0, 0.85 + BEAM / 2), m)
-    # pin-type moisture meter: body, LCD, two steel pins; pins press 6 mm into the beam's top face
-    meter = bpy.data.objects.new("METER", None); FL.link(meter, COL)
-    pl = dark_plastic("meter_body"); grip = dark_plastic("meter_grip", (0.09, 0.10, 0.11), 0.7)
-    body = FL.box("m_body", (0.068, 0.030, 0.165), (0, 0, 0.11), pl, COL, bevel=0.009); body.parent = meter
-    g = FL.box("m_grip", (0.071, 0.032, 0.06), (0, 0, 0.16), grip, COL, bevel=0.01); g.parent = meter
-    scr = FL.box("m_lcd", (0.046, 0.002, 0.034), (0, -0.0152, 0.085), lcd_mat(), COL, bevel=0.002); scr.parent = meter
-    txt = text_obj("m_txt", A.lcd or "--", 0.013, (0, -0.0164, 0.085), (math.radians(90), 0, 0), FL.simple("seg", (0.02, 0.03, 0.02, 1), rough=0.5), COL)
-    txt.parent = meter
-    lab = text_obj("m_lab", "%", 0.006, (0.017, -0.0164, 0.075), (math.radians(90), 0, 0), FL.simple("seg2", (0.02, 0.03, 0.02, 1)), COL); lab.parent = meter
-    st = steel_brushed("pins")
-    for x in (-0.012, 0.012):
-        p = FL.cyl(f"pin_{x}", 0.0011, 0.014, (x, 0, 0.022), st, COL, seg=16); p.parent = meter
-        cap = FL.cyl(f"pincap_{x}", 0.004, 0.006, (x, 0, 0.031), grip, COL, seg=24); cap.parent = meter
-    top = 0.85 + BEAM
-    for f, z in ((1, top + 0.06), (40, top - 0.006 + 0.0), (80, top - 0.006)):
-        meter.location = (0.05, 0.0, z - 0.015); meter.keyframe_insert("location", frame=f)
-    meter.rotation_euler = (0, math.radians(-8), 0)
-    S.frame_start, S.frame_end = 1, 80
-    camera([(1, (0.30, -0.33, top + 0.13), (0.05, 0.0, top + 0.06)), (80, (0.24, -0.27, top + 0.10), (0.05, 0.0, top + 0.06))], lens=85, fstop=4.0, focus=True)
+    top_z = workshop()
+    area("key", (-0.6, -1.0, 1.5), (0.05, 0, 0.95), 120, 1.2, srgb(255, 232, 205))
+    area("fill", (1.0, -0.9, 1.1), (0.05, 0, 0.95), 50, 1.5, srgb(255, 238, 220))
+    m = wood("pine_b", seed=0.42)
+    bm = beam("beam_b", 1.3, (-0.05, 0.0, top_z + BEAM / 2), m, rot=(0, math.radians(90), math.radians(4)))
+    bench_props(top_z, exclude_x=(-0.7, 0.62))
+    meter = moisture_meter(A.lcd or "18")
+    top = top_z + BEAM
+    # pins touch the top face at f35, sink ~7 mm by f50, hold. Slight approach arc, no wobble.
+    x0, y0 = 0.10, -0.008
+    for f, z, ry in ((1, top + 0.075, -16), (35, top + 0.0, -10), (50, top - 0.007, -10), (76, top - 0.007, -10)):
+        meter.location = (x0, y0, z); meter.keyframe_insert("location", frame=f)
+        meter.rotation_euler = (math.radians(-10), math.radians(ry), math.radians(8)); meter.keyframe_insert("rotation_euler", frame=f)
+    S.frame_start, S.frame_end = 1, 76
+    camera([(1, (0.40, -0.44, top + 0.17), (0.09, -0.01, top + 0.055), 60), (76, (0.35, -0.38, top + 0.15), (0.09, -0.01, top + 0.055), 60)], fstop=4.0)
+
+
+def crack_beam(name, L, mat):
+    """Beam with a dense top face and a shape key 'open' that opens a drying check along the top (+Y local face)."""
+    me = beam_mesh(name, L, n_top=96, n_len=260, r=0.0022)
+    ob = bpy.data.objects.new(name, me); FL.link(ob, COL); me.materials.append(mat)
+    V = np.array([v.co[:] for v in me.vertices])
+    rnd = np.random.default_rng(9)
+    zz = V[:, 2]
+    # check path: slightly off-centre, wandering with the grain, tapering out before the ends
+    path = 0.006 + 0.004 * np.sin(zz * 7.0 + 1.3) + 0.0018 * np.sin(zz * 23.0) + 0.0006 * np.sin(zz * 71.0)
+    endf = np.clip((0.40 - np.abs(zz + 0.03)) / 0.18, 0, 1) ** 0.8
+    d = np.abs(V[:, 0] - path)
+    top = V[:, 1] > BEAM / 2 - 1e-5
+    w_open = 0.0024 * endf                       # half width of the opening at the surface (max ~4.8 mm wide)
+    depth = 0.016 * endf
+    prof = np.clip(1 - d / np.maximum(w_open, 1e-6), 0, 1)
+    sk0 = ob.shape_key_add(name="Basis"); sk = ob.shape_key_add(name="open", from_mix=False)
+    co = V.copy()
+    co[:, 1] -= np.where(top, depth * prof ** 0.6, 0.0)
+    # lips pushed apart slightly + gentle raised edge (wood shrinks away from the check)
+    side = np.sign(V[:, 0] - path)
+    lip = np.clip(1 - np.abs(d - w_open) / 0.003, 0, 1) * top * endf
+    co[:, 0] += side * 0.0005 * lip
+    sk.data.foreach_set("co", co.ravel())
+    # attribute for the shader: 1 inside the check (dark crevice)
+    att = me.attributes.new("crack", "FLOAT", "POINT")
+    att.data.foreach_set("value", (prof * top).astype(np.float32))
+    return ob, sk
 
 
 def shot_C():
-    workbench(); world_daylight(0.6, 30, 20)
-    area("key", (-1.0, -0.8, 1.8), (0, 0, 0.85), 240, 1.2); area("rim", (1.1, 1.0, 1.3), (0, 0, 0.9), 140, 0.6, (1.0, 0.82, 0.62))
-    m = pine("pine_c"); wet_dry(m, [(1, 1.0), (40, 1.0), (140, 0.0)]); check_crack(m, [(1, 0.0), (70, 0.0), (150, 0.0018)])
-    b = beam("beam_c", 1.0, (0.0, 0.0, 0.85 + BEAM / 2), m)
-    tw = b.modifiers.new("twist", "SIMPLE_DEFORM"); tw.deform_method = "TWIST"; tw.deform_axis = "Z"
-    tw.angle = 0.0; tw.keyframe_insert("angle", frame=70); tw.angle = math.radians(5); tw.keyframe_insert("angle", frame=160)
-    sub = b.modifiers.new("sub", "SUBSURF"); sub.levels = sub.render_levels = 0
-    b.modifiers.move(1, 0)
-    bm = b.data
-    import bmesh
-    bmm = bmesh.new(); bmm.from_mesh(bm); bmesh.ops.subdivide_edges(bmm, edges=[e for e in bmm.edges if abs((e.verts[0].co - e.verts[1].co).z) > 0.5], cuts=40); bmm.to_mesh(bm); bmm.free()
-    S.frame_start, S.frame_end = 1, 165
-    top = 0.85 + BEAM
-    camera([(1, (0.62, -0.55, top + 0.32), (0.10, 0.0, top - 0.02)), (165, (0.40, -0.50, top + 0.24), (0.05, 0.0, top - 0.02))], lens=50, fstop=5.6, focus=True)
+    top_z = workshop()
+    area("key", (-0.7, -1.0, 1.6), (0, 0, 0.95), 110, 1.2, srgb(255, 232, 205))
+    area("fill", (1.1, -0.8, 1.1), (0, 0, 0.95), 45, 1.5)
+    m = wood("pine_c", seed=0.33, ring_w=0.0040)
+    T = NT(m); b = T.b
+    # wet -> dry: darker, more saturated, glossy (coat) when wet; animated value node WET (1 -> 0)
+    wet = T.n("ShaderNodeValue"); wet.name = "WET"
+    src = base_src(m)
+    wcol = T.mix(1.0, src, srgb(146, 124, 106), "MULTIPLY")
+    hs = T.n("ShaderNodeHueSaturation"); hs.inputs["Saturation"].default_value = 1.0; hs.inputs["Value"].default_value = 0.78; T.l(wcol, hs.inputs["Color"])
+    # drying front: the top dries first, patches remain longer (noise), so it reads as a time-lapse not a fade
+    tc = T.n("ShaderNodeTexCoord"); pn = T.noise(tc.outputs["Object"], 7.0, 3.0, 0.6)
+    local = T.math("MULTIPLY_ADD", pn.outputs["Fac"], 0.7, T.math("SUBTRACT", T.math("MULTIPLY", wet.outputs[0], 1.6), 0.5))
+    wl = T.maprange(local, 0.25, 0.55)
+    col = T.mix(wl, src, hs.outputs[0])
+    # crack crevice darkening (attribute) scaled by the opening value
+    ca = T.n("ShaderNodeAttribute"); ca.attribute_name = "crack"
+    crk = T.n("ShaderNodeValue"); crk.name = "CRACK"
+    cmask = T.math("MULTIPLY", T.maprange(ca.outputs["Fac"], 0.05, 0.5), crk.outputs[0])
+    col = T.mix(cmask, col, srgb(40, 24, 12))
+    T.l(col, b.inputs["Base Color"])
+    rsrc = b.inputs["Roughness"].links[0].from_socket
+    T.l(T.mixf(wl, rsrc, 0.22), b.inputs["Roughness"])
+    T.l(T.math("MULTIPLY", wl, 0.65), b.inputs["Coat Weight"]); b.inputs["Coat Roughness"].default_value = 0.12
+    for f, v in ((1, 1.0), (22, 1.0), (150, 0.0)):
+        wet.outputs[0].default_value = v; wet.outputs[0].keyframe_insert("default_value", frame=f)
+    for f, v in ((1, 0.0), (80, 0.0), (170, 1.0)):
+        crk.outputs[0].default_value = v; crk.outputs[0].keyframe_insert("default_value", frame=f)
+    ob, sk = crack_beam("beam_c", 1.0, m)
+    ob.location = (0.0, 0.0, top_z + BEAM / 2); ob.rotation_euler = (math.radians(90), 0, math.radians(90))   # long axis -> world X, local +Y (crack face) -> up
+    for f, v in ((1, 0.0), (80, 0.0), (170, 1.0)):
+        sk.value = v; sk.keyframe_insert("value", frame=f)
+    tw = ob.modifiers.new("twist", "SIMPLE_DEFORM"); tw.deform_method = "TWIST"; tw.deform_axis = "Z"
+    for f, v in ((1, 0.0), (70, 0.0), (172, 9.0)):
+        tw.angle = math.radians(v); tw.keyframe_insert("angle", frame=f)
+    # wet sheen droplets? no - clean. Time-lapse cue: sun sweeps across the bench
+    sl = [o for o in bpy.data.objects if o.type == "LIGHT" and o.data.type == "SUN"][0]
+    r0 = sl.rotation_euler.copy()
+    sl.keyframe_insert("rotation_euler", frame=1)
+    sl.rotation_euler = (r0.x - math.radians(8), r0.y, r0.z + math.radians(35)); sl.keyframe_insert("rotation_euler", frame=184)
+    bench_props(top_z, exclude_x=(-0.35, 0.35))
+    S.frame_start, S.frame_end = 1, 184
+    top = top_z + BEAM
+    camera([(1, (0.74, -0.30, top + 0.34), (0.02, 0.0, top - 0.01), 45), (184, (0.64, -0.25, top + 0.29), (0.0, 0.0, top - 0.01), 45)], fstop=5.6)
 
 
 def shot_D():
-    workbench(); world_daylight(0.6, 30, 20)
-    area("key", (-0.8, -0.9, 1.6), (0, 0, 0.9), 240, 1.0); area("rim", (1.0, 0.9, 1.2), (0, 0, 0.9), 140, 0.5, (1.0, 0.82, 0.62))
-    m = pine("pine_d")
-    # beam standing up, cut face toward camera; calipers close horizontally across the section
-    b = beam("beam_d", 0.6, (0.0, 0.0, 0.85 + 0.30), m, rot=(0, 0, 0))
-    st = steel_brushed("cal_steel"); pl = dark_plastic("cal_body")
-    cal = bpy.data.objects.new("CAL", None); FL.link(cal, COL)
-    z0 = 0.85 + 0.60 - 0.04
-    bar = FL.box("cal_bar", (0.30, 0.0035, 0.016), (0.10, -0.075, z0), st, COL, bevel=0.0006); bar.parent = cal
-    fj = FL.box("cal_fixed", (0.008, 0.0035, 0.05), (-BEAM / 2 - 0.004, -0.075, z0 - 0.02), st, COL, bevel=0.0005); fj.parent = cal
-    slide = bpy.data.objects.new("SLIDE", None); FL.link(slide, COL); slide.parent = cal
-    sj = FL.box("cal_jaw", (0.008, 0.0035, 0.05), (0, -0.075, z0 - 0.02), st, COL, bevel=0.0005); sj.parent = slide
-    hs = FL.box("cal_house", (0.07, 0.012, 0.03), (0.035, -0.081, z0 + 0.004), pl, COL, bevel=0.003); hs.parent = slide
-    scr = FL.box("cal_lcd", (0.040, 0.001, 0.014), (0.035, -0.0875, z0 + 0.006), lcd_mat(), COL, bevel=0.001); scr.parent = slide
-    tx = text_obj("cal_txt", A.lcd or "--", 0.0075, (0.035, -0.0882, z0 + 0.006), (math.radians(90), 0, 0), FL.simple("seg3", (0.02, 0.03, 0.02, 1)), COL); tx.parent = slide
-    # the beam faces sit at x = +-0.047; jaws close from +0.075 to touching
-    for f, x in ((1, BEAM / 2 + 0.035), (60, BEAM / 2 + 0.004), (90, BEAM / 2 + 0.004)):
-        slide.location = (x, 0, 0); slide.keyframe_insert("location", frame=f)
-    cal.location = (0, 0.075 - 0.0, 0)
-    S.frame_start, S.frame_end = 1, 90
-    camera([(1, (0.08, -0.42, z0 + 0.16), (0.02, 0.0, z0 - 0.01)), (90, (0.05, -0.34, z0 + 0.13), (0.02, 0.0, z0 - 0.01))], lens=70, fstop=5.6, focus=True)
+    top_z = workshop()
+    area("key", (-0.6, -0.9, 1.5), (0, 0, 1.2), 110, 1.0, srgb(255, 232, 205))
+    area("fill", (0.9, -0.9, 1.2), (0, 0, 1.2), 45, 1.4)
+    m = wood("pine_d", seed=0.58)
+    Hb = 0.45
+    b = beam("beam_d", Hb, (0.0, 0.0, top_z + Hb / 2), m, rot=(0, 0, math.radians(0)))
+    bench_props(top_z, exclude_x=(-0.3, 0.3))
+    zc = top_z + Hb - 0.035
+    cal, slide = calipers(A.lcd or "94.0", BEAM + 0.035)
+    # calipers measure across X: fixed jaw on the left face (x=-0.047), slide closes to the right face
+    cal.location = (-BEAM / 2, -0.0, top_z + Hb + 0.010)  # bar clears the top; 40 mm jaws reach down over the faces
+    cal.rotation_euler = (0, 0, 0)
+    for f, gap in ((1, BEAM + 0.030), (58, BEAM + 0.0), (92, BEAM + 0.0)):
+        slide.location = (gap, 0, 0); slide.keyframe_insert("location", frame=f)
+    # LCD digits must count: show final reading only once closed - before that show the running value via frame handler
+    S.frame_start, S.frame_end = 1, 92
+    tb = top_z + Hb
+    camera([(1, (0.13, -0.60, tb + 0.24), (0.035, 0.0, tb - 0.012), 50), (92, (0.12, -0.38, tb + 0.13), (0.06, 0.0, tb - 0.004), 50)], fstop=5.6)
+    return cal, slide
 
 
-def shot_E():
-    workbench(); world_daylight(0.7, 30, 20)
-    area("key", (-1.0, -1.0, 1.8), (0, 0, 0.95), 300, 1.2); area("rim", (1.2, 1.0, 1.4), (0, 0, 1.0), 160, 0.6, (1.0, 0.82, 0.62))
-    # exact Trojak 3D mesh (three STEP bodies), black powder coat
+def trojak():
     V, F, off = [], [], 0
     for fn in ("Trojak_3D_s0", "Trojak_3D_s1", "Trojak_3D_s2"):
         v, f = FL.read_stl(str(REPO / "videos/rivon_film/cad" / f"{fn}.stl")); V.append(v); F.append(f + off); off += len(v)
     V = np.vstack(V) * 0.001; F = np.vstack(F)
-    V[:, 1] *= -1; V[:, 2] *= -1                 # layout orientation diag(1,-1,-1): post socket down, beam arms up
-    me = FL.mesh_from_arrays("TROJAK", V, F); tro = bpy.data.objects.new("TROJAK", me); FL.link(tro, COL)
-    tro.data.materials.append(FL.mat_steel())
-    bv = tro.modifiers.new("bv", "BEVEL"); bv.width = 0.0008; bv.segments = 2; bv.limit_method = "ANGLE"
-    tro.location = (0, 0, 0.85 + 0.1)          # lower cube sits on the bench
-    # arm along +X spans x 0..0.300, z 0.95+0..0.1; beam axis along X at the arm centre
-    m = pine("pine_e")
-    yc, zc = -0.05, 0.95 + 0.05                # arm channel centre after the layout flip
-    b = beam("beam_e", 1.1, (1.10, yc, zc), m)
-    for f, xc in ((1, 1.10), (70, 0.556), (130, 0.556)):   # beam end travels from 0.25 m outside to the corner wall
-        b.location = (xc, yc, zc); b.keyframe_insert("location", frame=f)
-    S.frame_start, S.frame_end = 1, 130
-    camera([(1, (0.95, -0.62, 1.24), (0.28, -0.05, 1.0)), (130, (0.80, -0.55, 1.18), (0.22, -0.05, 1.0))], lens=50, fstop=5.6, focus=True)
+    V[:, 1] *= -1; V[:, 2] *= -1                 # layout orientation diag(1,-1,-1): post socket down, arms up
+    me = FL.mesh_from_arrays("TROJAK", V, F)
+    # orientation flip (det = +1 for diag(1,-1,-1)) keeps winding; smooth shading only via auto-smooth by angle
+    for p in me.polygons:
+        p.use_smooth = True
+    if hasattr(me, "set_sharp_from_angle"):
+        me.set_sharp_from_angle(angle=math.radians(30))
+    tro = bpy.data.objects.new("TROJAK", me); FL.link(tro, COL)
+    tro.data.materials.append(powder_coat())
+    return tro
+
+
+def shot_E():
+    top_z = workshop()
+    area("key", (-0.5, -1.1, 1.7), (0.25, -0.05, 1.0), 150, 1.4, srgb(255, 232, 205))
+    area("rim", (0.9, 0.9, 1.5), (0.2, -0.05, 1.0), 90, 0.8, srgb(255, 220, 180))
+    area("fill", (1.3, -0.6, 1.0), (0.2, -0.05, 1.0), 40, 1.6)
+    area("top_strip", (0.25, -0.05, 1.7), (0.25, -0.05, 1.0), 50, 1.4, srgb(255, 244, 230), size_y=0.25)
+    tro = trojak(); tro.location = (0, 0, top_z + 0.100)      # lower socket (z -100..0) stands on the bench
+    m = wood("pine_e", seed=0.27)
+    yc, zc = -0.050, top_z + 0.100 + 0.050                    # arm channel centre: y -98..-2, z 2..98 mm
+    L = 1.1
+    end_seat = 0.0025 + 0.0005                                # inner face of the corner wall at x = 2 mm (+0.5 mm air)
+    b = beam("beam_e", L, (end_seat + L / 2 + 0.30, yc, zc), m)
+    for f, xe in ((1, 0.30), (95, 0.0), (140, 0.0)):
+        b.location = (end_seat + xe + L / 2, yc, zc); b.keyframe_insert("location", frame=f)
+    bench_props(top_z, exclude_x=(-0.45, 1.2))
+    S.frame_start, S.frame_end = 1, 140
+    sawdust(0.35, -0.22, top_z, 0.5, 0.35, n=900, seed=8, size=0.0011)
+    camera([(1, (0.80, -0.86, top_z + 0.33), (0.13, -0.04, top_z + 0.10), 50), (140, (0.68, -0.72, top_z + 0.28), (0.12, -0.04, top_z + 0.10), 50)], fstop=5.6)
+
+
+def treated(name, depth, pith, heart_r, color=srgb(112, 106, 62), surface_skin=0.0015, seed=0.0):
+    """Section of pine: end grain with rings around `pith`; treated zone = all sapwood (r > heart_r, ragged) or
+    only a thin skin of `depth` from the outer faces. Side faces coloured (preservative on the surface)."""
+    m = wood(name, seed=seed, pith=pith)
+    T = NT(m); b = T.b
+    tc = T.n("ShaderNodeTexCoord"); sp = T.n("ShaderNodeSeparateXYZ"); T.l(tc.outputs["Object"], sp.inputs[0])
+    x, y, z = sp.outputs
+    ax = T.math("ABSOLUTE", x); ay = T.math("ABSOLUTE", y)
+    edge = T.math("SUBTRACT", BEAM / 2, T.math("MAXIMUM", ax, ay))           # distance to the nearest side face
+    n1 = T.noise(tc.outputs["Object"], 70.0, 4.0, 0.65); n2 = T.noise(tc.outputs["Object"], 14.0, 3.0, 0.5)
+    rag = T.math("MULTIPLY_ADD", n1.outputs["Fac"], 1.0, T.math("MULTIPLY", n2.outputs["Fac"], 1.2))  # ~0.3..1.6
+    skin = T.math("LESS_THAN", edge, T.math("MULTIPLY", rag, depth * 0.8))
+    if heart_r is not None:
+        dx = T.math("SUBTRACT", x, pith[0]); dy = T.math("SUBTRACT", y, pith[1])
+        r = T.vmath("LENGTH", T.comb(dx, dy), (0, 0, 0)).outputs["Value"]
+        rr = T.math("MULTIPLY_ADD", T.math("SUBTRACT", rag, 0.9), 0.006, r)
+        sap = T.math("GREATER_THAN", rr, heart_r)
+        tz = T.math("MAXIMUM", sap, skin)
+    else:
+        tz = skin
+    # soft-ish boundary darkening (the preservative front is slightly more concentrated)
+    src = base_src(m)
+    # treated wood keeps its ring structure but turns olive green-brown (copper preservative)
+    bwn = T.n("ShaderNodeRGBToBW"); T.l(src, bwn.inputs[0])
+    lum = T.maprange(bwn.outputs[0], 0.25, 0.75, 0.45, 1.3)
+    olive = T.mix(lum, color, color, "MIX")
+    tint = T.mix(1.0, color, T.comb(lum, lum, lum), "MULTIPLY")
+    col = T.mix(tz, src, tint)
+    T.l(col, b.inputs["Base Color"])
+    return m
 
 
 def shot_F():
-    workbench(); world_daylight(0.6, 30, 20)
-    area("key", (-0.7, -0.9, 1.7), (0, 0, 0.9), 260, 1.0); area("rim", (1.0, 0.9, 1.2), (0, 0, 0.9), 140, 0.5, (1.0, 0.82, 0.62))
-    mp = pine("pine_press"); impregnated(mp, 0.022)
-    md = pine("pine_dip"); impregnated(md, 0.0025)
-    for name, m, x in (("press", mp, -0.085), ("dip", md, 0.085)):
-        beam(f"sec_{name}", 0.18, (x, 0, 0.85 + 0.09), m, rot=(0, 0, math.radians(4 if x < 0 else -3)))
-    S.frame_start, S.frame_end = 1, 218
-    top = 0.85 + 0.18
-    camera([(1, (-0.18, -0.36, top + 0.30), (0.0, 0.0, top)), (218, (0.12, -0.34, top + 0.28), (0.0, 0.0, top))], lens=60, fstop=8, focus=True)
+    top_z = workshop()
+    area("key", (-0.4, -0.7, 1.75), (0, 0, 1.0), 140, 1.2, srgb(255, 234, 208))
+    area("fill", (0.8, -0.6, 1.4), (0, 0, 1.0), 50, 1.4)
+    H = 0.12
+    mp = treated("pine_press", 0.004, pith=(-0.030, -0.075), heart_r=0.072, seed=0.11)
+    md = treated("pine_dip", 0.0026, pith=(0.020, -0.070), heart_r=None, seed=0.63)
+    # side faces of both: preservative colour on the surface (pressure: greenish-brown; dip: lighter green-brown)
+    for name, m, x, rz in (("press", mp, -0.072, 6), ("dip", md, 0.072, -4)):
+        beam(f"sec_{name}", H, (x, 0.0, top_z + H / 2), m, rot=(0, 0, math.radians(rz)), r=0.0025)
+    bench_props(top_z, exclude_x=(-0.4, 0.4))
+    S.frame_start, S.frame_end = 1, 214
+    top = top_z + H
+    camera([(1, (-0.08, -0.44, top + 0.36), (0.0, 0.0, top - 0.015), 38), (214, (0.06, -0.38, top + 0.33), (0.0, 0.0, top - 0.015), 40)], fstop=5.6)
 
 
-{"A": shot_A, "B": shot_B, "C": shot_C, "D": shot_D, "E": shot_E, "F": shot_F}[A.shot]()
+def shot_G():
+    """Closing beauty: pergola corner in a garden. Post in the lower socket, beam A fills the corner (deeper),
+    beam B stops against beam A's side (owner rule: one beam goes slightly deeper than the other)."""
+    world("brick_factory_01", 0.7, rot_deg=110, sky=dict(sky_type="NISHITA", sun_elevation=math.radians(20), sun_rotation=math.radians(-60),
+                                                          altitude=150.0, air_density=1.1, dust_density=1.8, _strength=0.12, sun_disc=False))
+    sun(4.5, 24, 330, color=srgb(255, 212, 164), angle=1.2)
+    z0 = 2.40                                              # bottom of the arms (top of the post) above the terrace
+    tro = trojak(); tro.location = (0, 0, z0)
+    m = wood("pine_g", seed=0.61)
+    post_len = z0 - 0.0005
+    beam("post", post_len, (0.050, -0.050, post_len / 2), m, rot=(0, 0, 0))
+    # beam A along +X fills the corner to the inner wall at x = 2 mm; beam B along +Y stops at beam A's side face
+    LA, LB = 3.2, 3.0
+    beam("beam_x", LA, (0.0025 + LA / 2, -0.050, z0 + 0.050), m)
+    yb0 = -0.050 + BEAM / 2 + 0.0005
+    beam("beam_y", LB, (0.050, yb0 + LB / 2, z0 + 0.050), m, rot=(math.radians(-90), 0, 0))
+    # garden behind the corner, along the view line (camera looks toward -X/+Y): lawn, clipped hedge, house facade, trees
+    rbox("terrace", (4.0, 3.6, 0.06), (0.4, 0.6, -0.03), pbr("paving", "concrete_floor_worn_001", scale=1.2, val=3.0, sat=0.7), bevel=0)
+    rbox("lawn", (60, 60, 0.02), (0, 0, -0.07), plain("lawn_m", srgb(104, 134, 60), rough=0.85, noise_bump=0.6), bevel=0)
+    th = math.radians(36); ux, uy = math.cos(th), math.sin(th)          # along the facade / hedge line
+    def along(cx, cy, t, d=0.0):
+        return (cx + ux * t - uy * d * -1 * -1, cy + uy * t + ux * d)
+    # clipped hedge from scanned shrubs (Poly Haven shrub_02 / shrub_04), instanced along a line 4.5 m behind the corner
+    try:
+        s2 = import_ph_model("shrub_02", loc=(0, 0, -100)); s4 = import_ph_model("shrub_04", loc=(0, 0, -100))
+        for k in range(26):
+            x, y = along(-2.6, 3.8, -7.0 + 0.55 * k)
+            instance(s2 if k % 2 else s4, (x, y, -0.05), rot=(0, 0, k * 1.7), scale=1.5 + 0.25 * ((k * 7) % 3))
+        tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
+        for k, (t, d, sc) in enumerate(((-8.0, -1.5, 1.0), (5.2, -2.8, 1.25), (-3.5, 6.0, 1.1), (12.0, 0.5, 0.9))):
+            x, y = along(-5.6, 7.6, t, d)
+            instance(tr, (x, y, 0), rot=(0, 0, k * 2.1), scale=sc)
+    except Exception as e:
+        print("WARN garden models", e)
+    fac = plain("facade_g", srgb(238, 232, 222), rough=0.85, noise_bump=0.4)
+    hx, hy = -5.6, 7.6
+    rbox("house", (13, 0.3, 7.0), (hx, hy, 3.5), fac, bevel=0, rot=(0, 0, th))
+    rbox("house_plinth", (13.02, 0.32, 0.5), (hx, hy, 0.25), plain("plinth_g", srgb(96, 94, 90), 0.8), bevel=0, rot=(0, 0, th))
+    rbox("house_roof_edge", (13.4, 0.6, 0.35), (hx, hy, 7.1), plain("fascia_g", srgb(48, 48, 50), 0.5), bevel=0.01, rot=(0, 0, th))
+    glass = plain("glass_dark", srgb(52, 62, 70), rough=0.05, spec=0.8)
+    frame = plain("win_frame", srgb(56, 56, 58), rough=0.4)
+    nx_, ny_ = math.sin(th), -math.cos(th)                               # facade normal (toward the camera)
+    for k, t in enumerate((-4.5, -1.5, 1.5, 4.5)):
+        for zz in (1.7, 4.9):
+            x, y = along(hx, hy, t)
+            rbox(f"hwin_{k}_{zz}", (1.5, 0.06, 1.7), (x + 0.16 * nx_, y + 0.16 * ny_, zz), frame, bevel=0.01, rot=(0, 0, th))
+            rbox(f"hglass_{k}_{zz}", (1.38, 0.06, 1.58), (x + 0.18 * nx_, y + 0.18 * ny_, zz), glass, bevel=0, rot=(0, 0, th))
+    S.frame_start, S.frame_end = 1, 145
+    camera([(1, (1.00, -1.10, z0 - 0.42), (0.08, 0.02, z0 + 0.02), 40), (145, (0.80, -0.88, z0 - 0.36), (0.08, 0.02, z0 + 0.03), 42)], fstop=3.2)
+
+
+SHOTS = {"A": shot_A, "B": shot_B, "C": shot_C, "D": shot_D, "E": shot_E, "F": shot_F, "G": shot_G}
+res = SHOTS[A.shot]()
+ease_all()
+
+# calipers: the LCD follows the jaw (one digit set per frame, keyed visibility - render-farm safe, no handlers)
+if A.shot == "D":
+    cal, slide = res
+    for o in [o for o in bpy.data.objects if o.name.startswith("cal_digits")]:
+        bpy.data.objects.remove(o, do_unlink=True)
+    on, off = bpy.data.materials["lcd_on"], bpy.data.materials["lcd_off"]
+    final = A.lcd or "94.0"
+    sets = {}
+    for f in range(S.frame_start, S.frame_end + 1):
+        S.frame_set(f)
+        gap = slide.location.x * 1000.0
+        txt = final if abs(gap - BEAM * 1000.0) < 0.05 else f"{gap:.1f}"
+        sets.setdefault(txt, []).append(f)
+    for txt, frames in sets.items():
+        objs = seven_seg("cal_digits", txt, 0.0088, (0.0490, -0.0122, 0.0060), (math.radians(90), 0, 0), on, off, parent=slide)
+        for o in objs:
+            for f in range(S.frame_start, S.frame_end + 1):
+                o.hide_render = f not in frames; o.keyframe_insert("hide_render", frame=f)
+
 
 # ------------------------------------------------------------------ render settings
-S.render.engine = "CYCLES"; S.cycles.device = "CPU"; S.cycles.samples = A.spp; S.cycles.use_denoising = True
-S.cycles.max_bounces = 8; S.render.fps = 30
+S.render.engine = "CYCLES"; S.cycles.device = "CPU"; S.cycles.samples = A.spp
+S.cycles.use_adaptive_sampling = True; S.cycles.adaptive_threshold = 0.02
+S.cycles.use_denoising = True; S.cycles.denoiser = "OPENIMAGEDENOISE"
+S.cycles.max_bounces = 6; S.cycles.diffuse_bounces = 3; S.cycles.glossy_bounces = 3; S.cycles.transmission_bounces = 2
+S.cycles.transparent_max_bounces = 4; S.cycles.volume_bounces = 0
+S.cycles.caustics_reflective = False; S.cycles.caustics_refractive = False
+S.cycles.sample_clamp_indirect = 6.0; S.cycles.blur_glossy = 0.8
+S.render.use_persistent_data = True
+S.render.fps = 30
 S.render.resolution_x, S.render.resolution_y = A.w, A.h
-S.view_settings.view_transform = "AgX"; S.view_settings.look = "AgX - Base Contrast"
+S.view_settings.view_transform = "AgX"
+S.view_settings.look = "AgX - Medium High Contrast"
+S.view_settings.exposure = {"A": 0.0, "B": -0.6, "C": -0.9, "D": -0.6, "E": -0.5, "F": -1.3, "G": 0.0}[A.shot] + EXPOSURE
 S.render.image_settings.file_format = "JPEG"; S.render.image_settings.quality = 94
 Path(A.out).mkdir(parents=True, exist_ok=True)
 if A.still:

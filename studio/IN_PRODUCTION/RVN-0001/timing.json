@@ -1,0 +1,79 @@
+{
+ "captions": [
+  {
+   "text": "Zanim zamówisz drewno\nna pergolę,",
+   "start": 0.0,
+   "end": 1.94
+  },
+  {
+   "text": "zadaj sprzedawcy\ntrzy proste pytania.",
+   "start": 2.18,
+   "end": 4.02
+  },
+  {
+   "text": "Pierwsze:\njaka jest jego wilgotność?",
+   "start": 4.58,
+   "end": 6.68
+  },
+  {
+   "text": "Mokre belki schną\ndopiero na konstrukcji.",
+   "start": 7.06,
+   "end": 9.42
+  },
+  {
+   "text": "I wtedy potrafią się skręcić,\na nawet pęknąć.",
+   "start": 9.42,
+   "end": 12.56
+  },
+  {
+   "text": "Drugie pytanie: jaki wymiar\nmają belki po struganiu?",
+   "start": 13.12,
+   "end": 15.98
+  },
+  {
+   "text": "Bo łącznik musi pasować\ndo prawdziwego przekroju,",
+   "start": 16.16,
+   "end": 18.84
+  },
+  {
+   "text": "a nie do tego z cennika.",
+   "start": 18.96,
+   "end": 20.2
+  },
+  {
+   "text": "Trzecie pytanie:\nczy drewno było impregnowane?",
+   "start": 20.74,
+   "end": 23.24
+  },
+  {
+   "text": "A jeśli tak, to czym?",
+   "start": 23.4,
+   "end": 24.62
+  },
+  {
+   "text": "Od tego zależy, jak i kiedy\nje zabezpieczysz.",
+   "start": 25.0,
+   "end": 27.82
+  },
+  {
+   "text": "Trzy pytania.",
+   "start": 27.82,
+   "end": 28.88
+  },
+  {
+   "text": "A oszczędzą ci sporo nerwów.",
+   "start": 29.08,
+   "end": 31.04
+  }
+ ],
+ "cuts": {
+  "A": 0.0,
+  "B": 4.58,
+  "C": 7.06,
+  "D": 13.12,
+  "E": 16.16,
+  "F": 20.74,
+  "G": 27.82
+ },
+ "voice_end": 31.04
+}
