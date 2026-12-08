@@ -29,7 +29,7 @@ const SHOTS: Cut[] = order.map((id, i) => ({
 }));
 const XF = 6;
 // screen positions (px, 1080x1920) of the two samples' tops in shot F — set from the final board
-const TAGS = { press: [360, 760] as [number, number], dip: [740, 760] as [number, number] }; // short crossfade between shots (frames)
+const TAGS = { press: [222, 725] as [number, number], dip: [855, 725] as [number, number] }; // short crossfade between shots (frames)
 
 const Fonts: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [h] = useState(() => delayRender("manrope"));
