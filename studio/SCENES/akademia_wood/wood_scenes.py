@@ -1359,6 +1359,62 @@ def dust_puff(name, origin, normal_out, frames, n=140, seed=3):
     return ob
 
 
+def frame_ring(name, ow, oh, iw, ih, depth, loc, mat, bevel=0.006):
+    """Rectangular window surround as ONE closed mesh (mitred corners, no overlapping boxes): outer ow x oh, opening
+    iw x ih, depth along Y; centred at loc (x, y, z)."""
+    cx, cy, cz = loc; V = []
+    for yy in (cy - depth / 2, cy + depth / 2):
+        for (hw, hh) in ((ow / 2, oh / 2), (iw / 2, ih / 2)):
+            V += [(cx - hw, yy, cz - hh), (cx + hw, yy, cz - hh), (cx + hw, yy, cz + hh), (cx - hw, yy, cz + hh)]
+    # index: front outer 0-3, front inner 4-7, back outer 8-11, back inner 12-15
+    F = []
+    for i in range(4):
+        j = (i + 1) % 4
+        F.append([i, j, 4 + j, 4 + i])                 # front mitred quad
+        F.append([8 + i, 12 + i, 12 + j, 8 + j])       # back
+        F.append([i, 8 + i, 8 + j, j])                 # outer side
+        F.append([4 + i, 4 + j, 12 + j, 12 + i])       # opening side
+    me = bpy.data.meshes.new(name); me.from_pydata(V, [], F); me.update()
+    bm_ = bmesh.new(); bm_.from_mesh(me); bmesh.ops.recalc_face_normals(bm_, faces=bm_.faces); bm_.to_mesh(me); bm_.free()
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me); FL.link(ob, COL)
+    if bevel:
+        bv = ob.modifiers.new("bev", "BEVEL"); bv.width = bevel; bv.segments = 3; bv.limit_method = "ANGLE"
+        for p in me.polygons:
+            p.use_smooth = True
+        me.set_sharp_from_angle(angle=math.radians(35)) if hasattr(me, "set_sharp_from_angle") else None
+    return ob
+
+
+def yard_window_mats():
+    """Materials of the shot-A warehouse windows (round 9): plaster surround, anthracite frame, aluminium sill and a
+    glossy glass (F0 ~8 %, roughness 0.05) whose colour shows a light roller blind half down behind it over a dim room."""
+    fr = plain("win_fr", srgb(58, 58, 62), 0.4); sur = plain("win_sur", srgb(232, 224, 210), 0.85, noise_bump=0.4)
+    alu = plain("win_sill_a", srgb(150, 152, 156), rough=0.3, metal=0.8)
+    gl, T = new_mat("win_glass_a"); b = T.b
+    tc = T.n("ShaderNodeTexCoord"); sp = T.n("ShaderNodeSeparateXYZ"); T.l(tc.outputs["Object"], sp.inputs[0])
+    nz = T.noise(tc.outputs["Object"], 2.5, 3.0, 0.6)
+    room = T.mix(T.maprange(nz.outputs["Fac"], 0.3, 0.7), srgb(40, 44, 48), srgb(62, 64, 66))
+    slat = T.maprange(T.math("FRACT", T.math("MULTIPLY", sp.outputs[2], 1 / 0.025)), 0.0, 1.0, 0.88, 1.0)
+    blind_c = T.mix(1.0, srgb(118, 114, 106), T.comb(slat, slat, slat), "MULTIPLY")
+    bl = T.maprange(sp.outputs[2], 0.10, 0.13, 0.0, 1.0)          # blind down to ~0.1 m above the pane centre
+    T.l(T.mix(bl, room, blind_c), b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.05; b.inputs["Specular IOR Level"].default_value = 1.0
+    return dict(fr=fr, sur=sur, alu=alu, gl=gl)
+
+
+def yard_window(name, x, ys, zc, M):
+    """One warehouse window: one-piece surround (1.84 x 1.64, 0.12 deep, opening 1.60 x 1.40), a 4-bar frame inside the
+    opening, glass pane with mullion and transom, aluminium sill. ys = surround centre y (front = ys - 0.06)."""
+    frame_ring(f"fs_{name}", 1.84, 1.64, 1.60, 1.40, 0.12, (x, ys, zc), M["sur"])
+    frame_ring(f"fw_{name}", 1.60, 1.40, 1.48, 1.28, 0.06, (x, ys + 0.03, zc), M["fr"], bevel=0.004)
+    g = rbox(f"fg_{name}", (1.48, 0.02, 1.28), (x, ys + 0.035, zc), M["gl"], bevel=0)
+    rbox(f"fm_{name}", (0.05, 0.05, 1.28), (x, ys, zc), M["fr"], bevel=0.004)
+    rbox(f"fh_{name}", (1.48, 0.05, 0.05), (x, ys, zc + 0.35), M["fr"], bevel=0.004)
+    rbox(f"fsill_{name}", (1.8, 0.2, 0.03), (x, ys - 0.1, zc - 0.83), M["alu"], bevel=0.004)
+    return g
+
+
 def _yard_env():
     """Shared yard set (identical to shot A0's set, without its camera)."""
     world("brick_factory_01", 0.7, rot_deg=150, sky=dict(sky_type="NISHITA", sun_elevation=math.radians(18), sun_rotation=math.radians(-60),
@@ -1418,32 +1474,16 @@ def _yard_env():
     rbox("fascia", (22, 0.5, 0.5), (1.0, FY - 0.1, 6.5), plain("fascia_m", srgb(58, 58, 60), 0.5), bevel=0.01)
     # real windows: plaster surround (reveal), anthracite frame + mullion/transom, reflective glass with a dim interior
     # behind it (blinds half down), aluminium sill
-    gl = plain("win_glass_a", srgb(34, 38, 42), rough=0.015, spec=1.0, col_var=0.35, noise_scale=2.5)
-    fr = plain("win_fr", srgb(58, 58, 62), 0.4); sur = plain("win_sur", srgb(232, 224, 210), 0.85, noise_bump=0.4)
-    blind = plain("win_blind", srgb(196, 190, 180), 0.8)
-    alu = plain("win_sill_a", srgb(150, 152, 156), rough=0.3, metal=0.8)
+    mats_w = yard_window_mats()
     for k, x in enumerate((-7.0, -4.6, 3.4, 5.8, 8.2)):
-        for nm, sz, lc in (("t", (1.84, 0.12, 0.12), (x, FY - 0.2, 4.36)), ("b", (1.84, 0.12, 0.12), (x, FY - 0.2, 2.84)),
-                           ("l", (0.12, 0.12, 1.64), (x - 0.86, FY - 0.2, 3.6)), ("r", (0.12, 0.12, 1.64), (x + 0.86, FY - 0.2, 3.6))):
-            rbox(f"fs_{k}{nm}", sz, lc, sur, bevel=0.006)
-        rbox(f"fw_{k}", (1.6, 0.06, 1.5), (x, FY - 0.16, 3.6), fr, bevel=0.01)
-        rbox(f"fg_{k}", (1.48, 0.02, 1.38), (x, FY - 0.195, 3.6), gl, bevel=0)
-        rbox(f"fm_{k}", (0.05, 0.05, 1.38), (x, FY - 0.21, 3.6), fr, bevel=0.004)
-        rbox(f"fh_{k}", (1.48, 0.05, 0.05), (x, FY - 0.21, 3.95), fr, bevel=0.004)
-        rbox(f"fsill_{k}", (1.8, 0.2, 0.03), (x, FY - 0.3, 2.77), alu, bevel=0.004)
+        yard_window(f"w{k}", x, FY - 0.2, 3.6, mats_w)
     # lower annexe left of the warehouse (closes the left horizon in the drift, f110-146): plaster, plinth, fascia, 2 windows
     AX, AW, AH, AY = -14.6, 9.0, 5.6, FY + 0.5
     rbox("annex", (AW, 0.3, AH), (AX, AY, AH / 2), fac, bevel=0)
     rbox("annex_plinth", (AW, 0.32, 0.45), (AX, AY - 0.01, 0.225), plain("plinth_ax", srgb(128, 124, 118), 0.85), bevel=0)
     rbox("annex_fascia", (AW, 0.45, 0.4), (AX, AY - 0.08, AH), plain("fascia_ax", srgb(58, 58, 60), 0.5), bevel=0.01)
     for k, x in enumerate((AX - 2.2, AX + 1.6)):
-        for nm, sz, lc in (("t", (1.84, 0.12, 0.12), (x, AY - 0.2, 3.66)), ("b", (1.84, 0.12, 0.12), (x, AY - 0.2, 2.14)),
-                           ("l", (0.12, 0.12, 1.64), (x - 0.86, AY - 0.2, 2.9)), ("r", (0.12, 0.12, 1.64), (x + 0.86, AY - 0.2, 2.9))):
-            rbox(f"ax_fs_{k}{nm}", sz, lc, sur, bevel=0.006)
-        rbox(f"ax_fw_{k}", (1.6, 0.06, 1.5), (x, AY - 0.16, 2.9), fr, bevel=0.01)
-        rbox(f"ax_fg_{k}", (1.48, 0.02, 1.38), (x, AY - 0.195, 2.9), gl, bevel=0)
-        rbox(f"ax_fm_{k}", (0.05, 0.05, 1.38), (x, AY - 0.21, 2.9), fr, bevel=0.004)
-        rbox(f"ax_fsill_{k}", (1.8, 0.2, 0.03), (x, AY - 0.3, 2.07), alu, bevel=0.004)
+        yard_window(f"ax{k}", x, AY - 0.2, 2.9, mats_w)
     try:
         import_ph_model("rollershutter_door", loc=(-1.2, FY - 0.17, 0), rot=(0, 0, 0), scale=1.6)
         tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
@@ -1822,6 +1862,223 @@ def lawn_grass(cx, cy, rx, ry, n, seed, avoid=(), scale=None, density=2200.0, h=
     return ob
 
 
+# ------------------------------------------------------------------ shot C round 9: scanned-leaf hedge, varied lawn
+def sprig_lib():
+    """Scanned leafy sprigs (Poly Haven shrub_04, CC0): the model's 4 sprigs as separate objects (origin at the stem
+    base) in a collection that is NOT linked to the scene; geometry nodes instance them. The scanned material gets a
+    per-instance colour variation (Object Info > Random: value +-12 %, slight yellow/blue-green shift)."""
+    if "SPRIGS" in bpy.data.collections:
+        return bpy.data.collections["SPRIGS"]
+    root = import_ph_model("shrub_04", loc=(0, 0, 0))
+    src = [o for o in root.children_recursive if o.type == "MESH"][0]
+    me = src.data.copy(); me.transform(src.matrix_world)
+    nv = len(me.vertices)
+    par = np.arange(nv)
+    def find(a):
+        while par[a] != a:
+            par[a] = par[par[a]]; a = par[a]
+        return a
+    ev = np.empty(len(me.edges) * 2, np.int64); me.edges.foreach_get("vertices", ev)
+    for a, b_ in ev.reshape(-1, 2):
+        ra, rb = find(a), find(b_)
+        if ra != rb:
+            par[ra] = rb
+    comp = np.array([find(i) for i in range(nv)])
+    co = np.empty(nv * 3); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
+    cx = {c: co[comp == c, 0].mean() for c in np.unique(comp)}
+    grp = np.searchsorted([0.09, 0.24, 0.385], [cx[c] for c in comp])        # 4 sprigs, split at the gaps in x
+    coll = bpy.data.collections.new("SPRIGS")
+    mat = me.materials[0]
+    for g in range(4):
+        bm_ = bmesh.new(); bm_.from_mesh(me); bm_.verts.ensure_lookup_table()
+        bmesh.ops.delete(bm_, geom=[v for v in bm_.verts if grp[v.index] != g], context="VERTS")
+        pts = np.array([v.co[:] for v in bm_.verts])
+        base = Vector((pts[:, 0].mean(), pts[:, 1].mean(), pts[:, 2].min()))
+        bmesh.ops.translate(bm_, verts=bm_.verts[:], vec=-base)
+        m2 = bpy.data.meshes.new(f"sprig_{g}"); bm_.to_mesh(m2); bm_.free(); m2.materials.append(mat)
+        ob = bpy.data.objects.new(f"sprig_{g}", m2); coll.objects.link(ob)
+    for nm in {o.name for o in list(root.children_recursive) + [root]}:
+        if nm in bpy.data.objects:
+            bpy.data.objects.remove(bpy.data.objects[nm], do_unlink=True)
+    T = NT(mat); b = T.b
+    bc = b.inputs["Base Color"].links[0].from_socket
+    # the scan is a pale sage green: shift it to a fresh hedge green (hornbeam / privet), +-12 % per sprig
+    hs = T.n("ShaderNodeHueSaturation"); hs.inputs["Saturation"].default_value = 1.5; hs.inputs["Value"].default_value = 0.55
+    T.l(bc, hs.inputs["Color"])
+    oi = T.n("ShaderNodeObjectInfo")
+    hv = T.mix(T.maprange(oi.outputs["Random"], 0.0, 1.0), srgb(132, 196, 112), srgb(166, 204, 124))
+    T.l(T.mix(1.0, hs.outputs[0], hv, "MULTIPLY"), b.inputs["Base Color"])
+    return coll
+
+
+def sprig_cover(emitter, density, seed, scale=(0.9, 1.5), tilt=0.55):
+    """Geometry nodes on emitter: scanned sprigs on its faces, base on the surface, growing along the face normal with a
+    random tilt and spin, random variant and size; the emitter itself stays as the dark inner core."""
+    coll = sprig_lib()
+    ng = bpy.data.node_groups.new(emitter.name + "_gn", "GeometryNodeTree")
+    ng.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    ng.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    N_ = ng.nodes; L_ = ng.links.new
+    gi = N_.new("NodeGroupInput"); go = N_.new("NodeGroupOutput")
+    ds = N_.new("GeometryNodeDistributePointsOnFaces"); ds.inputs["Density"].default_value = density; ds.inputs["Seed"].default_value = seed
+    L_(gi.outputs[0], ds.inputs["Mesh"])
+    ci = N_.new("GeometryNodeCollectionInfo"); ci.inputs["Collection"].default_value = coll
+    ci.inputs["Separate Children"].default_value = True; ci.inputs["Reset Children"].default_value = True
+    def rnd(dt, lo, hi, sd):
+        r = N_.new("FunctionNodeRandomValue"); r.data_type = dt
+        r.inputs["Min"].default_value = lo; r.inputs["Max"].default_value = hi; r.inputs["Seed"].default_value = sd
+        return r.outputs[0]
+    io = N_.new("GeometryNodeInstanceOnPoints")
+    L_(ds.outputs["Points"], io.inputs["Points"]); L_(ci.outputs[0], io.inputs["Instance"])
+    io.inputs["Pick Instance"].default_value = True
+    L_(rnd("INT", 0, 3, seed + 1), io.inputs["Instance Index"])
+    L_(ds.outputs["Rotation"], io.inputs["Rotation"])
+    L_(rnd("FLOAT", scale[0], scale[1], seed + 2), io.inputs["Scale"])
+    e2r = N_.new("FunctionNodeEulerToRotation"); L_(rnd("FLOAT_VECTOR", (-tilt, -tilt, 0.0), (tilt, tilt, 6.2832), seed + 3), e2r.inputs[0])
+    ro = N_.new("GeometryNodeRotateInstances"); L_(io.outputs[0], ro.inputs["Instances"]); L_(e2r.outputs[0], ro.inputs["Rotation"])
+    ro.inputs["Local Space"].default_value = True
+    jn = N_.new("GeometryNodeJoinGeometry"); L_(ro.outputs[0], jn.inputs[0]); L_(gi.outputs[0], jn.inputs[0])
+    L_(jn.outputs[0], go.inputs[0])
+    md = emitter.modifiers.new("sprigs", "NODES"); md.node_group = ng
+    return emitter
+
+
+def sprig_hedge(name, p0, p1, height=1.7, depth=0.8, density=120, seed=2):
+    """Clipped hedge from scanned leaf sprigs: a dark inner core (the emitter, inset so the sprigs make up the outer
+    ~0.25 m) covered by thousands of randomly tilted/spun/scaled sprigs; sprig tips form a slightly shaggy envelope."""
+    p0, p1 = np.array(p0, float), np.array(p1, float)
+    L = np.linalg.norm(p1 - p0); u = (p1 - p0) / L; c = (p0 + p1) / 2
+    core = plain("hedge_core_c", srgb(30, 42, 22), rough=0.9)
+    hc = height - 0.24
+    em = rbox(name, (L - 0.2, depth - 0.42, hc), (c[0], c[1], hc / 2), core, bevel=0.06, rot=(0, 0, math.atan2(u[1], u[0])))
+    return sprig_cover(em, density, seed)
+
+
+def sprig_ball(name, centre, radius, density=150, flowers=None, seed=3, squash=0.8, n_fl=30):
+    """Rounded shrub (hydrangea) from scanned sprigs on an inner ellipsoid + flower heads (clusters of small florets)."""
+    rnd_ = np.random.default_rng(seed)
+    em = FL.sphere(name, radius * 0.62, tuple(centre), plain("shrub_core_c", srgb(28, 40, 20), 0.9), COL, seg=16, scale=(1, 1, squash))
+    sprig_cover(em, density, seed, scale=(0.9, 1.35), tilt=0.5)
+    if flowers:
+        v = rnd_.normal(0, 1, (400, 3)); v /= np.linalg.norm(v, axis=1)[:, None]; v[:, 2] = np.abs(v[:, 2]) * squash
+        heads = v[v[:, 2] > 0.3][:n_fl // 3 + 6]
+        fp, fn_ = [], []
+        for hv in heads:
+            hc_ = np.array(centre) + hv * radius * 1.0
+            for _ in range(40):
+                w = rnd_.normal(0, 1, 3); w /= np.linalg.norm(w)
+                fp.append(tuple(hc_ + w * 0.07)); fn_.append(tuple(w))
+        leaf_cloud(name + "_fl", fp, fn_, size=0.028, mats=flowers, seed=seed + 1, jitter=0.4)
+
+
+C_GRAVEL = (-3.6, 2.25, -1.7, 2.3)        # shot C gravel band around the terrace (x0, x1, y0, y1)
+
+
+def c_bed_edge_y(x):
+    return 3.25 + 0.05 * np.sin(x * 3.1 + 0.4) + 0.03 * np.sin(x * 7.7 + 1.3)       # front edge of the bed under the hedge
+
+
+def c_bed_edge_x(y):
+    return 6.45 + 0.05 * np.sin(y * 2.9 + 1.1) + 0.03 * np.sin(y * 8.3 + 0.2)       # bed along the side hedge (x = 7)
+
+
+C_HYDR = [(-1.8 + 1.7 * k, 3.05) for k in range(5)]     # hydrangeas in front of the hedge, each in a mulch ring (r ~0.5 m)
+
+
+def c_in_bed(x, y):
+    bed = (y > c_bed_edge_y(x)) | (x > c_bed_edge_x(y))
+    for k, (hx, hy) in enumerate(C_HYDR):
+        a = np.arctan2(y - hy, x - hx)
+        bed |= np.hypot(x - hx, y - hy) < 0.50 + 0.04 * np.sin(5 * a + k) + 0.02 * np.sin(9 * a + 2 * k)
+    return bed
+
+
+def mown_lawn_c(name="mown_lawn_c"):
+    """Shot C lawn: the mown lawn + natural variation - large lusher / drier patches, small blue-green clover patches,
+    a worn, thinner band along the gravel edge, and a bark-mulch bed with a soft irregular edge under the hedges."""
+    m = mown_lawn(name); T = NT(m); b = T.b
+    src = b.inputs["Base Color"].links[0].from_socket
+    tc = T.n("ShaderNodeTexCoord"); P = tc.outputs["Object"]
+    sp = T.n("ShaderNodeSeparateXYZ"); T.l(P, sp.inputs[0]); x, y = sp.outputs[0], sp.outputs[1]
+    n1 = T.noise(P, 0.8, 2.0, 0.5); n2 = T.noise(P, 2.2, 3.0, 0.6); n3 = T.noise(P, 5.0, 3.0, 0.6); n4 = T.noise(P, 18.0, 3.0, 0.6)
+    col = T.mix(T.maprange(n1.outputs["Fac"], 0.5, 0.68, 0.0, 0.5), src, srgb(66, 100, 40))          # lusher, darker
+    col = T.mix(T.maprange(n2.outputs["Fac"], 0.58, 0.72, 0.0, 0.55), col, srgb(152, 150, 86))       # drier, yellower
+    col = T.mix(T.maprange(n3.outputs["Fac"], 0.62, 0.75, 0.0, 0.35), col, srgb(80, 112, 76))        # clover / moss
+    # distance outside the gravel rectangle -> worn band (thin, dry grass with soil showing), irregular width
+    x0, x1, y0, y1 = C_GRAVEL
+    dx = T.math("MAXIMUM", T.math("MAXIMUM", T.math("SUBTRACT", x0, x), T.math("SUBTRACT", x, x1)), 0.0)
+    dy = T.math("MAXIMUM", T.math("MAXIMUM", T.math("SUBTRACT", y0, y), T.math("SUBTRACT", y, y1)), 0.0)
+    dist = T.vmath("LENGTH", T.comb(dx, dy), (0, 0, 0)).outputs["Value"]
+    wb = T.math("MULTIPLY_ADD", n4.outputs["Fac"], 0.22, 0.04)
+    worn = T.math("MULTIPLY", T.maprange(T.math("SUBTRACT", dist, wb), 0.06, -0.02), T.maprange(n3.outputs["Fac"], 0.3, 0.6, 0.55, 0.9))
+    col = T.mix(worn, col, srgb(132, 118, 80))
+    # bark-mulch beds (same edge curve as the blade scatter, + 1-2 cm fine wobble)
+    ey = T.math("ADD", T.math("MULTIPLY", T.math("SINE", T.math("MULTIPLY_ADD", x, 3.1, 0.4)), 0.05), T.math("MULTIPLY", T.math("SINE", T.math("MULTIPLY_ADD", x, 7.7, 1.3)), 0.03))
+    ex = T.math("ADD", T.math("MULTIPLY", T.math("SINE", T.math("MULTIPLY_ADD", y, 2.9, 1.1)), 0.05), T.math("MULTIPLY", T.math("SINE", T.math("MULTIPLY_ADD", y, 8.3, 0.2)), 0.03))
+    wob = T.math("MULTIPLY", T.math("SUBTRACT", n4.outputs["Fac"], 0.5), 0.04)
+    by = T.maprange(T.math("SUBTRACT", T.math("SUBTRACT", y, T.math("ADD", ey, 3.25)), wob), -0.015, 0.015)
+    bx = T.maprange(T.math("SUBTRACT", T.math("SUBTRACT", x, T.math("ADD", ex, 6.45)), wob), -0.015, 0.015)
+    bed = T.math("MULTIPLY", T.math("MAXIMUM", by, bx), T.maprange(y, -6.4, -6.2))
+    for k, (hx, hy) in enumerate(C_HYDR):
+        rx_ = T.math("SUBTRACT", x, hx); ry_ = T.math("SUBTRACT", y, hy)
+        a = T.math("ARCTAN2", ry_, rx_)
+        rr = T.math("ADD", T.math("MULTIPLY", T.math("SINE", T.math("MULTIPLY_ADD", a, 5.0, float(k))), 0.04),
+                    T.math("MULTIPLY", T.math("SINE", T.math("MULTIPLY_ADD", a, 9.0, 2.0 * k)), 0.02))
+        dk = T.vmath("LENGTH", T.comb(rx_, ry_), (0, 0, 0)).outputs["Value"]
+        bed = T.math("MAXIMUM", bed, T.maprange(T.math("SUBTRACT", T.math("SUBTRACT", dk, T.math("ADD", rr, 0.50)), wob), 0.015, -0.015))
+    mn = T.noise(P, 60.0, 4.0, 0.7)
+    mulch = T.mix(T.maprange(mn.outputs["Fac"], 0.3, 0.7), srgb(52, 36, 24), srgb(96, 70, 46))
+    col = T.mix(bed, col, mulch)
+    T.l(col, b.inputs["Base Color"])
+    T.l(T.mixf(bed, 0.78, 0.92), b.inputs["Roughness"])
+    T.l(T.mixf(bed, 0.35, 0.0), b.inputs["Sheen Weight"])
+    return m
+
+
+def lawn_grass_c(x0, x1, y0, y1, density, seed):
+    """Shot C lawn blades: density and height vary in soft patches (longer, lusher grass / short, thin grass), the
+    worn band along the gravel is thinner and shorter, a few blades creep 2-6 cm over the gravel edge (base on the
+    gravel), none in the mulch beds."""
+    rnd = np.random.default_rng(seed)
+    N_ = int((x1 - x0) * (y1 - y0) * density * 1.6)
+    x = rnd.uniform(x0, x1, N_); y = rnd.uniform(y0, y1, N_)
+    patch = 0.5 + 0.25 * np.sin(x * 1.7 + 0.3) * np.sin(y * 2.3 + 1.2) + 0.25 * np.sin(x * 4.1 + y * 3.3 + 2.0)   # 0..1
+    gx0, gx1, gy0, gy1 = C_GRAVEL
+    ddx = np.maximum(np.maximum(gx0 - x, x - gx1), 0); ddy = np.maximum(np.maximum(gy0 - y, y - gy1), 0)
+    dist = np.hypot(ddx, ddy)
+    inside = (x > gx0) & (x < gx1) & (y > gy0) & (y < gy1)
+    creep = 0.02 + 0.04 * (0.5 + 0.5 * np.sin(y * 13.0 + 0.7) * np.sin(y * 5.1))
+    on_gravel = inside & (np.minimum(gx1 - x, gy1 - y) < creep)
+    worn = (~inside) & (dist < 0.10 + 0.08 * (0.5 + 0.5 * np.sin(y * 6.0 + x * 2.0)))
+    keep_p = (0.45 + 0.55 * patch) * np.where(worn, 0.35, 1.0) * np.where(on_gravel, 0.25, 1.0)
+    keep = (rnd.uniform(0, 1, N_) < keep_p) & ((~inside) | on_gravel)
+    keep &= ~c_in_bed(x + rnd.uniform(-0.015, 0.015, N_), y + rnd.uniform(-0.015, 0.015, N_))
+    x, y, patch, worn, on_gravel = x[keep], y[keep], patch[keep], worn[keep], on_gravel[keep]; N_ = len(x)
+    a = rnd.uniform(0, 2 * np.pi, N_)
+    hh = rnd.uniform(0.022, 0.05, N_) * (0.75 + 0.75 * patch) * np.where(worn, 0.6, 1.0)
+    w = rnd.uniform(0.002, 0.0035, N_)
+    lean = rnd.normal(0, 0.28, N_); la = rnd.uniform(0, 2 * np.pi, N_)
+    z0 = np.where(on_gravel, -0.022, -0.062)
+    V = np.zeros((N_ * 3, 3))
+    V[0::3] = np.c_[x - np.cos(a) * w, y - np.sin(a) * w, z0]
+    V[1::3] = np.c_[x + np.cos(a) * w, y + np.sin(a) * w, z0]
+    V[2::3] = np.c_[x + np.cos(la) * lean * hh, y + np.sin(la) * lean * hh, z0 + hh]
+    F = np.arange(N_ * 3).reshape(-1, 3)
+    me = bpy.data.meshes.new(f"lawn_blades_c{seed}"); me.from_pydata(V.tolist(), [], F.tolist()); me.update()
+    cols = (srgb(96, 138, 54), srgb(118, 154, 62), srgb(78, 116, 44), srgb(156, 156, 92), srgb(70, 104, 46))
+    mats = [plain(f"bladec_{seed}_{k}", c, rough=0.6, spec=0.35) for k, c in enumerate(cols)]
+    for m in mats:
+        m.node_tree.nodes["Principled BSDF"].inputs["Subsurface Weight"].default_value = 0.0
+        me.materials.append(m)
+    pr = np.array([0.34, 0.28, 0.22, 0.04, 0.12])
+    mi = rnd.choice(5, N_, p=pr)
+    dry = worn & (rnd.uniform(0, 1, N_) < 0.35)
+    mi[dry] = 3
+    me.polygons.foreach_set("material_index", mi.astype(np.int32))
+    ob = bpy.data.objects.new(f"lawn_blades_c{seed}", me); FL.link(ob, COL)
+    return ob
+
+
 def knee_brace(name, x_face, sx, y, zt, mat, leg=0.5, t=0.07):
     """45-degree knee brace between a post face (x = x_face) and the beam underside (z = zt), ends cut flush (no gaps,
     no intersection). Object local Z runs along the brace so the wood grain follows it."""
@@ -1889,7 +2146,7 @@ def shot_C():
     sun(5.6, 30, 330, color=srgb(255, 214, 168), angle=1.2)
     world("brick_factory_01", 0.5, rot_deg=110, sky=dict(sky_type="NISHITA", sun_elevation=math.radians(30), sun_rotation=math.radians(240),
                                                           altitude=150.0, air_density=1.0, dust_density=1.5, _strength=0.16, sun_disc=False))
-    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), mown_lawn(), bevel=0)
+    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), mown_lawn_c(), bevel=0)
     polish_house("c_house", -3.45 - 4.5, 0.3, 90.0, W=12.0, D=9.0,
                  openings=[(-4.0, 0.9, 1.4, 1.5), (3.8, 0.9, 1.4, 1.5), (-3.0, 3.35, 1.5, 1.45), (0.0, 3.35, 1.5, 1.45), (3.0, 3.35, 1.5, 1.45)],
                  door=(0.0, 0.02, 3.2, 2.3), downpipes=(1.9,), furnish=True)
@@ -1897,12 +2154,14 @@ def shot_C():
     neighbourhood(fences=[((-12.0, 11.0), (16.0, 11.0)), ((16.0, 11.0), (16.0, -12.0))],
                   trees=[(-6.0, 14.0, 1.2), (1.5, 15.5, 1.1), (8.0, 13.5, 1.25), (13.0, 16.0, 1.1), (19.0, 6.0, 1.2), (19.5, -4.0, 1.1), (4.0, -5.5, 1.1)],
                   houses=[(-1.0, 21.0, 0.0)])
-    lawn_grass(3.0, 2.6, 2.0, 0.9, 0, 71, density=1600.0)
-    leaf_hedge("c_hedge", (-3.0, 3.8), (7.0, 3.8), height=1.7, depth=0.8, density=650, seed=31)
-    leaf_hedge("c_hedge2", (7.0, 3.8), (7.0, -6.0), height=1.7, depth=0.8, density=500, seed=32)
+    # round 9: varied lawn with blades in patches + soft worn/creeping edge at the gravel and mulch beds; hedges and
+    # hydrangeas from scanned leaf sprigs (Poly Haven shrub_04) instead of leaf cards
+    lawn_grass_c(-3.2, 6.7, -2.6, 3.45, 2400.0, 71)
+    sprig_hedge("c_hedge", (-3.0, 3.8), (7.0, 3.8), height=1.7, depth=0.8, density=125, seed=31)
+    sprig_hedge("c_hedge2", (7.0, 3.8), (7.0, -6.0), height=1.7, depth=0.8, density=125, seed=32)
     flw = [plain("c_fl_a", srgb(236, 230, 216), rough=0.7), plain("c_fl_b", srgb(220, 190, 204), rough=0.7)]
     for k in range(5):
-        leaf_ball(f"c_hydr_{k}", (-1.8 + 1.7 * k, 3.05, 0.1), 0.42, n=1800, flowers=[flw[k % 2]], seed=40 + k)
+        sprig_ball(f"c_hydr_{k}", (-1.8 + 1.7 * k, 3.05, 0.1), 0.42, density=170, flowers=[flw[k % 2]], seed=40 + k)
     try:
         tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
         for k, (x, y, sc) in enumerate(((9.5, 6.0, 1.2), (-1.0, 9.0, 1.0), (12.0, -2.0, 1.1))):
@@ -2086,6 +2345,37 @@ def treated(name, depth, pith, heart_r, sapwood=True, side_tint=0.6, seed=0.0, c
     return m
 
 
+def mono_rings(m, cx, cy, ring_w, ecc_amt=0.25, ecc_dir=0.0, seed=0.0):
+    """Replace the end-grain ring phase of wood() material m by one that grows strictly with the radius at every angle
+    (rings are closed curves that can never fold, cross or overhang): radius x eccentric growth (rings narrower toward
+    ecc_dir, wider opposite), + a smooth angle-only offset (+-1.5 mm, <= 0.1 mm/deg, faded in from the pith) + about
+    +-0.5 mm fine irregularity; ring widths vary per year via a monotonic warp of the ring index (same recipe as the
+    shot-A hero end, round 8). Ring centre (pith) = (cx, cy) in object coordinates."""
+    T_ = NT(m)
+    hits = [nd for nd in T_.N if nd.type == "MATH" and nd.operation == "FRACT" and nd.inputs[0].links
+            and nd.inputs[0].links[0].from_node.type == "MATH" and nd.inputs[0].links[0].from_node.operation == "DIVIDE"]
+    assert len(hits) == 1, len(hits)
+    tcn = T_.n("ShaderNodeTexCoord"); sp_ = T_.n("ShaderNodeSeparateXYZ"); T_.l(tcn.outputs["Object"], sp_.inputs[0])
+    ddx = T_.math("SUBTRACT", sp_.outputs[0], cx); ddy = T_.math("SUBTRACT", sp_.outputs[1], cy)
+    rad = T_.vmath("LENGTH", T_.comb(ddx, ddy), (0, 0, 0)).outputs["Value"]
+    ang = T_.math("ARCTAN2", ddy, ddx)
+    ecc = T_.math("MULTIPLY_ADD", T_.math("COSINE", T_.math("SUBTRACT", ang, ecc_dir)), ecc_amt, 1.0)
+    ph0 = 6.2832 * seed
+    aoff = T_.math("MULTIPLY", T_.math("SINE", T_.math("MULTIPLY_ADD", ang, 2.0, 0.7 + ph0)), 0.0010)
+    aoff = T_.math("MULTIPLY_ADD", T_.math("SINE", T_.math("MULTIPLY_ADD", ang, 3.0, 2.1 + ph0)), 0.0005, aoff)
+    aoff = T_.math("MULTIPLY_ADD", T_.math("SINE", T_.math("MULTIPLY_ADD", ang, 5.0, 0.4 + ph0)), 0.00025, aoff)
+    fade = T_.math("DIVIDE", rad, T_.math("ADD", rad, 0.010))
+    fn_ = T_.noise(tcn.outputs["Object"], 35.0, 2.0, 0.5)
+    dd = T_.math("MULTIPLY", rad, ecc)
+    dd = T_.math("MULTIPLY_ADD", aoff, fade, dd)
+    dd = T_.math("MULTIPLY_ADD", T_.math("SUBTRACT", fn_.outputs["Fac"], 0.5), 0.0020, dd)
+    u = T_.math("DIVIDE", dd, ring_w)
+    ph_ = T_.math("MULTIPLY_ADD", T_.math("SINE", T_.math("MULTIPLY_ADD", u, 6.2832 / 7.3, 1.3 + ph0)), 0.35, u)
+    ph_ = T_.math("MULTIPLY_ADD", T_.math("SINE", T_.math("MULTIPLY_ADD", u, 6.2832 / 3.1, 0.4 + ph0)), 0.12, ph_)
+    T_.l(ph_, hits[0].inputs[0])
+    return m
+
+
 def shot_F():
     """Two 220 mm pine sections standing, cut faces up, 3/4 from above (~38 deg); raking warm light across the cut
     faces; slow 10 deg orbit; focus pulls from the pressure-treated to the dip-treated sample at ~f80 ("A jesli tak...")."""
@@ -2095,6 +2385,10 @@ def shot_F():
     H = 0.22
     mp = treated("pine_press", 0.0035, pith=(0.014, -0.009), heart_r=0.024, sapwood=True, side_tint=1.0, seed=0.11,
                  cols=(srgb(96, 112, 60), srgb(128, 116, 60)), lum_range=(0.48, 1.15))
+    # round 9: rings no longer a regular target. Ring centre 6 mm off the core centre toward the +x/-y edge, rings
+    # narrower on that side (eccentric growth): the 24 mm ring then still coincides with the (unchanged) heartwood /
+    # treated-zone outline, which stays exactly as before (it uses the core distance, not the ring phase).
+    mono_rings(mp, 0.014 + 0.006 * math.cos(-0.5), -0.009 + 0.006 * math.sin(-0.5), 0.0050, ecc_amt=0.25, ecc_dir=-0.5, seed=0.3)
     # dipped piece: the SAME thin tint on all four sides as on the 3.5 +- 0.5 mm rim of the cut face (lighter green)
     md = treated("pine_dip", 0.0035, pith=(0.075, -0.085), heart_r=0.05, sapwood=False, side_tint=1.0, seed=0.63,
                  cols=(srgb(138, 150, 96), srgb(150, 146, 92)), rag_range=(0.72, 1.28), lum_range=(0.62, 1.1), drips=True, end_lum=0.6)

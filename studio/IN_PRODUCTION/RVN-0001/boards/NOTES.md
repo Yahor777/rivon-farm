@@ -1,3 +1,45 @@
+# RVN-0001 round 9 (final QA v3 = 87): C lawn/hedge, F rings, A windows
+
+C, F and A need a full re-render. Timing, cameras, framing and everything else in them are unchanged. B, D, E and G are not touched: no change in their code paths.
+
+## Shot C (f1-190): lawn and hedge
+- **Hedges (both lines) and the five hydrangeas** are now built from scanned CC0 leaf sprigs (Poly Haven `shrub_04`, already in `assets.txt`).
+  - The model's 4 sprigs are split into separate objects.
+  - Geometry nodes scatter them over a dark inner core: about 125 sprigs/m² on the hedges, 170/m² on the hydrangeas.
+  - Each sprig grows along the surface normal with a random tilt (±30°), spin, variant and size (0.9-1.5×).
+  - The scan's pale sage green is shifted to a fresh hedge green, with ±12 % colour variation per sprig.
+  - The diamond leaf cards are gone from C. Hydrangea flower heads are kept as before.
+- **Lawn variation:**
+  - large lusher/darker patches and drier yellower patches, plus small blue-green clover patches;
+  - a worn, thinner band with soil showing along the gravel edge, of irregular width;
+  - blade density and height vary in soft patches (about 2-8 cm, longer lusher grass vs short thin grass);
+  - the worn band has fewer, shorter, partly dry blades.
+- **Soft irregular edges:**
+  - a few blades creep 2-6 cm over the gravel edge, standing on the gravel;
+  - bark-mulch beds have wavy edges: a strip at the hedge bases and an irregular ring around each hydrangea;
+  - no blades grow in the beds.
+- Boards: `C_f060`, `C_f160`. 100 % crop of hedge and lawn edge: `C_f060_crop_hedge_lawn_1080.jpg` (f60 at 1080×1920, x 380-1080, y 380-1280).
+
+## Shot F (f1-220): pressure-sample rings
+- The rings are no longer a regular target. They use the same fold-free recipe as A's hero end (round 8):
+  - The ring centre (pith) is moved 6 mm off the core centre toward the +x/-y edge.
+  - Rings are 25 % narrower on that side (eccentric growth).
+  - An angle-only offset of ±1.5 mm (≤ 0.1 mm/°), about ±0.5 mm fine irregularity, and year-to-year width variation.
+  - Rings grow strictly outward, so they cannot fold or cross.
+- **Treatment zones are unchanged:** green sapwood, clean core and the dip rim. Their masks use the core distance, not the ring phase.
+- The dip sample is unchanged.
+- **tags_F.json:** re-ran `--tags`. The new output equals `studio/IN_PRODUCTION/RVN-0001/tags_F.json` exactly (max difference 0.0 px).
+- Boards: `F_f001`, `F_f120`, `F_f220`. 100 % crop of the pressure-sample top face: `F_f120_crop_press_top_1080.jpg` (f120 at 1080×1920, x 20-420, y 800-1100).
+
+## Shot A (f1-146): warehouse windows (visible f57-146)
+- **Black corner squares fixed.** Each surround is now ONE closed mesh with mitred corners, replacing 4 overlapping boxes. The window frame inside the opening is one mitred ring.
+- **Glass:** glossy (reflectance about 8 %, roughness 0.05) and lighter. Its colour shows a light roller blind half down, with faint slats, over a dim room tone. This is in the glass material itself; there is no geometry in front of the glass.
+- The annexe windows are built the same way.
+- Rings, crack and camera are untouched.
+- Board: `A_f120`. 100 % crop of the windows: `A_f120_crop_windows_1080.jpg` (f120 at 1080×1920, x 200-620, y 220-440).
+
+---
+
 # RVN-0001 round 8 (final QA v2 = 85): shot A only
 
 Crack timing, camera, framing (crack band y 670-1141) and everything else are unchanged from round 7. Shot A needs a full re-render (f1-146): the end face changes f1-~45, and the left horizon changes f110-146.
