@@ -1,3 +1,63 @@
+# RVN-0001 round 6: new hook shot A («wilgotne drewno pęka») + C re-key (review 4, S1/S2)
+
+The previous shot A (the slow yard push-in) is still available as `--shot A0`. Its code is unchanged.
+B, D, E, F and G are not touched. C changed (see the C section below).
+
+## Shot A (hook), 146 frames at 30 fps
+| Frames | What happens | Camera |
+|---|---|---|
+| f1-36 | Extreme sunlit macro of a pine end grain (pith inside, irregular rings). A radial drying check runs from the pith to the top arris and opens. Fibres tear at its mouth, a small dust puff comes out, and a short second check runs toward the right side. | 100 mm, f/2.8, focus on the face, slight push-in (0.30 → 0.25 m) |
+| f36-60 | Speed-ramped pull-back with motion blur (shutter 0.5). It reveals that the cracked end belongs to a beam lying on stickers on top of a stack of planed pine. Next to it lies a second loose beam with a 12° twist; it rests on two stickers, lifted by its corner drop, with no intersections. | 100 → 28 mm, fast ease in/out |
+| f60-146 | Calm drift over the stack. Title zone (y 300-620) shows the plastered shed facade; caption zone (y 1200-1440) is mostly yard ground. | 28 mm, f/5 |
+
+**The crack is real geometry.** The end face is a dense 240×240 grid with rounded arrises. Each frame from f1 to f40 has its own shape-key state: the material on both sides separates, and the vertices along the crack line sink into a V up to 30 mm deep. Keys hand over linearly from frame to frame.
+
+### Crack timing (shot frames, for the crack sound)
+| Event | Frames |
+|---|---|
+| Main check already visible at f1 (tip at 30 % from the pith, about 22 % open) | f1 |
+| Main check runs from the pith to the top arris; the tip reaches the edge on f22 (the "snap") | f1 → f22 |
+| Main check opens to full width (about 3.2 mm at the arris) | f1 → f30 (full at f30) |
+| Fibres tear at the crack mouth | f18 → f27 |
+| Dust puff | f18 → f46 (most visible f18-30) |
+| Second, smaller check runs toward the right edge, then opens (about 1.3 mm) | runs f9 → f24, open by f34 |
+| Everything settled, no more change | f40 |
+| Speed-ramped pull-back (whoosh) | f36 → f60 (fastest around f46-50) |
+
+Boards: `A_f001`, `A_f018`, `A_f036`, `A_f048`, `A_f070`, `A_f146` (540×960, 32 spp).
+Mean luminance: 196 / 195 / 195 / 129 / 127 / 128.
+Render time on 2 cores at 540×960 and 32 spp: about 70-100 s per frame, including the scene build (the yard set is large).
+
+Full-res farm render:
+`blender -b -P studio/SCENES/akademia_wood/wood_scenes.py -- --shot A --start 1 --end 146 --w 1080 --h 1920 --spp 64 --out <dir>`
+Use 64 spp because of the fine rings in the macro. Split the range across runners (for example 1-36, 37-72, 73-109, 110-146). Every frame is independent: motion blur and shape keys are evaluated per frame.
+
+## Shot C re-key (review 4, S1 / S2), 190 frames
+Event timing (shot frames) is synced to the voice: «skręcić» f118-134, «pęknąć» f153-172, crossfade to D from f183.
+
+| Event | Frames |
+|---|---|
+| Drying (wet → dry) | f15 → f110 |
+| Twist | f100 → f140, eased |
+| Check runs (tip from the free end inward) | f145 → f163 |
+| Check opens | f147 → f170 (no crack at all before f145) |
+| Hold | f170 → f190 |
+
+- **Twist.** 16° in total, so ±8° at the free ends. Mark it "wizualizacja" in the edit if needed. While it twists, the beam lifts 5.2 mm: the corner drop at the posts is 4.8 mm, so it rocks on the post tops and nothing sinks into posts or braces.
+  - Measured at 1080×1920 with the camera almost still (f115 → f140), the end corners move about 25 px and 18 px. Over the whole twist (f100 → f140) they move more, but part of that is the camera.
+- **Check.** It starts at the free end and runs along the camera-facing top face for 50 cm. It opens to 4.5 mm at the end, tapering to about 1.6 mm at its inner tip.
+  - It is a real split: one shape key per frame, the lips separate, and the centre line sinks up to 22 mm.
+  - At 1080 it is about 8-10 px wide at the end on f190.
+  - The end cap stays planar: the depth ramps in over 8 mm from the end, so the end face is not torn.
+- **Wet look.** Darker and slightly greyer pine with a satin sheen (coat 0.25, roughness 0.34). No orange lacquer.
+- **Camera.** Wide 3/4 shot until f70, then a soft push-in to f115: 35 → 40 mm, ending about 0.9 m from the free end. After that it holds with a slight drift.
+  - Measured by projection at 1080×1920: the end face is 252-271 px wide from f120 on, and its centre sits at y ≈ 835-842, inside the 800-1100 band.
+  - Both straight dry beams stay in frame behind it as the reference.
+
+Boards: `C_f001`, `C_f120`, `C_f160`, `C_f190` (540×960, 32 spp). Motion preview: `/tmp/prev/C_lowres.mp4`.
+
+---
+
 # RVN-0001 boards, round 5 (answers review_animatic_3.md; C, E, F, G changed; A, B, D untouched)
 
 **A, B, D are unchanged.** Every function their code paths use is byte-identical to round 4, and the render-settings block is identical too. I checked this by comparing the source of each function (AST).
