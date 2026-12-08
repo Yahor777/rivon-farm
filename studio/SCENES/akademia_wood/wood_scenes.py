@@ -1221,7 +1221,7 @@ def shot_A0():
     camera([(1, (0.78, -1.75, 0.62), (0.05, 0.0, 0.62), 40), (140, (0.62, -1.42, 0.60), (0.03, 0.0, 0.61), 42)], fstop=3.2)
 
 
-def hero_end_beam(name, L, mat, N=240, r=0.0025):
+def hero_end_beam(name, L, mat, N=320, r=0.0025):
     """Planed 94x94 beam whose near end (local z = -L/2, faces -Z) is a dense grid (for a real displaced crack);
     rounded arrises (r) by a smooth square->rounded-square corner mapping. Long axis = local Z."""
     h = BEAM / 2
@@ -1258,7 +1258,7 @@ def hero_end_beam(name, L, mat, N=240, r=0.0025):
     me = bpy.data.meshes.new(name); me.from_pydata(V, [], F); me.update()
     bm_ = bmesh.new(); bm_.from_mesh(me); bmesh.ops.recalc_face_normals(bm_, faces=bm_.faces); bm_.to_mesh(me); bm_.free()
     for k, p in enumerate(me.polygons):
-        p.use_smooth = (nface <= k < len(me.polygons) - 1)
+        p.use_smooth = (k < nface) or (nface <= k < len(me.polygons) - 1)      # smooth end face too: no faceted crack lips
     me.materials.append(mat)
     ob = bpy.data.objects.new(name, me); FL.link(ob, COL)
     return ob, N, (2 * h / N)
@@ -1269,8 +1269,8 @@ def smooth01(t, a, b):
     return x * x * (3 - 2 * x)
 
 
-CRACK_T = dict(run=(1, 22), open_full=30, settle=40, fibres=(18, 27), dust=(18, 46),
-               second_run=(9, 24))      # frame timing of the hook crack (also written to NOTES.md for the sound edit)
+CRACK_T = dict(run=(1, 10), open_full=16, settle=20, fibres=(8, 14), dust=(8, 30),
+               second_run=(4, 14), second_open=18)      # frame timing of the hook crack (also written to NOTES.md for the sound edit)
 
 
 def crack_states(ob, cell, paths, frames):
@@ -1301,7 +1301,8 @@ def crack_states(ob, cell, paths, frames):
         for d, s, sg, n, path in pre:
             r0, r1 = path["run"]; tip = path["tip0"] + (1 - path["tip0"]) * smooth01(f, r0, r1)
             op = path["w"] * (path.get("op0", 0.0) + (1 - path.get("op0", 0.0)) * smooth01(f, path["open"][0], path["open"][1]))
-            w = op * (0.12 + 0.88 * s) * np.clip((tip - s) / 0.10, 0, 1) ** 0.7 * (s <= tip)
+            lip = 1 + 0.16 * np.sin(s * 91.0 + 0.4) * np.sin(s * 37.0 + 1.1) + 0.06 * np.sin(s * 263.0)   # fibrous, irregular lips
+            w = op * lip * (0.12 + 0.88 * s) * np.clip((tip - s) / 0.10, 0, 1) ** 0.7 * (s <= tip)
             lat = sg * w / 2 * np.exp(-np.maximum(d - w / 2, 0) / 0.0035)
             off[:, :2] += lat[:, None] * n
             dep = path["depth"] * (0.25 + 0.75 * s) * np.clip(w / max(path["w"], 1e-6) * 3, 0, 1) * np.clip(1 - d / (2.6 * cell), 0, 1) ** 0.8
@@ -1411,10 +1412,21 @@ def _yard_env():
     rbox("warehouse", (22, 0.3, 6.5), (1.0, FY, 3.25), fac, bevel=0)
     rbox("warehouse_plinth", (22, 0.32, 0.45), (1.0, FY - 0.01, 0.225), plain("plinth", srgb(128, 124, 118), 0.85), bevel=0)
     rbox("fascia", (22, 0.5, 0.5), (1.0, FY - 0.1, 6.5), plain("fascia_m", srgb(58, 58, 60), 0.5), bevel=0.01)
-    gl = plain("win_glass_y", srgb(150, 156, 160), rough=0.03, spec=1.0); fr = plain("win_fr", srgb(60, 60, 62), 0.4)
+    # real windows: plaster surround (reveal), anthracite frame + mullion/transom, reflective glass with a dim interior
+    # behind it (blinds half down), aluminium sill
+    gl = plain("win_glass_a", srgb(34, 38, 42), rough=0.015, spec=1.0, col_var=0.35, noise_scale=2.5)
+    fr = plain("win_fr", srgb(58, 58, 62), 0.4); sur = plain("win_sur", srgb(232, 224, 210), 0.85, noise_bump=0.4)
+    blind = plain("win_blind", srgb(196, 190, 180), 0.8)
+    alu = plain("win_sill_a", srgb(150, 152, 156), rough=0.3, metal=0.8)
     for k, x in enumerate((-7.0, -4.6, 3.4, 5.8, 8.2)):
+        for nm, sz, lc in (("t", (1.84, 0.12, 0.12), (x, FY - 0.2, 4.36)), ("b", (1.84, 0.12, 0.12), (x, FY - 0.2, 2.84)),
+                           ("l", (0.12, 0.12, 1.64), (x - 0.86, FY - 0.2, 3.6)), ("r", (0.12, 0.12, 1.64), (x + 0.86, FY - 0.2, 3.6))):
+            rbox(f"fs_{k}{nm}", sz, lc, sur, bevel=0.006)
         rbox(f"fw_{k}", (1.6, 0.06, 1.5), (x, FY - 0.16, 3.6), fr, bevel=0.01)
-        rbox(f"fg_{k}", (1.5, 0.06, 1.4), (x, FY - 0.18, 3.6), gl, bevel=0)
+        rbox(f"fg_{k}", (1.48, 0.02, 1.38), (x, FY - 0.195, 3.6), gl, bevel=0)
+        rbox(f"fm_{k}", (0.05, 0.05, 1.38), (x, FY - 0.21, 3.6), fr, bevel=0.004)
+        rbox(f"fh_{k}", (1.48, 0.05, 0.05), (x, FY - 0.21, 3.95), fr, bevel=0.004)
+        rbox(f"fsill_{k}", (1.8, 0.2, 0.03), (x, FY - 0.3, 2.77), alu, bevel=0.004)
     try:
         import_ph_model("rollershutter_door", loc=(-1.2, FY - 0.17, 0), rot=(0, 0, 0), scale=1.6)
         tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
@@ -1423,9 +1435,13 @@ def _yard_env():
     except Exception as e:
         print("WARN yard models", e)
     sawdust(0.0, -0.35, 0.0, 1.6, 0.5, n=1600, seed=21, size=0.003, mat=plain("yard_dust", srgb(214, 180, 132), rough=0.95))
-    for k in range(3):
-        beam(f"offcut_{k}", 0.25 + 0.1 * k, (0.75 + 0.15 * k, -0.55 + 0.1 * k, BEAM / 2), m, rot=(0, math.radians(90), 0.4 + 0.5 * k))
+    # offcuts lying flat on the ground, closed solids, well apart (no contact, centres >= 0.4 m apart)
+    for k, (x, y, L_, yaw) in enumerate(((0.70, -0.55, 0.25, 0.35), (1.10, -0.48, 0.30, 1.45), (0.93, -0.96, 0.34, 0.85))):
+        beam(f"offcut_{k}", L_, (x, y, BEAM / 2), m, rot=(0, math.radians(90), yaw))
     return m, stick_m
+
+
+A_PULL = (34, 46, 64)       # hook pull-back: start (from rest), peak speed, joins the drift (frames)
 
 
 def shot_A():
@@ -1440,32 +1456,40 @@ def shot_A():
         beam(f"top_stk_{j}", 0.36, (-0.02, yb, top + 0.011), stick_m, rot=(0, math.radians(90), 0), w=0.022, h=0.040, r=0.001)
     # hero: lies on top, its end sticks out 0.16 m past the stack ends; its end grain cracks
     Lh = 3.9
-    hero_m = wood("pine_hero", ring_w=0.0040, seed=0.37, pith=(0.006, 0.004), heart_r=0.028, checks=False, end_dust=False, saw_marks=0.4)
+    PX, PY = 0.004, -0.014                                    # pith (local end-face coords; local -y = world up): eccentric, high
+    palH = dict(PINE); palH["end_late"] = srgb(202, 166, 118)  # soft early/late contrast (no carved-target look)
+    hero_m = wood("pine_hero", palH, ring_w=0.0042, seed=0.37, pith=(PX, PY), heart_r=0.028, checks=False, end_dust=False, saw_marks=0.3)
     T_ = NT(hero_m)
-    for nd in T_.N:
+    for nd in list(T_.N):
         if nd.type == "BUMP":
-            nd.inputs["Strength"].default_value = 0.07
+            nd.inputs["Strength"].default_value = 0.025         # rings are colour, not grooves
         if nd.type == "MATH" and nd.operation == "FRACT" and nd.inputs[0].links and nd.inputs[0].links[0].from_node.type == "MATH" \
                 and nd.inputs[0].links[0].from_node.operation == "DIVIDE":
             dv = nd.inputs[0].links[0].from_node; dsrc = dv.inputs[0].links[0].from_socket
-            tcn = T_.n("ShaderNodeTexCoord"); lob = T_.noise(tcn.outputs["Object"], 22.0, 3.0, 0.55)
-            T_.l(T_.math("MULTIPLY_ADD", T_.math("SUBTRACT", lob.outputs["Fac"], 0.5), 0.006, dsrc), dv.inputs[0])
+            tcn = T_.n("ShaderNodeTexCoord"); sp_ = T_.n("ShaderNodeSeparateXYZ"); T_.l(tcn.outputs["Object"], sp_.inputs[0])
+            ang = T_.math("ARCTAN2", T_.math("SUBTRACT", sp_.outputs[1], PY), T_.math("SUBTRACT", sp_.outputs[0], PX))
+            ecc = T_.math("MULTIPLY_ADD", T_.math("COSINE", T_.math("SUBTRACT", ang, 0.9)), 0.20, 1.0)     # eccentric growth (wider rings on one side)
+            lob = T_.noise(tcn.outputs["Object"], 22.0, 3.0, 0.55); lob2 = T_.noise(tcn.outputs["Object"], 35.0, 2.0, 0.5)
+            dd = T_.math("MULTIPLY", dsrc, ecc)
+            dd = T_.math("MULTIPLY_ADD", T_.math("SUBTRACT", lob.outputs["Fac"], 0.5), 0.007, dd)
+            dd = T_.math("MULTIPLY_ADD", T_.math("SUBTRACT", lob2.outputs["Fac"], 0.5), 0.0005, dd)
+            T_.l(dd, dv.inputs[0])
     ob, N, cell = hero_end_beam("hero_beam", Lh, hero_m)
     ob.rotation_euler = (math.radians(-90), 0, 0)
     ob.location = (0.05, -0.16 + Lh / 2, zs + BEAM / 2)
     h = BEAM / 2
     # local end-face coords: x = world x, local -y = world up. Main check: pith -> world-top edge; second one shorter.
-    main = dict(pts=[(0.006, 0.004), (0.004, -0.010), (-0.001, -0.022), (-0.006, -0.034), (-0.009, -h - 0.002)],
-                run=CRACK_T["run"], tip0=0.30, open=(1, CRACK_T["open_full"]), op0=0.22, w=0.0032, depth=0.030)
-    sec = dict(pts=[(0.006, 0.004), (0.018, 0.010), (0.031, 0.019), (h + 0.002, 0.026)],
-               run=CRACK_T["second_run"], tip0=0.0, open=(CRACK_T["second_run"][0], 34), w=0.0013, depth=0.014)
+    main = dict(pts=[(PX, PY), (0.002, -0.022), (-0.002, -0.031), (-0.005, -0.040), (-0.007, -h - 0.002)],
+                run=CRACK_T["run"], tip0=0.45, open=(1, CRACK_T["open_full"]), op0=0.38, w=0.0032, depth=0.026)
+    sec = dict(pts=[(PX, PY), (0.016, -0.0152), (0.030, -0.0168), (h + 0.002, -0.0185)],
+               run=CRACK_T["second_run"], tip0=0.0, open=(CRACK_T["second_run"][0], CRACK_T["second_open"]), w=0.0013, depth=0.012)
     crack_states(ob, cell, [main, sec], range(1, CRACK_T["settle"] + 1))
     # torn fibres at the mouth of the main check (appear as it tears open), on both crack lips
     fib = plain("fibre", srgb(196, 160, 112), rough=0.7)
     rs = random.Random(5)
     for k in range(6):
         side = 1 if k % 2 else -1
-        x0 = -0.009 + side * 0.0019 + rs.uniform(-0.0004, 0.0004)
+        x0 = -0.007 + side * 0.0019 + rs.uniform(-0.0004, 0.0004)
         yy = -h + 0.0006 + rs.uniform(0, 0.006)
         fo = FL.cyl(f"fibre_{k}", 0.00007, 0.0018 + rs.uniform(0, 0.0014), (0, 0, 0), fib, COL, seg=5)
         fo.parent = ob
@@ -1475,7 +1499,7 @@ def shot_A():
         fo.scale = (1, 1, 0.0); fo.keyframe_insert("scale", frame=a0 + k % 4)
         fo.scale = (1, 1, 1.0); fo.keyframe_insert("scale", frame=a1)
     # dust puff from the crack mouth (local end face, near the top edge) toward the camera
-    mouth = ob.matrix_world @ Vector((-0.009, -h + 0.004, -Lh / 2 - 0.001))
+    mouth = ob.matrix_world @ Vector((-0.007, -h + 0.004, -Lh / 2 - 0.001))
     dust_puff("crack_dust", tuple(mouth), (0.0, -1.0, 0.35), range(CRACK_T["dust"][0], CRACK_T["dust"][1] + 1))
     # second loose beam on top: dried with a visible twist (8 deg over 3.9 m) - rests on the stickers, lifted by the corner drop
     tw_m = wood("pine_twist", seed=0.73)
@@ -1485,15 +1509,37 @@ def shot_A():
     area("macro_kick", (0.30, -0.55, zs + 0.25), (0.05, -0.16, zs + BEAM / 2), 30, 0.25, srgb(255, 226, 190))
     S.frame_start, S.frame_end = 1, 146
     fc = Vector((0.050, -0.16, zs + BEAM / 2))               # end face centre (world)
-    cam = camera([(1, tuple(fc + Vector((0.055, -0.30, 0.070))), tuple(fc + Vector((-0.002, 0, 0.012))), 100),
-                  (36, tuple(fc + Vector((0.046, -0.245, 0.062))), tuple(fc + Vector((-0.004, 0, 0.016))), 100),
-                  (60, (1.10, -2.60, 1.95), (0.0, 0.60, 0.75), 28),
-                  (146, (0.86, -2.42, 1.90), (-0.05, 0.70, 0.75), 28)], fstop=2.8)
+    # f1-34 macro (whole crack path in y 650-1150 at 1080x1920), slight push-in
+    M1 = (fc + Vector((0.075, -0.42, 0.095)), fc + Vector((0.001, 0, 0.0280)), 100.0)
+    M2 = (fc + Vector((0.068, -0.385, 0.088)), fc + Vector((0.000, 0, 0.0275)), 100.0)
+    cam = camera([(1, tuple(M1[0]), tuple(M1[1]), M1[2]), (A_PULL[0], tuple(M2[0]), tuple(M2[1]), M2[2])], fstop=2.8)
     foc = cam.data.dof.focus_object
-    for f, p in ((1, fc), (36, fc), (60, Vector((0.0, 0.1, 1.15))), (146, Vector((0.0, 0.1, 1.15)))):
-        foc.location = p; foc.keyframe_insert("location", frame=f)
-    cam.data.dof.aperture_fstop = 2.8; cam.data.dof.keyframe_insert("aperture_fstop", frame=36)
-    cam.data.dof.aperture_fstop = 5.0; cam.data.dof.keyframe_insert("aperture_fstop", frame=60)
+    for f in (1, A_PULL[0]):
+        foc.location = fc + Vector((0, 0, 0.022)); foc.keyframe_insert("location", frame=f)
+    cam.data.dof.aperture_fstop = 2.8; cam.data.dof.keyframe_insert("aperture_fstop", frame=A_PULL[0])
+    # one continuous pull-back f34 -> f64 baked per frame: starts from rest, peaks ~f46, eases into a drift that keeps
+    # moving in the same direction until f146 (never stops and restarts)
+    W = (Vector((1.10, -2.60, 1.95)), Vector((0.0, 0.60, 0.75)), 28.0)
+    f0, f1_ = A_PULL[0], A_PULL[2]; k = 0.06                  # drift = 6 % of the pull-back vector over f64-146
+    r = (f1_ - f0) * k / (146 - f1_) / 0.92                    # end slope (per unit t, incl. the skew) matching the drift speed
+    foc_a, foc_b = fc + Vector((0, 0, 0.022)), Vector((0.0, 0.1, 1.15))
+    prev = cam.rotation_euler.copy()
+    for f in range(f0 + 1, 147):
+        if f <= f1_:
+            t = ((f - f0) / (f1_ - f0)) ** 0.92                 # slight skew: peak speed a little before the middle (~f46-47)
+            sv = (-2 * t ** 3 + 3 * t ** 2) + (t ** 3 - t ** 2) * r
+        else:
+            sv = 1.0 + k * (f - f1_) / (146 - f1_)
+        loc = M2[0].lerp(W[0], sv) if sv <= 1 else W[0] + (W[0] - M2[0]) * (sv - 1)
+        st = 2 * sv * sv - sv ** 3 if sv <= 1 else sv                # aim lags the move (same value/slope at sv=1):
+        tgt = M2[1].lerp(W[1], st) if sv <= 1 else W[1] + (W[1] - M2[1]) * (sv - 1)   # crack stays in band f35-36
+        lens = M2[2] + (W[2] - M2[2]) * sv
+        cam.location = loc; cam.keyframe_insert("location", frame=f)
+        e = (tgt - loc).to_track_quat("-Z", "Y").to_euler("XYZ", prev); prev = e
+        cam.rotation_euler = e; cam.keyframe_insert("rotation_euler", frame=f)
+        cam.data.lens = lens; cam.data.keyframe_insert("lens", frame=f)
+        foc.location = foc_a.lerp(foc_b, min(sv, 1.0)); foc.keyframe_insert("location", frame=f)
+        cam.data.dof.aperture_fstop = 2.8 + 2.2 * min(sv, 1.0); cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
     S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.5
 
 
@@ -2044,6 +2090,52 @@ def shot_F():
         foc.location = (x, 0.0, top - 0.005); foc.keyframe_insert("location", frame=f)
 
 
+def _fcurves_of(idb):
+    ad = idb.animation_data
+    if not ad or not ad.action:
+        return []
+    act = ad.action
+    out = list(getattr(act, "fcurves", []) or [])
+    if not out:
+        for layer in getattr(act, "layers", []):
+            for strip in layer.strips:
+                for cb in strip.channelbags:
+                    out += list(cb.fcurves)
+    return out
+
+
+def bake_soft_landing(ids, J, end):
+    """Re-time the tail of a camera move: frames <= J keep the existing eased curve exactly (evaluated as ease_all
+    would make it); after J every channel keeps its velocity and lets it die away with a cosine profile, reaching rest
+    at `end` - a long, soft deceleration instead of a hard brake followed by a separate drift."""
+    for idb in ids:
+        fcs = _fcurves_of(idb)
+        for fc in fcs:
+            for kp in fc.keyframe_points:
+                kp.interpolation = "BEZIER"; kp.handle_left_type = kp.handle_right_type = "AUTO_CLAMPED"
+            fc.update()
+        vals = {(fc.data_path, fc.array_index): [fc.evaluate(f) for f in range(1, end + 1)] for fc in fcs}
+        for fc in fcs:
+            old = vals[(fc.data_path, fc.array_index)]
+            v0 = old[J - 1] - old[J - 2]
+            n = end - J
+            new = old[:J]
+            acc = old[J - 1]
+            for i in range(1, n + 1):
+                acc += v0 * 0.5 * (1 + math.cos(math.pi * i / n))
+                new.append(acc)
+            while len(fc.keyframe_points):
+                fc.keyframe_points.remove(fc.keyframe_points[0])
+            fc.keyframe_points.add(len(new))
+            for f, v in enumerate(new, start=1):
+                kp = fc.keyframe_points[f - 1]; kp.co = (f, v); kp.interpolation = "BEZIER"
+                kp.handle_left_type = kp.handle_right_type = "AUTO_CLAMPED"
+            fc.update()
+
+
+G_LAND = 125            # shot G: frames 1..125 unchanged; from 126 the move decelerates softly to rest at 165
+
+
 def shot_G():
     """Closing beauty: the validated film pergola (exact STEP Stopa / Trojak 3D / Mocowanie belek 2, timber, wood screws
     seated in every hole; roof sheets removed - owner rule) as a terrace pergola at a modern Polish single-family house,
@@ -2094,6 +2186,7 @@ def shot_G():
     camera([(1, (-0.85, -4.05, 2.12), tuple(c + Vector((0.12, 0.0, -0.18))), 38),
             (145, (0.5, -8.5, 1.1), (0.0, 0.0, 1.6), 24),
             (165, (0.497, -8.47, 1.1), (0.0, 0.0, 1.6), 24)], fstop=5.6)          # end pose: all 4 posts in frame, then a near-hold drift (<0.5 %)
+    bake_soft_landing([S.camera, S.camera.data, S.camera.data.dof.focus_object], G_LAND, 165)
 
 
 SHOTS = {"A": shot_A, "A0": shot_A0, "B": shot_B, "C": shot_C, "D": shot_D, "E": shot_E, "F": shot_F, "G": shot_G}

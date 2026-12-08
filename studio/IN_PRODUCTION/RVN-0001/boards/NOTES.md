@@ -1,3 +1,43 @@
+# RVN-0001 round 7 (final QA 81: A hook fixes + G landing; B-F untouched)
+
+## Shot A, full re-render needed (frames 1-146)
+- **B1 fixed.** The three offcuts on the ground are now separate closed solids, lying flat with centres at least 0.4 m apart. Nothing touches, so there is no open/intersecting end any more. Only A's set changed; A0 keeps its own copy.
+- **Crack timing (shot frames, for the sound):**
+
+| Event | Frames |
+|---|---|
+| Main check runs from the pith; the tip reaches the arris (the snap) on f10 | f1 → f10 |
+| Main check fully open (about 3.2 mm at the arris) | f16 |
+| Fibres tear at the mouth | f8 → f14 |
+| Dust puff | f8 → f30 |
+| Second check runs | f4 → f14 (open by f18) |
+| Everything settled | f20 |
+
+  Frame 1 is stronger than before: bright sunlit macro, the check already about 45 % of the way from the pith and 38 % open.
+- **Crack inside y 650-1150 (1080×1920) for f1-36: met.** The pith now sits 14 mm above the centre (eccentric) and the camera aims at the crack. Measured by projection of the final script, f1-36: the whole path is in **y 670-1141**. The pith is at y 1131 on f1 and 1141 on f34 (the slight push-in); the arris end is at y 700 on f1 and 670 on f34 (the lowest), and 699 on f36. In the first frames of the pull-back (f35-36) the aim lags the move, so the crack does not jump out of the band. The second check runs almost horizontally toward the right edge, at about the height of the pith.
+- **Crack edges.** The end-face grid is now 320×320 (0.29 mm) and smooth-shaded, so there are no faceted saw-teeth. The lips are fibrous and irregular (±16 % width variation along the crack), not grid steps.
+- **Rings.** Eccentric growth (rings about 20 % wider on one side), ±7 mm low-frequency and ±0.5 mm fine irregularity, softer early/late contrast. Ring relief is reduced to a trace (bump 0.025), so there are no carved grooves.
+- **Pull-back (for the whoosh).** One continuous move, baked per frame:
+
+| Event | Frame |
+|---|---|
+| Starts from rest | f34 |
+| Speed peaks (about 116 mm/frame, lens 100 → 28) | f47-48 |
+| Eases into the drift without stopping | f64 |
+
+  After f64 the drift continues in the same direction at a constant 1.7 mm/frame to f146 (6 % of the pull vector). It never stops and restarts. The rotation leads gently: it peaks at about 1.5°/frame around f37, then decays steadily to 0 by f64, with no second peak. Motion blur: shutter 0.5.
+- **Windows on the warehouse.** Plaster surround (about 5 cm reveal), anthracite frame with mullion and transom, dark reflective glass with interior variation, aluminium sill.
+- Boards: `A_f001`, `A_f010`, `A_f016`, `A_f036`, `A_f048`, `A_f146`. Preview: `/tmp/prev/A_r7_lowres.mp4`.
+
+## Shot G: re-render from frame 126
+- Frames 1-125 are unchanged: the camera, focus and lens are identical, measured by projection, with a maximum difference of 0.000 px.
+- From f126 every camera channel keeps its velocity and lets it die away with a cosine profile, reaching rest at f165. There is no brake at f140-146 and no separate drift.
+- Image speed: f126 about 5.9 px/f, f140 about 3.7, f150 about 1.6, f160 about 0.3, f165 at rest. Before, it dropped 4.5 → 0 between f140 and f146.
+- End pose f165 (1080×1920): post bases C1 (94, 1253), C2 (834, 1258), C3 (706, 1139), C4 (341, 1138). All four posts are in frame, and the logo zone (x 280-800, y 1210-1370) still shows terrace.
+- Preview: `/tmp/prev/G_r7_lowres.mp4`.
+
+---
+
 # RVN-0001 round 6: new hook shot A («wilgotne drewno pęka») + C re-key (review 4, S1/S2)
 
 The previous shot A (the slow yard push-in) is still available as `--shot A0`. Its code is unchanged.

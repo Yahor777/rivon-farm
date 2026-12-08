@@ -67,7 +67,7 @@ def whoosh(t0, t1, out):
         p = b / n
         c = 300 + 2200 * np.sin(np.pi * p)
         y[b:b + B] = bp(x[b:b + B], c * 0.6, c * 1.6, 2)
-    env = np.sin(np.pi * np.linspace(0, 1, n)) ** 2
+    env = np.sin(np.pi * np.linspace(0, 1, n)) ** 0.8
     i = int(t0 * SR)
     out[i:i + n] += y * env * 0.18
 

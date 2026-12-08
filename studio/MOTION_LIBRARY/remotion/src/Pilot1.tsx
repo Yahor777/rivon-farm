@@ -166,7 +166,12 @@ const Title: React.FC<{ dur: number }> = ({ dur }) => {
 const VizMark: React.FC<{ dur: number }> = ({ dur }) => {
   const f = useCurrentFrame();
   const o = Math.min(k(f, [0, 12], [0, 1]), k(f, [dur - 9, dur], [1, 0]));
-  return <div style={{ position: "absolute", right: 140, top: 250, fontFamily: FONT, fontWeight: 500, fontSize: 24, letterSpacing: "0.08em", color: "rgba(255,255,255,.7)", textShadow: "0 1px 8px rgba(0,0,0,.5)", opacity: o }}>wizualizacja</div>;
+  return (
+    <div style={{ position: "absolute", left: 120, top: 548, opacity: o }}>
+      <div style={{ position: "absolute", left: -40, top: -30, width: 300, height: 100, background: "radial-gradient(ellipse 50% 50% at 50% 50%, rgba(11,12,13,.55), rgba(11,12,13,0) 100%)" }} />
+      <div style={{ position: "relative", fontFamily: FONT, fontWeight: 600, fontSize: 29, letterSpacing: "0.06em", color: "rgba(255,255,255,.92)", textShadow: "0 1px 3px rgba(0,0,0,.55), 0 2px 14px rgba(0,0,0,.6)" }}>wizualizacja</div>
+    </div>
+  );
 };
 
 const EndLogo: React.FC = () => {
