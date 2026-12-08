@@ -1,0 +1,257 @@
+From 9ca49b64c79dad61ea49cf6b4fa81eab53b02043 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 22:47:09 +0100
+Subject: [PATCH] RVN-0001 round 8b: QA v3 89 (B1 closed); A windows without
+ overlapping surround (no black corners), lighter glass + blind; end logo 18
+ px up; package draft
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Te4qUJdSqTQsWUubz5njwk
+---
+ studio/SCENES/akademia_wood/wood_scenes.py | 230 +++++++++++++++++++++
+ 1 file changed, 230 insertions(+)
+
+diff --git a/studio/SCENES/akademia_wood/wood_scenes.py b/studio/SCENES/akademia_wood/wood_scenes.py
+index 0979287..8b84b4f 100644
+--- a/studio/SCENES/akademia_wood/wood_scenes.py
++++ b/studio/SCENES/akademia_wood/wood_scenes.py
+@@ -1440,6 +1440,236 @@ def _yard_env():
+     except Exception as e:
+         print("WARN yard models", e)
+     sawdust(0.0, -0.35, 0.0, 1.6, 0.5, n=1600, seed=21, size=0.003, mat=plain("yard_dust", srgb(214, 180, 132), rough=0.95))
++    for k in range(3):
++        beam(f"offcut_{k}", 0.25 + 0.1 * k, (0.75 + 0.15 * k, -0.55 + 0.1 * k, BEAM / 2), m, rot=(0, math.radians(90), 0.4 + 0.5 * k))
++    S.frame_start, S.frame_end = 1, 140
++    camera([(1, (0.78, -1.75, 0.62), (0.05, 0.0, 0.62), 40), (140, (0.62, -1.42, 0.60), (0.03, 0.0, 0.61), 42)], fstop=3.2)
++
++
++def hero_end_beam(name, L, mat, N=320, r=0.0025):
++    """Planed 94x94 beam whose near end (local z = -L/2, faces -Z) is a dense grid (for a real displaced crack);
++    rounded arrises (r) by a smooth square->rounded-square corner mapping. Long axis = local Z."""
++    h = BEAM / 2
++    g = np.linspace(-h, h, N + 1)
++    X, Y = np.meshgrid(g, g, indexing="ij")
++    P = np.stack([X, Y], -1).reshape(-1, 2)
++    for sx in (-1, 1):
++        for sy in (-1, 1):
++            c = np.array([sx * (h - r), sy * (h - r)])
++            d = (P - c) * np.array([sx, sy])
++            m = (d[:, 0] > 0) & (d[:, 1] > 0)
++            dd = d[m]; ln = np.linalg.norm(dd, axis=1); mx = dd.max(1)
++            dd = dd * (mx / np.maximum(ln, 1e-9))[:, None]
++            P[m] = c + dd * np.array([sx, sy])
++    # QA v2 note 1: a regular grid made the crack lips a regular saw-tooth (one tooth per cell). In-plane jitter of the
++    # interior end-face vertices (±0.38 cell, flat face -> shading unchanged) turns it into irregular, fibrous steps.
++    cellw = 2 * h / N
++    inner = (np.abs(P[:, 0]) < h - r - cellw) & (np.abs(P[:, 1]) < h - r - cellw)
++    P[inner] += np.random.default_rng(29).uniform(-0.38, 0.38, (int(inner.sum()), 2)) * cellw
++    z0 = -L / 2
++    V = [(p[0], p[1], z0) for p in P]
++    idx = lambda i, j: i * (N + 1) + j
++    F = []
++    for i in range(N):
++        for j in range(N):
++            F.append([idx(i, j), idx(i, j + 1), idx(i + 1, j + 1), idx(i + 1, j)])      # normal -Z
++    nface = len(F)
++    # boundary loop (counter-clockwise seen from +Z)
++    loop = [idx(i, 0) for i in range(N)] + [idx(N, j) for j in range(N)] + [idx(i, N) for i in range(N, 0, -1)] + [idx(0, j) for j in range(N, 0, -1)]
++    nb = len(loop)
++    rings = [loop]
++    for zz in np.linspace(z0, L / 2, 6)[1:]:
++        base = len(V); V += [(P[k][0], P[k][1], zz) for k in loop]; rings.append(list(range(base, base + nb)))
++    for a, b in zip(rings[:-1], rings[1:]):
++        for k in range(nb):
++            k2 = (k + 1) % nb
++            F.append([a[k], a[k2], b[k2], b[k]])
++    F.append(rings[-1][:])
++    me = bpy.data.meshes.new(name); me.from_pydata(V, [], F); me.update()
++    bm_ = bmesh.new(); bm_.from_mesh(me); bmesh.ops.recalc_face_normals(bm_, faces=bm_.faces); bm_.to_mesh(me); bm_.free()
++    for k, p in enumerate(me.polygons):
++        p.use_smooth = (k < nface) or (nface <= k < len(me.polygons) - 1)      # smooth end face too: no faceted crack lips
++    me.materials.append(mat)
++    ob = bpy.data.objects.new(name, me); FL.link(ob, COL)
++    return ob, N, (2 * h / N)
++
++
++def smooth01(t, a, b):
++    x = min(1.0, max(0.0, (t - a) / (b - a)))
++    return x * x * (3 - 2 * x)
++
++
++CRACK_T = dict(run=(1, 10), open_full=16, settle=20, fibres=(8, 14), dust=(8, 30),
++               second_run=(4, 14), second_open=18)      # frame timing of the hook crack (also written to NOTES.md for the sound edit)
++
++
++def crack_states(ob, cell, paths, frames):
++    """One shape key per frame: radial drying checks running from the pith outward and opening (real displacement:
++    the material on both sides separates, the vertices along the crack line sink into a deep V)."""
++    me = ob.data
++    V0 = np.array([v.co[:] for v in me.vertices])
++    face = np.abs(V0[:, 2] - V0[:, 2].min()) < 1e-6
++    Pf = V0[face, :2]
++    pre = []
++    for path in paths:
++        pts = np.array(path["pts"])
++        seg = pts[1:] - pts[:-1]; sl = np.linalg.norm(seg, axis=1); cum = np.r_[0, np.cumsum(sl)]; Ltot = cum[-1]
++        best_d = np.full(len(Pf), 1e9); best_s = np.zeros(len(Pf)); best_sign = np.ones(len(Pf)); best_n = np.zeros((len(Pf), 2))
++        for k in range(len(seg)):
++            u = seg[k] / sl[k]; n = np.array([-u[1], u[0]])
++            rel = Pf - pts[k]; t = np.clip(rel @ u, 0, sl[k]); q = pts[k] + np.outer(t, u)
++            dv = Pf - q; d = np.linalg.norm(dv, axis=1)
++            better = d < best_d
++            best_d[better] = d[better]; best_s[better] = (cum[k] + t[better]) / Ltot
++            sg = np.sign(dv[better] @ n); sg[sg == 0] = 1.0
++            best_sign[better] = sg; best_n[better] = n
++        pre.append((best_d, best_s, best_sign, best_n, path))
++    sk = ob.shape_key_add(name="Basis")
++    keys = {}
++    for f in frames:
++        co = V0.copy(); off = np.zeros((len(Pf), 3))
++        for d, s, sg, n, path in pre:
++            r0, r1 = path["run"]; tip = path["tip0"] + (1 - path["tip0"]) * smooth01(f, r0, r1)
++            op = path["w"] * (path.get("op0", 0.0) + (1 - path.get("op0", 0.0)) * smooth01(f, path["open"][0], path["open"][1]))
++            lip = 1 + 0.16 * np.sin(s * 91.0 + 0.4) * np.sin(s * 37.0 + 1.1) + 0.06 * np.sin(s * 263.0)   # fibrous, irregular lips
++            w = op * lip * (0.12 + 0.88 * s) * np.clip((tip - s) / 0.10, 0, 1) ** 0.7 * (s <= tip)
++            lat = sg * w / 2 * np.exp(-np.maximum(d - w / 2, 0) / 0.0035)
++            off[:, :2] += lat[:, None] * n
++            dep = path["depth"] * (0.25 + 0.75 * s) * np.clip(w / max(path["w"], 1e-6) * 3, 0, 1) * np.clip(1 - d / (2.6 * cell), 0, 1) ** 0.8
++            off[:, 2] += dep
++        co[face] += off
++        kb = ob.shape_key_add(name=f"f{f:03d}", from_mix=False); kb.data.foreach_set("co", co.ravel()); keys[f] = kb
++    fl = list(frames)
++    for i, f in enumerate(fl):
++        kb = keys[f]
++        for ff, v in ((f - 1, 0.0), (f, 1.0), (f + 1, 0.0)):
++            if ff < fl[0]:
++                continue
++            if ff > fl[-1]:
++                v = 1.0 if f == fl[-1] else 0.0
++            kb.value = v; kb.keyframe_insert("value", frame=ff)
++    return keys
++
++
++def dust_puff(name, origin, normal_out, frames, n=140, seed=3):
++    """Tiny puff of wood dust from the crack mouth: flakes fly out, drift down and shrink (one shape key per frame)."""
++    rnd = np.random.default_rng(seed)
++    o = np.array(origin); no = np.array(normal_out) / np.linalg.norm(normal_out)
++    v0 = (no[None, :] * rnd.uniform(0.15, 0.55, (n, 1)) + rnd.normal(0, 0.18, (n, 3))) * 0.6
++    sz = rnd.uniform(0.00025, 0.0009, n)
++    quad = np.array([[-1, -0.6, 0], [1, -0.6, 0], [1, 0.6, 0], [-1, 0.6, 0]], float)
++    rot = [Matrix.Rotation(rnd.uniform(0, 6.28), 3, Vector(rnd.normal(0, 1, 3)).normalized()) for _ in range(n)]
++    def state(t):                                            # t in seconds since the puff
++        V = []
++        for k in range(n):
++            p = o + v0[k] * 0.09 * (1 - np.exp(-5.0 * t)) + np.array([0, 0, -0.012]) * t * t
++            s_ = sz[k] * (1.0 if t < 0.5 else max(0.0, 1 - (t - 0.5) / 0.5)) * (min(1.0, t * 12) if t > 0 else 0.0)
++            for q in quad:
++                V.append(tuple(p + np.array(rot[k] @ Vector(q)) * s_))
++        return V
++    Vb = state(0.0)
++    F = [[4 * k, 4 * k + 1, 4 * k + 2, 4 * k + 3] for k in range(n)]
++    me = bpy.data.meshes.new(name); me.from_pydata(Vb, [], F); me.update()
++    me.materials.append(plain(name + "_m", srgb(236, 208, 166), rough=0.9))
++    ob = bpy.data.objects.new(name, me); FL.link(ob, COL)
++    ob.shape_key_add(name="Basis")
++    f0 = frames[0]
++    fl = list(frames)
++    for f in fl:
++        kb = ob.shape_key_add(name=f"d{f:03d}", from_mix=False)
++        kb.data.foreach_set("co", np.array(state((f - f0) / 30.0)).ravel())
++        for ff, v in ((f - 1, 0.0), (f, 1.0), (f + 1, 0.0)):
++            if ff > fl[-1]:
++                v = 1.0 if f == fl[-1] else 0.0
++            kb.value = v; kb.keyframe_insert("value", frame=ff)
++    return ob
++
++
++def _yard_env():
++    """Shared yard set (identical to shot A0's set, without its camera)."""
++    world("brick_factory_01", 0.7, rot_deg=150, sky=dict(sky_type="NISHITA", sun_elevation=math.radians(18), sun_rotation=math.radians(-60),
++                                                          altitude=200.0, air_density=1.2, dust_density=1.6, _strength=0.12, sun_disc=False))
++    sun(5.0, 17, 196, color=srgb(255, 206, 150), angle=0.8)
++    area("yard_fill", (1.5, -3.0, 1.2), (0, 0, 0.6), 600, 3.0, srgb(255, 236, 214))
++    rbox("ground", (60, 60, 0.02), (0, 0, -0.01), pbr("yard_ground", "gravel_concrete", scale=2.2, val=1.15, sat=0.75, bump=0.6), bevel=0)
++    m = wood("pine_yard", ring_w=0.0042)
++    rough_m = wood("bearer_rough", dict(early=srgb(160, 128, 92), late=srgb(118, 88, 58), knot=srgb(70, 50, 30),
++                                        end_early=srgb(150, 118, 84), end_late=srgb(112, 84, 54), heart=srgb(240, 220, 210)), rough_side=0.8, seed=0.5)
++    stick_m = wood("sticker", seed=0.9, checks=False)
++    strap = plain("strap", srgb(70, 72, 76), rough=0.35, metal=0.9)
++    rnd = np.random.default_rng(4)
++
++    def packet(cx, y0, nx, nz, L, name="p"):
++        gap = 0.006; layer_h = BEAM + 0.022
++        z0 = 0.10
++        for j, yb in enumerate((0.35, L * 0.5, L - 0.4)):
++            beam(f"{name}_bear_{j}", nx * (BEAM + gap) + 0.16, (cx, y0 + yb, 0.05), rough_m, rot=(0, math.radians(90), 0), w=0.10, r=0.004)
++        for k in range(nz):
++            z = z0 + k * layer_h + BEAM / 2
++            for i in range(nx):
++                x = cx + (i - (nx - 1) / 2) * (BEAM + gap) + rnd.normal(0, 0.0012)
++                st = rnd.uniform(0.005, 0.040) if rnd.random() < 0.7 else rnd.uniform(0.0, 0.006)
++                beam(f"{name}_{k}_{i}", L, (x, y0 - st + L / 2, z + rnd.normal(0, 0.0005)), m, rot=(math.radians(-90), 0, rnd.normal(0, 0.002)), r=0.0025)
++            if k < nz - 1:
++                for j, yb in enumerate((0.30, L * 0.5, L - 0.4)):
++                    beam(f"{name}_stk_{k}_{j}", nx * (BEAM + gap) + 0.02, (cx + rnd.normal(0, 0.01), y0 + yb + rnd.normal(0, 0.015), z + BEAM / 2 + 0.011), stick_m,
++                         rot=(0, math.radians(90), 0), w=0.022, h=0.040, r=0.001)
++        Wp = nx * (BEAM + gap) + 0.004; Hp = nz * layer_h; zc = z0 + Hp / 2 - 0.011
++        for yb in (0.55, L - 0.7):
++            yy = y0 + yb
++            for sx in (-1, 1):
++                rbox(f"{name}_strap_v{sx}_{yb:.1f}", (0.0008, 0.019, Hp + 0.004), (cx + sx * Wp / 2, yy, zc), strap, bevel=0)
++            for sz in (-1, 1):
++                rbox(f"{name}_strap_h{sz}_{yb:.1f}", (Wp, 0.019, 0.0008), (cx, yy, zc + sz * (Hp / 2 + 0.002)), strap, bevel=0)
++
++    packet(0.0, 0.0, 6, 9, 4.2, name="hero")
++    packet(-0.95, 0.55, 6, 7, 4.2, name="left")
++    packet(0.98, 0.9, 5, 8, 4.0, name="right")
++    packet(-1.95, 1.4, 6, 10, 4.2, name="far_l")
++    packet(2.0, 1.8, 6, 6, 4.0, name="far_r")
++    post_m = wood("glulam", seed=0.21, checks=False)
++    for x in (-2.75, 2.75):
++        for y in (-0.6, 2.4, 5.4):
++            beam(f"shed_post_{x}_{y}", 3.4, (x, y, 1.7), post_m, rot=(0, 0, 0), w=0.14, r=0.003)
++        beam(f"shed_beam_{x}", 6.4, (x, 2.4, 3.48), post_m, rot=(math.radians(90), 0, 0), w=0.14, h=0.20, r=0.003)
++    for y in (-0.6, 2.4, 5.4):
++        beam(f"shed_tie_{y}", 5.8, (0, y, 3.62), post_m, rot=(0, math.radians(90), 0), w=0.08, h=0.16, r=0.003)
++    for k in range(9):
++        beam(f"purlin_{k}", 6.6, (-2.8 + 0.7 * k, 2.4, 3.75), post_m, rot=(math.radians(90), 0, 0), w=0.06, h=0.12, r=0.002)
++    rbox("shed_roof", (6.4, 7.4, 0.03), (0, 2.4, 3.84), plain("roof_sheet", srgb(70, 66, 62), rough=0.6), bevel=0)
++    fac = plain("facade", srgb(240, 232, 218), rough=0.85, noise_bump=0.5, col_var=0.08, noise_scale=40)
++    FY = 13.0
++    rbox("warehouse", (22, 0.3, 6.5), (1.0, FY, 3.25), fac, bevel=0)
++    rbox("warehouse_plinth", (22, 0.32, 0.45), (1.0, FY - 0.01, 0.225), plain("plinth", srgb(128, 124, 118), 0.85), bevel=0)
++    rbox("fascia", (22, 0.5, 0.5), (1.0, FY - 0.1, 6.5), plain("fascia_m", srgb(58, 58, 60), 0.5), bevel=0.01)
++    # real windows: plaster surround (reveal), anthracite frame + mullion/transom, reflective glass with a dim interior
++    # behind it (blinds half down), aluminium sill
++    # round 8 (QA v3): no overlapping surround boxes (overlaps rendered as black corner squares), frame as 4 bars,
++    # glass a little lighter and glossy, a light roller blind half down behind it -> reads as a real window, not a hole
++    gl = plain("win_glass_a", srgb(58, 63, 68), rough=0.02, spec=1.0, col_var=0.35, noise_scale=2.5)
++    fr = plain("win_fr", srgb(58, 58, 62), 0.4); sur = plain("win_sur", srgb(232, 224, 210), 0.85, noise_bump=0.4)
++    blind = plain("win_blind", srgb(150, 146, 138), rough=0.06, spec=1.0, col_var=0.1, noise_scale=30)
++    alu = plain("win_sill_a", srgb(150, 152, 156), rough=0.3, metal=0.8)
++    for k, x in enumerate((-7.0, -4.6, 3.4, 5.8, 8.2)):
++        for nm, sz, lc in (("t", (1.84, 0.12, 0.12), (x, FY - 0.2, 4.36)), ("b", (1.84, 0.12, 0.12), (x, FY - 0.2, 2.84)),
++                           ("l", (0.12, 0.12, 1.40), (x - 0.86, FY - 0.2, 3.6)), ("r", (0.12, 0.12, 1.40), (x + 0.86, FY - 0.2, 3.6))):
++            rbox(f"fs_{k}{nm}", sz, lc, sur, bevel=0.006)
++        for nm, sz, lc in (("t", (1.60, 0.06, 0.06), (x, FY - 0.17, 4.27)), ("b", (1.60, 0.06, 0.06), (x, FY - 0.17, 2.93)),
++                           ("l", (0.06, 0.06, 1.28), (x - 0.77, FY - 0.17, 3.6)), ("r", (0.06, 0.06, 1.28), (x + 0.77, FY - 0.17, 3.6))):
++            rbox(f"fw_{k}{nm}", sz, lc, fr, bevel=0.004)
++        rbox(f"fg_{k}", (1.48, 0.02, 1.28), (x, FY - 0.165, 3.6), gl, bevel=0)
++        rbox(f"fb_{k}", (1.48, 0.006, 0.52), (x, FY - 0.177, 3.98), blind, bevel=0)
++        rbox(f"fm_{k}", (0.05, 0.05, 1.28), (x, FY - 0.19, 3.6), fr, bevel=0.004)
++        rbox(f"fh_{k}", (1.48, 0.05, 0.05), (x, FY - 0.19, 3.95), fr, bevel=0.004)
++        rbox(f"fsill_{k}", (1.8, 0.2, 0.03), (x, FY - 0.3, 2.77), alu, bevel=0.004)
++    try:
++        import_ph_model("rollershutter_door", loc=(-1.2, FY - 0.17, 0), rot=(0, 0, 0), scale=1.6)
++        tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
++        for k, (x, y, sc) in enumerate(((-9.5, 11.0, 1.1), (-13.0, 8.0, 1.2), (-6.5, 16.0, 1.0), (5.5, 16.5, 1.1), (11.0, 15.0, 1.2), (13.0, 8.5, 1.0))):
++            instance(tr, (x, y, 0), rot=(0, 0, k * 1.9), scale=sc)
++    except Exception as e:
++        print("WARN yard models", e)
++    sawdust(0.0, -0.35, 0.0, 1.6, 0.5, n=1600, seed=21, size=0.003, mat=plain("yard_dust", srgb(214, 180, 132), rough=0.95))
+     # offcuts lying flat on the ground, closed solids, well apart (no contact, centres >= 0.4 m apart)
+     for k, (x, y, L_, yaw) in enumerate(((0.70, -0.55, 0.25, 0.35), (1.10, -0.48, 0.30, 1.45), (0.93, -0.96, 0.34, 0.85))):
+         beam(f"offcut_{k}", L_, (x, y, BEAM / 2), m, rot=(0, math.radians(90), yaw))
+-- 
+2.43.0
+
