@@ -150,9 +150,9 @@ const Tag: React.FC<{ text: string; track: [number, number][]; shotStart: number
 
 const Title: React.FC<{ dur: number }> = ({ dur }) => {
   const f = useCurrentFrame();
-  const o = Math.min(k(f, [6, 22], [0, 1]), k(f, [dur - 10, dur], [1, 0]));
+  const o = Math.min(k(f, [24, 40], [0, 1]), k(f, [dur - 10, dur], [1, 0]));
   return (
-    <div style={{ position: "absolute", top: 330, left: 120, width: 840, opacity: o, translate: `0px ${k(f, [6, 26], [30, 0])}px`, filter: `blur(${(1 - o) * 10}px)` }}>
+    <div style={{ position: "absolute", top: 330, left: 120, width: 840, opacity: o, translate: `0px ${k(f, [24, 44], [30, 0])}px`, filter: `blur(${(1 - o) * 10}px)` }}>
       <div style={{ fontFamily: FONT, fontWeight: 700, fontSize: 112, lineHeight: 0.98, letterSpacing: "-0.035em", color: "white", textShadow: "0 4px 30px rgba(0,0,0,.45)" }}>
         3 pytania
         <br />
@@ -160,6 +160,13 @@ const Title: React.FC<{ dur: number }> = ({ dur }) => {
       </div>
     </div>
   );
+};
+
+// small honest marker on exaggerated simulation (twist in C is amplified for readability)
+const VizMark: React.FC<{ dur: number }> = ({ dur }) => {
+  const f = useCurrentFrame();
+  const o = Math.min(k(f, [0, 12], [0, 1]), k(f, [dur - 9, dur], [1, 0]));
+  return <div style={{ position: "absolute", right: 140, top: 250, fontFamily: FONT, fontWeight: 500, fontSize: 24, letterSpacing: "0.08em", color: "rgba(255,255,255,.7)", textShadow: "0 1px 8px rgba(0,0,0,.5)", opacity: o }}>wizualizacja</div>;
 };
 
 const EndLogo: React.FC = () => {
@@ -189,7 +196,9 @@ export const Pilot1: React.FC<{ still: boolean }> = ({ still }) => {
             <Shot id={c.id} dur={c.to - c.from + XF} still={still} />
           </Sequence>
         ))}
-        <Sequence from={0} durationInFrames={s("B").from} name="title"><TopBackdrop dur={s("B").from} /><Title dur={s("B").from} /></Sequence>
+        <Sequence from={s("C").from + 60} durationInFrames={s("D").from - s("C").from - 60} name="wizualizacja"><VizMark dur={s("D").from - s("C").from - 60} /></Sequence>
+        <Sequence from={20} durationInFrames={s("B").from - 20} name="title backdrop"><TopBackdrop dur={s("B").from - 20} /></Sequence>
+        <Sequence from={0} durationInFrames={s("B").from} name="title"><Title dur={s("B").from} /></Sequence>
         {[
           { n: "Pytanie 1", t: "Wilgotność", fact: "Suszone:\nwilgotność poniżej 20\u00A0%", from: s("B").from, to: s("C").from + sec(2.2) },
           { n: "Pytanie 2", t: "Wymiar", fact: "Po struganiu\nprzekrój mniejszy", from: s("D").from, to: s("E").from - 4 },

@@ -2,78 +2,79 @@
  "captions": [
   {
    "text": "Zanim zamówisz drewno\nna pergolę,",
-   "start": 0.0,
-   "end": 1.94
+   "start": 0.4,
+   "end": 2.34
   },
   {
    "text": "zadaj sprzedawcy\ntrzy proste pytania.",
-   "start": 2.18,
-   "end": 4.02
+   "start": 2.58,
+   "end": 4.42
   },
   {
    "text": "Pierwsze:\njaka jest jego wilgotność?",
-   "start": 4.58,
-   "end": 6.68
+   "start": 4.98,
+   "end": 7.08
   },
   {
    "text": "Mokre belki schną\ndopiero na konstrukcji.",
-   "start": 7.06,
-   "end": 9.42
+   "start": 7.46,
+   "end": 9.82
   },
   {
    "text": "I wtedy potrafią się skręcić,\na nawet pęknąć.",
-   "start": 9.42,
-   "end": 12.56
+   "start": 9.82,
+   "end": 12.96
   },
   {
    "text": "Drugie pytanie: jaki wymiar\nmają belki po struganiu?",
-   "start": 13.12,
-   "end": 15.98
+   "start": 13.52,
+   "end": 16.38
   },
   {
    "text": "Bo łącznik musi pasować\ndo prawdziwego przekroju,",
-   "start": 16.16,
-   "end": 18.84
+   "start": 16.56,
+   "end": 19.24
   },
   {
    "text": "a nie do tego z cennika.",
-   "start": 18.96,
-   "end": 20.2
+   "start": 19.36,
+   "end": 20.6
   },
   {
    "text": "Trzecie pytanie:\nczy drewno było impregnowane?",
-   "start": 20.74,
-   "end": 23.24
+   "start": 21.14,
+   "end": 23.64
   },
   {
    "text": "A jeśli tak, to czym?",
-   "start": 23.4,
-   "end": 24.62
+   "start": 23.8,
+   "end": 25.02
   },
   {
    "text": "Od tego zależy, jak i kiedy\nje zabezpieczysz.",
-   "start": 25.0,
-   "end": 27.82
+   "start": 25.4,
+   "end": 28.22
   },
   {
    "text": "Trzy pytania.",
-   "start": 27.82,
-   "end": 28.88
+   "start": 28.22,
+   "end": 29.28
   },
   {
    "text": "A oszczędzą ci sporo nerwów.",
-   "start": 29.08,
-   "end": 31.04
+   "start": 29.48,
+   "end": 31.44
   }
  ],
  "cuts": {
   "A": 0.0,
-  "B": 4.58,
-  "C": 7.06,
-  "D": 13.12,
-  "E": 16.16,
-  "F": 20.74,
-  "G": 27.82
+  "B": 4.98,
+  "C": 7.46,
+  "D": 13.52,
+  "E": 16.56,
+  "F": 21.14,
+  "G": 28.22
  },
- "voice_end": 31.04
+ "voice_end": 31.44,
+ "voice_delay": 0.4
 }

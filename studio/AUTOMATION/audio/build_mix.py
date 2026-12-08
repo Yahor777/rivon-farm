@@ -33,12 +33,16 @@ def main():
     a.add_argument("--lufs", type=float, default=-14.0)
     a.add_argument("--tp", type=float, default=-1.5)
     a.add_argument("--room-db", type=float, default=-52.0)
+    a.add_argument("--voice-delay", type=float, default=0.0)
+    a.add_argument("--sfx", help="full-length sfx bed (wav, starts at 0)")
+    a.add_argument("--sfx-db", type=float, default=-12.0)
     o = a.parse_args()
 
     pre = o.out + ".pre.wav"
     inputs = ["-i", o.voice,
               "-f", "lavfi", "-i", f"anoisesrc=color=brown:amplitude=1:seed=7:duration={o.dur}:sample_rate=48000"]
-    fc = (f"[0:a]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:{o.dur}[v];"
+    vd = int(o.voice_delay * 1000)
+    fc = (f"[0:a]aresample=48000,aformat=channel_layouts=stereo,adelay={vd}|{vd},apad,atrim=0:{o.dur}[v];"
           f"[1:a]highpass=f=60,lowpass=f=900,volume={o.room_db}dB,aformat=channel_layouts=stereo,"
           f"afade=t=in:d=0.4,afade=t=out:st={o.dur - 0.6}:d=0.6[r];")
     mix = "[v][r]"
@@ -49,6 +53,11 @@ def main():
         fc += f"[2:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms},apad,atrim=0:{o.dur}[s];"
         mix += "[s]"
         n = 3
+    if o.sfx:
+        inputs += ["-i", o.sfx]
+        fc += f"[{n}:a]aresample=48000,aformat=channel_layouts=stereo,volume={o.sfx_db}dB,apad,atrim=0:{o.dur}[x];"
+        mix += "[x]"
+        n += 1
     fc += f"{mix}amix=inputs={n}:normalize=0:duration=first,atrim=0:{o.dur}[m]"
     run(["ffmpeg", "-y", "-hide_banner", *inputs, "-filter_complex", fc, "-map", "[m]", "-c:a", "pcm_s24le", pre])
 
