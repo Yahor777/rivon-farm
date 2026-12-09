@@ -38,6 +38,7 @@ Remotion (`studio/MOTION_LIBRARY/remotion`, только `--concurrency=1`), ф�
 Видео и обложка — в релизе GitHub `studio-<ID>-final` (`<ID> <tytuł>.mp4`, `cover.jpg`, а также все файлы пакета).
 Владельцу: SendUserFile (mp4 + cover) в запуске и PushNotification. На ноутбук файлы кладёт отдельная задача «RIVON: доставка на ноутбук» (каждые 2 часа, когда ноутбук включён) в `~/Movies/RIVON_MEDIA_STUDIO/READY/<ID> <tytuł>/`.
 Ничего не публиковать в соцсетях.
+Если создание релиза отклонено (HTTP 403 — в некоторых типах сессий релизы запрещены), тот же набор файлов пушится в ветку `ready/<ID>` (видео до 100 МБ), а в package.json пишется `"branch": "ready/<ID>"`. Задача доставки проверяет и релизы `studio-<ID>-final`, и ветки `ready/*`.
 
 ## 7. Завершение запуска
 - `studio_db.py report` → `studio/LOGS/<дата>.md`, коммит и push в main (studio.db, логи, исходники).
