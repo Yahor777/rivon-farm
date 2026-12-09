@@ -21,7 +21,7 @@ import os, argparse, datetime as dt, json, os, re, sqlite3, sys, unicodedata
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(HERE, "..", "studio.db")
 STAGES = ["IDEA", "RESEARCH", "SCRIPT", "SCRIPT_APPROVAL", "STORYBOARD", "ASSET_CHECK", "ANIMATIC", "PREVIEW",
-          "REVIEW", "FINAL_RENDER", "AUDIO_MIX", "QA", "READY", "PUBLISHED", "REWORK", "DROPPED"]
+          "REVIEW", "FINAL_RENDER", "AUDIO_MIX", "QA", "READY", "PUBLISHED", "REWORK", "ON_HOLD", "DROPPED"]
 PILLARS = {"Akademia": 0.30, "Motion": 0.30, "Detail": 0.20, "Projects": 0.20}
 READY_MIN_SCORE = 90
 
