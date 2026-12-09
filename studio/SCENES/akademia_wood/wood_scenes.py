@@ -29,6 +29,9 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--shot", required=True); ap.add_argument("--start", type=int, default=1); ap.add_argument("--end", type=int, default=1)
 ap.add_argument("--w", type=int, default=1080); ap.add_argument("--h", type=int, default=1920); ap.add_argument("--spp", type=int, default=128)
 ap.add_argument("--out", required=True); ap.add_argument("--lcd", default=""); ap.add_argument("--still", action="store_true")
+ap.add_argument("--adaptive", type=float, default=0.02, help="adaptive sampling threshold (lower = less noise/flicker)")
+ap.add_argument("--min-spp", type=int, default=0, help="adaptive sampling minimum samples")
+ap.add_argument("--hq-denoise", action="store_true", help="OIDN with albedo+normal passes, prefilter ACCURATE (temporal stability)")
 ap.add_argument("--tags", default="", help="shot F only: write per-frame 1080x1920 screen positions of the sample tag points to this JSON and exit")
 A = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 
@@ -2029,10 +2032,18 @@ def mown_lawn_c(name="mown_lawn_c"):
     mn = T.noise(P, 60.0, 4.0, 0.7)
     mulch = T.mix(T.maprange(mn.outputs["Fac"], 0.3, 0.7), srgb(52, 36, 24), srgb(96, 70, 46))
     col = T.mix(bed, col, mulch)
+    hs = T.n("ShaderNodeHueSaturation"); hs.inputs["Saturation"].default_value = 0.88; T.l(col, hs.inputs["Color"]); col = hs.outputs["Color"]
     T.l(col, b.inputs["Base Color"])
     T.l(T.mixf(bed, 0.78, 0.92), b.inputs["Roughness"])
     T.l(T.mixf(bed, 0.35, 0.0), b.inputs["Sheen Weight"])
     return m
+
+
+def _desat(c, k):
+    """move a linear RGB(A) colour k towards its luminance (k = 0.12 -> 12 % less saturated)"""
+    r, g, b_ = c[0], c[1], c[2]; Y = 0.2126 * r + 0.7152 * g + 0.0722 * b_
+    out = [Y + (v - Y) * (1 - k) for v in (r, g, b_)]
+    return tuple(out) + tuple(c[3:])
 
 
 def lawn_grass_c(x0, x1, y0, y1, density, seed):
@@ -2065,7 +2076,7 @@ def lawn_grass_c(x0, x1, y0, y1, density, seed):
     V[2::3] = np.c_[x + np.cos(la) * lean * hh, y + np.sin(la) * lean * hh, z0 + hh]
     F = np.arange(N_ * 3).reshape(-1, 3)
     me = bpy.data.meshes.new(f"lawn_blades_c{seed}"); me.from_pydata(V.tolist(), [], F.tolist()); me.update()
-    cols = (srgb(96, 138, 54), srgb(118, 154, 62), srgb(78, 116, 44), srgb(156, 156, 92), srgb(70, 104, 46))
+    cols = tuple(_desat(c, 0.12) for c in (srgb(96, 138, 54), srgb(118, 154, 62), srgb(78, 116, 44), srgb(156, 156, 92), srgb(70, 104, 46)))
     mats = [plain(f"bladec_{seed}_{k}", c, rough=0.6, spec=0.35) for k, c in enumerate(cols)]
     for m in mats:
         m.node_tree.nodes["Principled BSDF"].inputs["Subsurface Weight"].default_value = 0.0
@@ -2575,8 +2586,14 @@ if A.shot == "D":
 
 # ------------------------------------------------------------------ render settings
 S.render.engine = "CYCLES"; S.cycles.device = "CPU"; S.cycles.samples = A.spp
-S.cycles.use_adaptive_sampling = True; S.cycles.adaptive_threshold = 0.02
+S.cycles.use_adaptive_sampling = True; S.cycles.adaptive_threshold = A.adaptive; S.cycles.adaptive_min_samples = A.min_spp
 S.cycles.use_denoising = True; S.cycles.denoiser = "OPENIMAGEDENOISE"
+if A.hq_denoise:
+    S.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"; S.cycles.denoising_prefilter = "ACCURATE"
+    try:
+        S.cycles.denoising_quality = "HIGH"
+    except Exception:
+        pass
 S.cycles.max_bounces = 6; S.cycles.diffuse_bounces = 3; S.cycles.glossy_bounces = 3; S.cycles.transmission_bounces = 2
 S.cycles.transparent_max_bounces = 4; S.cycles.volume_bounces = 0
 S.cycles.caustics_reflective = False; S.cycles.caustics_refractive = False
