@@ -1,3 +1,69 @@
+# RVN-0001 round 10 (QA v4 = 88): shot A pull-back landing, splice f53-75
+
+Only the camera re-timing in shot A changed (`a_pull_landing`, `A_LAND`). Nothing else changed. The render flags and the C lawn saturation from commit 00e0bff are untouched.
+
+**What changed.** The r7 pull-back braked hard at the end: deceleration grew to 12.5 mm/frame² and dropped to 0 within f63-65. Now, from f52, the deceleration builds smoothly (cosine, continuous with the old value at f52) to a peak of 9.8 mm/f² at f58-59. It then fades out over 11 frames (f59 → f70) into the unchanged 1.7 mm/f drift.
+- The camera path is the same. Only the timing along it changed for f53-69.
+- Location, aim, lens, focus distance and f-stop all follow the same path parameter as before.
+
+**Splice check (camera dumped per frame and per quarter-frame, before vs after):**
+- Integer frames f1-52 and f70-146 are IDENTICAL: 0.000 mm, 0.000°, lens / focus / f-stop 0.
+- Integer frames that differ: **f53-69** only. f70-75 come out identical as well, so the coordinator's re-render range f53-75 covers it with margin.
+- Motion-blur subframes just outside the range (the Bezier handle at f52 sees the new key at f53):
+  - 51.75: 0.002 mm
+  - 52.25: 0.006 mm, 0.00001°, lens 0.0002 mm
+  - 75.75 / 76.25 / 76.75: 0
+  - All are within the 0.01 mm / 0.001° limit.
+- **Re-render f53-75 (minimum f53-69) and splice.**
+
+**Camera location speed per frame (mm/frame) and its change per frame, before → after:**
+
+| Step | Speed before | Speed after | Δ before | Δ after |
+|---|---|---|---|---|
+| f43→44 | 107.9 | 107.9 | +4.6 | +4.6 |
+| f44→45 | 111.4 | 111.4 | +3.5 | +3.5 |
+| f45→46 | 113.8 | 113.8 | +2.4 | +2.4 |
+| f46→47 | 115.2 | 115.2 | +1.4 | +1.4 |
+| f47→48 | 115.7 | 115.7 | +0.5 | +0.5 |
+| f48→49 | 115.2 | 115.2 | -0.5 | -0.5 |
+| f49→50 | 113.8 | 113.8 | -1.4 | -1.4 |
+| f50→51 | 111.5 | 111.5 | -2.3 | -2.3 |
+| f51→52 | 108.4 | 108.4 | -3.2 | -3.2 |
+| f52→53 | 104.4 | 104.5 | -4.0 | -3.9 |
+| f53→54 | 99.5 | 99.8 | -4.8 | -4.6 |
+| f54→55 | 93.9 | 93.8 | -5.7 | -6.0 |
+| f55→56 | 87.4 | 86.1 | -6.5 | -7.8 |
+| f56→57 | 80.2 | 76.9 | -7.3 | -9.1 |
+| f57→58 | 72.1 | 67.2 | -8.0 | -9.7 |
+| f58→59 | 63.3 | 57.4 | -8.8 | -9.8 |
+| f59→60 | 53.8 | 47.8 | -9.6 | -9.6 |
+| f60→61 | 43.5 | 38.5 | -10.3 | -9.2 |
+| f61→62 | 32.5 | 30.1 | -11.0 | -8.5 |
+| f62→63 | 20.7 | 22.5 | -11.8 | -7.5 |
+| f63→64 | 8.2 | 16.1 | -12.5 | -6.4 |
+| f64→65 | 1.7 | 11.0 | -6.5 | -5.1 |
+| f65→66 | 1.7 | 7.1 | -0.0 | -3.9 |
+| f66→67 | 1.7 | 4.5 | -0.0 | -2.7 |
+| f67→68 | 1.7 | 2.8 | +0.0 | -1.6 |
+| f68→69 | 1.7 | 2.0 | +0.0 | -0.8 |
+| f69→70 | 1.7 | 1.8 | -0.0 | -0.3 |
+| f70→71 | 1.7 | 1.7 | +0.0 | -0.0 |
+| f71→72 | 1.7 | 1.7 | -0.0 | -0.0 |
+| f72→73 | 1.7 | 1.7 | +0.0 | +0.0 |
+| f73→74 | 1.7 | 1.7 | -0.0 | -0.0 |
+| f74→75 | 1.7 | 1.7 | +0.0 | +0.0 |
+| f75→76 | 1.7 | 1.7 | -0.0 | -0.0 |
+| f76→77 | 1.7 | 1.7 | -0.0 | -0.0 |
+| f77→78 | 1.7 | 1.7 | +0.0 | +0.0 |
+| f78→79 | 1.7 | 1.7 | +0.0 | +0.0 |
+| f79→80 | 1.7 | 1.7 | -0.0 | -0.0 |
+
+Rotation (deg/frame) f52-72: before it reaches 0.001 at f64; after it fades out smoothly, 0.015 / 0.011 / 0.007 / 0.005 / 0.003 / 0.002 from f62 to f67. Lens: 28.0 mm is reached at f66 instead of f64.
+
+Preview: `/tmp/prev/A_r10_lowres.mp4` (f40-90, 270×480, 8 spp, 30 fps).
+
+---
+
 # RVN-0001 round 9 (final QA v3 = 87): C lawn/hedge, F rings, A windows
 
 C, F and A need a full re-render. Timing, cameras, framing and everything else in them are unchanged. B, D, E and G are not touched: no change in their code paths.

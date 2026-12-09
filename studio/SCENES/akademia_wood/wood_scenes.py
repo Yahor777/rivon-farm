@@ -1505,6 +1505,37 @@ def _yard_env():
 A_PULL = (34, 46, 64)       # hook pull-back: start (from rest), peak speed, joins the drift (frames)
 
 
+A_LAND = (52, 76, 5.0, 12.0)    # round 10: pull-back landing re-timed between these frames (keys f53-75 only)
+
+
+def a_pull_landing(sv_fn, vd, A_=A_LAND[0], B_=A_LAND[1], J=A_LAND[2], N=A_LAND[3]):
+    """Round 10 (QA v4): the r7 pull-back braked in ~5 frames (f59-64). Re-time the path parameter between A_ and B_
+    only, so every camera key <= A_ and >= B_ stays identical: from A_ the deceleration builds up smoothly over J frames
+    (cosine, continuous with the old acceleration at A_), holds for C frames, then fades out over N frames (cosine) into
+    the unchanged drift speed vd. C and the peak deceleration are solved so that position AND speed at B_ match the
+    old curve exactly. Returns {frame: sv} for A_ < frame < B_."""
+    h = 1e-4
+    p0 = sv_fn(A_); v0 = (sv_fn(A_ + h) - sv_fn(A_ - h)) / (2 * h); a0 = (sv_fn(A_ + h) - 2 * p0 + sv_fn(A_ - h)) / h ** 2
+    p1 = sv_fn(B_); T_ = B_ - A_
+    tt = np.linspace(0.0, T_, 240001); dt = tt[1] - tt[0]
+    def path(C):
+        am = (v0 - vd + a0 * J / 2) / (J / 2 + C + N / 2)       # makes v(B_) = vd exactly (cosine ramps average their ends)
+        acc = np.where(tt < J, a0 + (-am - a0) * (0.5 - 0.5 * np.cos(np.pi * np.minimum(tt, J) / J)),
+              np.where(tt < J + C, -am, np.where(tt < J + C + N, -am * (0.5 + 0.5 * np.cos(np.pi * np.clip(tt - J - C, 0, N) / N)), 0.0)))
+        vel = v0 + np.concatenate([[0.0], np.cumsum((acc[1:] + acc[:-1]) * 0.5 * dt)])
+        pos = p0 + np.concatenate([[0.0], np.cumsum((vel[1:] + vel[:-1]) * 0.5 * dt)])
+        return pos
+    lo, hi = 0.0, T_ - J - N
+    for _ in range(60):                                          # end position grows with C -> bisection
+        mid = 0.5 * (lo + hi)
+        if path(mid)[-1] < p1:
+            lo = mid
+        else:
+            hi = mid
+    pos = path(0.5 * (lo + hi))
+    return {f: float(np.interp(f - A_, tt, pos)) for f in range(A_ + 1, B_)}
+
+
 def shot_A():
     """HOOK «wilgotne drewno pęka» (146 f): f1-36 extreme sunlit macro of a pine end grain, a radial drying check runs
     from the pith outward and opens (real displaced geometry), fibres tear, a tiny dust puff; f36-60 speed-ramped
@@ -1597,12 +1628,14 @@ def shot_A():
     r = (f1_ - f0) * k / (146 - f1_) / 0.92                    # end slope (per unit t, incl. the skew) matching the drift speed
     foc_a, foc_b = fc + Vector((0, 0, 0.022)), Vector((0.0, 0.1, 1.15))
     prev = cam.rotation_euler.copy()
-    for f in range(f0 + 1, 147):
+    def sv_r7(f):
         if f <= f1_:
             t = ((f - f0) / (f1_ - f0)) ** 0.92                 # slight skew: peak speed a little before the middle (~f46-47)
-            sv = (-2 * t ** 3 + 3 * t ** 2) + (t ** 3 - t ** 2) * r
-        else:
-            sv = 1.0 + k * (f - f1_) / (146 - f1_)
+            return (-2 * t ** 3 + 3 * t ** 2) + (t ** 3 - t ** 2) * r
+        return 1.0 + k * (f - f1_) / (146 - f1_)
+    sv_r10 = a_pull_landing(sv_r7, k / (146 - f1_))
+    for f in range(f0 + 1, 147):
+        sv = sv_r10.get(f, sv_r7(f))
         loc = M2[0].lerp(W[0], sv) if sv <= 1 else W[0] + (W[0] - M2[0]) * (sv - 1)
         st = 2 * sv * sv - sv ** 3 if sv <= 1 else sv                # aim lags the move (same value/slope at sv=1):
         tgt = M2[1].lerp(W[1], st) if sv <= 1 else W[1] + (W[1] - M2[1]) * (sv - 1)   # crack stays in band f35-36
