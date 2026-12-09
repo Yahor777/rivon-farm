@@ -1,0 +1,9 @@
+{
+ "selected": [
+  "takes/b1_s3.wav",
+  "takes/b2_s6.wav",
+  "takes/b3_s5.wav"
+ ],
+ "gap_s": 0.34,
+ "why": "b1_s3: min_prob .99 cos .912 no artifacts; b2_s6: min_prob .88 cos .918 (b2 s1-3 min_prob <.8 / level jumps); b3_s5: min_prob .82 cos .901, flagged 'clicks' at 3.72/3.84 s coincide across all b3 seeds (fricatives in 'Poczekaj'), b3_s1 has a unique click at 5.32"
+}

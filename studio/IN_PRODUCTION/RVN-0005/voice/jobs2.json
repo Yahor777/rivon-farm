@@ -1,0 +1,52 @@
+[
+ {
+  "out": "/home/claude/rivon-farm/studio/IN_PRODUCTION/RVN-0005/voice/takes/b2_s4.wav",
+  "seed": 4,
+  "text": "Pędzlem tam nie dojdziesz. Dlatego zabezpiecz drewno jeszcze przed montażem, ze wszystkich stron.",
+  "prompt_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_prompt_live_16k.wav",
+  "prompt_text": "Zanim zamówisz drewno na pergolę, zadaj sprzedawcy trzy proste pytania. Łącznik musi pasować do prawdziwego przekroju, nie do tego z cennika.",
+  "reference_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_ref_16k.wav",
+  "cfg": 2.0,
+  "steps": 10
+ },
+ {
+  "out": "/home/claude/rivon-farm/studio/IN_PRODUCTION/RVN-0005/voice/takes/b2_s5.wav",
+  "seed": 5,
+  "text": "Pędzlem tam nie dojdziesz. Dlatego zabezpiecz drewno jeszcze przed montażem, ze wszystkich stron.",
+  "prompt_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_prompt_live_16k.wav",
+  "prompt_text": "Zanim zamówisz drewno na pergolę, zadaj sprzedawcy trzy proste pytania. Łącznik musi pasować do prawdziwego przekroju, nie do tego z cennika.",
+  "reference_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_ref_16k.wav",
+  "cfg": 2.0,
+  "steps": 10
+ },
+ {
+  "out": "/home/claude/rivon-farm/studio/IN_PRODUCTION/RVN-0005/voice/takes/b2_s6.wav",
+  "seed": 6,
+  "text": "Pędzlem tam nie dojdziesz. Dlatego zabezpiecz drewno jeszcze przed montażem, ze wszystkich stron.",
+  "prompt_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_prompt_live_16k.wav",
+  "prompt_text": "Zanim zamówisz drewno na pergolę, zadaj sprzedawcy trzy proste pytania. Łącznik musi pasować do prawdziwego przekroju, nie do tego z cennika.",
+  "reference_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_ref_16k.wav",
+  "cfg": 2.0,
+  "steps": 10
+ },
+ {
+  "out": "/home/claude/rivon-farm/studio/IN_PRODUCTION/RVN-0005/voice/takes/b3_s4.wav",
+  "seed": 4,
+  "text": "Najstaranniej końce, bo chłoną wodę szybciej niż boki. Poczekaj, aż powłoka wyschnie. Dopiero wtedy skręcaj.",
+  "prompt_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_prompt_live_16k.wav",
+  "prompt_text": "Zanim zamówisz drewno na pergolę, zadaj sprzedawcy trzy proste pytania. Łącznik musi pasować do prawdziwego przekroju, nie do tego z cennika.",
+  "reference_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_ref_16k.wav",
+  "cfg": 2.0,
+  "steps": 10
+ },
+ {
+  "out": "/home/claude/rivon-farm/studio/IN_PRODUCTION/RVN-0005/voice/takes/b3_s5.wav",
+  "seed": 5,
+  "text": "Najstaranniej końce, bo chłoną wodę szybciej niż boki. Poczekaj, aż powłoka wyschnie. Dopiero wtedy skręcaj.",
+  "prompt_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_prompt_live_16k.wav",
+  "prompt_text": "Zanim zamówisz drewno na pergolę, zadaj sprzedawcy trzy proste pytania. Łącznik musi pasować do prawdziwego przekroju, nie do tego z cennika.",
+  "reference_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_ref_16k.wav",
+  "cfg": 2.0,
+  "steps": 10
+ }
+]
