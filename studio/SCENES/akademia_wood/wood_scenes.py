@@ -18,7 +18,7 @@ import os, sys, math, argparse, random
 from pathlib import Path
 import numpy as np
 import bpy, bmesh
-from mathutils import Vector, Matrix
+from mathutils import Vector, Matrix, Euler
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -1948,34 +1948,68 @@ def sprig_lib():
 
 
 def sprig_cover(emitter, density, seed, scale=(0.9, 1.5), tilt=0.55):
-    """Geometry nodes on emitter: scanned sprigs on its faces, base on the surface, growing along the face normal with a
-    random tilt and spin, random variant and size; the emitter itself stays as the dark inner core."""
+    """Scanned sprigs on the faces of emitter (base on the surface, growing along the face normal with a random tilt
+    and spin, random variant and size); the emitter itself stays as the dark inner core.
+    Round 10 (QA v4 flicker): the scatter is computed HERE in numpy with a fixed seed and stored as a point mesh
+    (attributes var / scl / rot); geometry nodes only instance on those points. The previous version used the GN
+    'Distribute Points on Faces' node, whose result was not reproducible between Blender processes (the hydrangea
+    spheres got 124-155 sprigs depending on the process: the emitter's polygon/loop order and quad triangulation are
+    not reproducible between processes), so frames rendered by different farm tasks had different hydrangeas and their shadows
+    on the lawn jumped from frame to frame. Triangles are built here from canonically ordered polygons by a fixed fan split."""
     coll = sprig_lib()
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = emitter.evaluated_get(dg); me = ev.to_mesh(); mw = ev.matrix_world.copy()
+    # own triangulation: the emitter's polygon/loop order (bmesh UV sphere) and Blender's quad split are NOT
+    # reproducible between processes, which is what made the scatter change per process
+    co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
+    lv = np.empty(len(me.loops), np.int64); me.loops.foreach_get("vertex_index", lv)
+    ls = np.empty(len(me.polygons), np.int64); me.polygons.foreach_get("loop_start", ls)
+    lt = np.empty(len(me.polygons), np.int64); me.polygons.foreach_get("loop_total", lt)
+    polys = []
+    for s0, n_ in zip(ls, lt):                              # canonical form: start at the lowest vertex index (winding
+        pv = list(lv[s0:s0 + n_]); i0 = pv.index(min(pv))   # kept), polygons sorted -> independent of the polygon/loop
+        polys.append(tuple(pv[i0:] + pv[:i0]))              # order, which bmesh does not reproduce between processes
+    tri = np.array([(pv[0], pv[j], pv[j + 1]) for pv in sorted(polys) for j in range(1, len(pv) - 1)], np.int64)
+    ev.to_mesh_clear()
+    a, b_, c = co[tri[:, 0]], co[tri[:, 1]], co[tri[:, 2]]
+    cr = np.cross(b_ - a, c - a); area = 0.5 * np.linalg.norm(cr, axis=1)
+    keep = area > 1e-12; a, b_, c, cr, area = a[keep], b_[keep], c[keep], cr[keep], area[keep]
+    nrm = cr / np.linalg.norm(cr, axis=1)[:, None]
+    rng = np.random.default_rng(seed)
+    n = int(round(area.sum() * density))
+    ti = rng.choice(len(area), n, p=area / area.sum())
+    u = rng.uniform(0, 1, n); v = rng.uniform(0, 1, n); flip = u + v > 1; u[flip], v[flip] = 1 - u[flip], 1 - v[flip]
+    P = a[ti] + (b_[ti] - a[ti]) * u[:, None] + (c[ti] - a[ti]) * v[:, None]
+    var = rng.integers(0, 4, n); scl = rng.uniform(scale[0], scale[1], n)
+    eul = np.c_[rng.uniform(-tilt, tilt, n), rng.uniform(-tilt, tilt, n), rng.uniform(0, 6.2832, n)]
+    rot = np.zeros((n, 3))
+    for k in range(n):
+        q = Vector(nrm[ti[k]]).to_track_quat("Z", "Y")
+        rot[k] = (q.to_matrix() @ Matrix(Euler(eul[k], "XYZ").to_matrix())).to_euler("XYZ")[:]
+    pm = bpy.data.meshes.new(emitter.name + "_pts"); pm.vertices.add(n); pm.vertices.foreach_set("co", P.ravel())
+    for nm, typ, arr in (("var", "INT", var.astype(np.int32)), ("scl", "FLOAT", scl.astype(np.float32)), ("rot", "FLOAT_VECTOR", rot.astype(np.float32).ravel())):
+        at = pm.attributes.new(nm, typ, "POINT"); at.data.foreach_set("vector" if typ == "FLOAT_VECTOR" else "value", arr)
+    pm.update()
+    po = bpy.data.objects.new(emitter.name + "_pts", pm); FL.link(po, COL); po.matrix_world = mw
     ng = bpy.data.node_groups.new(emitter.name + "_gn", "GeometryNodeTree")
     ng.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
     ng.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
     N_ = ng.nodes; L_ = ng.links.new
     gi = N_.new("NodeGroupInput"); go = N_.new("NodeGroupOutput")
-    ds = N_.new("GeometryNodeDistributePointsOnFaces"); ds.inputs["Density"].default_value = density; ds.inputs["Seed"].default_value = seed
-    L_(gi.outputs[0], ds.inputs["Mesh"])
+    m2p = N_.new("GeometryNodeMeshToPoints"); L_(gi.outputs[0], m2p.inputs["Mesh"])
     ci = N_.new("GeometryNodeCollectionInfo"); ci.inputs["Collection"].default_value = coll
     ci.inputs["Separate Children"].default_value = True; ci.inputs["Reset Children"].default_value = True
-    def rnd(dt, lo, hi, sd):
-        r = N_.new("FunctionNodeRandomValue"); r.data_type = dt
-        r.inputs["Min"].default_value = lo; r.inputs["Max"].default_value = hi; r.inputs["Seed"].default_value = sd
-        return r.outputs[0]
+    def attr(nm, dt):
+        na = N_.new("GeometryNodeInputNamedAttribute"); na.data_type = dt; na.inputs["Name"].default_value = nm
+        return na.outputs[0]
     io = N_.new("GeometryNodeInstanceOnPoints")
-    L_(ds.outputs["Points"], io.inputs["Points"]); L_(ci.outputs[0], io.inputs["Instance"])
+    L_(m2p.outputs[0], io.inputs["Points"]); L_(ci.outputs[0], io.inputs["Instance"])
     io.inputs["Pick Instance"].default_value = True
-    L_(rnd("INT", 0, 3, seed + 1), io.inputs["Instance Index"])
-    L_(ds.outputs["Rotation"], io.inputs["Rotation"])
-    L_(rnd("FLOAT", scale[0], scale[1], seed + 2), io.inputs["Scale"])
-    e2r = N_.new("FunctionNodeEulerToRotation"); L_(rnd("FLOAT_VECTOR", (-tilt, -tilt, 0.0), (tilt, tilt, 6.2832), seed + 3), e2r.inputs[0])
-    ro = N_.new("GeometryNodeRotateInstances"); L_(io.outputs[0], ro.inputs["Instances"]); L_(e2r.outputs[0], ro.inputs["Rotation"])
-    ro.inputs["Local Space"].default_value = True
-    jn = N_.new("GeometryNodeJoinGeometry"); L_(ro.outputs[0], jn.inputs[0]); L_(gi.outputs[0], jn.inputs[0])
-    L_(jn.outputs[0], go.inputs[0])
-    md = emitter.modifiers.new("sprigs", "NODES"); md.node_group = ng
+    L_(attr("var", "INT"), io.inputs["Instance Index"])
+    e2r = N_.new("FunctionNodeEulerToRotation"); L_(attr("rot", "FLOAT_VECTOR"), e2r.inputs[0]); L_(e2r.outputs[0], io.inputs["Rotation"])
+    L_(attr("scl", "FLOAT"), io.inputs["Scale"])
+    L_(io.outputs[0], go.inputs[0])
+    md = po.modifiers.new("sprigs", "NODES"); md.node_group = ng
     return emitter
 
 

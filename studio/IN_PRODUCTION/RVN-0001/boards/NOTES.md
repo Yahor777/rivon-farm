@@ -1,3 +1,35 @@
+# RVN-0001 round 10b: C lawn flicker (QA v4 B1), cause and fix
+
+**Cause: the hydrangea scatter was not the same in every Blender process.** It was not sampling noise.
+- Within one process, the scene is static. I hashed every object's evaluated geometry and instance transforms at f20/f21/f22; only the camera and sun change.
+- Between processes, the five hydrangea sprig balls (geometry nodes "Distribute Points on Faces" on a bmesh UV sphere) came out different: 124-155 sprigs per ball depending on the process.
+- Two causes, both verified by hashing:
+  - bmesh builds the UV sphere with a different polygon/loop order in every process (same vertex positions).
+  - The quad triangulation of that sphere is not reproducible either.
+- Every frame rendered in its own process (farm tasks, or still renders) therefore got different hydrangeas, and their dappled shadows on the lawn jumped from frame to frame. More samples or better denoising cannot fix that.
+- Proof: the same frame (f20) with the same seed in two processes differs by MAD 0.78 on the blurred lawn crop.
+  - With the sprigs hidden: 0.21.
+  - At 128 spp with adaptive sampling and denoising off: still 1.1.
+
+**Fix (`sprig_cover`):** the scatter is now computed in Python/numpy with a fixed seed.
+- The polygons are first put in a canonical order (each starts at its lowest vertex index, then sorted) and triangulated by a fixed fan split. Then area-weighted points, variant, size, tilt and spin are drawn.
+- The results are stored as a point mesh (attributes `var` / `scl` / `rot`). Geometry nodes now only instance sprigs on those points; there is no random node left in the tree.
+- Same density, size, tilt and spin ranges as round 9, so the look is the same: hedges about 4.4-4.5 k sprigs each, hydrangeas 141 each.
+- Verified: all 269 evaluated objects are bit-identical across 3 separate processes at f20, f21 and f22. Within a process, only the camera and sun change between frames.
+
+**Flicker metric:** mean absolute difference between consecutive frames, 9-px-blurred lawn crop (x 540-1080, y 800-1300 at 1080×1920). Rendered at 540×960, 32 spp, every frame in its own process:
+
+| Version | f20→21 | f21→22 | f22→23 |
+|---|---|---|---|
+| Round 9 code (before) | 1.35 | 1.57 | 1.18 |
+| **Fixed** | **0.62** | **0.62** | **0.62** |
+| Round 8 C (reference) | 0.55 | 0.51 | 0.55 |
+| Coordinator's /tmp/fC3 (1080, 112 spp) | 1.13 | 1.32 | 1.32 |
+
+The remaining 0.62 is smooth: it comes from the camera move and the sun sweep. C needs a full re-render.
+
+---
+
 # RVN-0001 round 10 (QA v4 = 88): shot A pull-back landing, splice f53-75
 
 Only the camera re-timing in shot A changed (`a_pull_landing`, `A_LAND`). Nothing else changed. The render flags and the C lawn saturation from commit 00e0bff are untouched.
