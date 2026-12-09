@@ -1,0 +1,1 @@
+{"name":"RVN-0001-C4","script":"studio/SCENES/akademia_wood/wood_scenes.py","args":"--shot C --adaptive 0.01 --min-spp 32 --hq-denoise","start":1,"end":190,"parts":20,"w":1080,"h":1920,"spp":64,"chunk":3,"assets":"studio/SCENES/akademia_wood/assets.txt"}
