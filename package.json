@@ -1,0 +1,15 @@
+{
+ "id": "RVN-0001",
+ "title": "3 pytania do sprzedawcy drewna",
+ "release": "studio-RVN-0001-final",
+ "files": [
+  "RVN-0001 3 pytania do sprzedawcy drewna.mp4",
+  "cover.jpg",
+  "post.md",
+  "captions.srt",
+  "sources.md",
+  "qa_report.md"
+ ],
+ "qa": 90,
+ "owner_approved": "2026-12-09"
+}
