@@ -16,11 +16,11 @@ sees the same queue). Only one writer at a time: take the lock first.
   python3 studio_db.py report [--day YYYY-MM-DD]  daily report as markdown
   python3 studio_db.py lock NAME / unlock NAME    cooperative lock (stale after 6 h)
 """
-import argparse, datetime as dt, json, os, re, sqlite3, sys, unicodedata
+import os, argparse, datetime as dt, json, os, re, sqlite3, sys, unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(HERE, "..", "studio.db")
-STAGES = ["IDEA", "RESEARCH", "SCRIPT", "STORYBOARD", "ASSET_CHECK", "ANIMATIC", "PREVIEW",
+STAGES = ["IDEA", "RESEARCH", "SCRIPT", "SCRIPT_APPROVAL", "STORYBOARD", "ASSET_CHECK", "ANIMATIC", "PREVIEW",
           "REVIEW", "FINAL_RENDER", "AUDIO_MIX", "QA", "READY", "PUBLISHED", "REWORK", "DROPPED"]
 PILLARS = {"Akademia": 0.30, "Motion": 0.30, "Detail": 0.20, "Projects": 0.20}
 READY_MIN_SCORE = 90
@@ -152,6 +152,12 @@ def stage(a):
     with con() as c:
         r = c.execute("SELECT score FROM videos WHERE id=?", (a.id,)).fetchone()
         if r is None: sys.exit(f"unknown id {a.id}")
+        # owner rule 09.12.2026: nothing past the script without the owner's (management's) approval of text + visuals
+        gated = STAGES[STAGES.index("STORYBOARD"):STAGES.index("PUBLISHED") + 1]
+        if a.stage in gated:
+            ok = os.path.exists(os.path.join(os.path.dirname(DB), "IN_PRODUCTION", a.id, "SCRIPT_APPROVED.md"))
+            if not ok:
+                sys.exit(f"refused: {a.stage} needs IN_PRODUCTION/{a.id}/SCRIPT_APPROVED.md (owner/management approval of script + visuals)")
         if a.stage == "READY":
             qa = c.execute("SELECT total,verdict,reviewer FROM qa WHERE video_id=? ORDER BY ts DESC LIMIT 1", (a.id,)).fetchone()
             if not qa or qa["verdict"] != "READY" or (qa["total"] or 0) < READY_MIN_SCORE:

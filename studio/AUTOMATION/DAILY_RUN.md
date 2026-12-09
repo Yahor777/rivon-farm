@@ -17,8 +17,11 @@
 
 ## 2. Новые ролики
 `studio_db.py next --n <норма>` → для каждого:
-IDEA (8 вопросов) → RESEARCH (досье + `studio_db.py source`) → SCRIPT (PL, одна мысль, хук 0–2 с; Polish Editor — отдельный субагент) → STORYBOARD (3–8 кадров 540×960, смотреть Read) → ASSET_CHECK → ANIMATIC → PREVIEW (≥ 5 полноразмерных кадров) → REVIEW (независимый субагент) → FINAL_RENDER (ферма `render-weekly.yml`, ветка `weekly/<ID>` с `run.json`; движок `videos/weekly/engine.py` можно расширять, геометрию RIVON не трогать).
+IDEA (8 вопросов) → RESEARCH (досье + `studio_db.py source`) → SCRIPT (PL, одна мысль, хук 0–2 с; Polish Editor — отдельный субагент) → **SCRIPT_APPROVAL** → STORYBOARD (3–8 кадров 540×960, смотреть Read) → ASSET_CHECK → ANIMATIC → PREVIEW (≥ 5 полноразмерных кадров) → REVIEW (независимый субагент) → FINAL_RENDER (ферма `render-weekly.yml`, ветка `weekly/<ID>` с `run.json`; движок `videos/weekly/engine.py` можно расширять, геометрию RIVON не трогать).
 Стадии фиксировать `studio_db.py stage <ID> <STAGE> --note …`, файлы — `studio/IN_PRODUCTION/<ID>/`.
+
+### 2a. Согласование сценария (обязательно, правило владельца 09.12.2026)
+После SCRIPT: документ на согласование (Docs-артефакт, если доступен; иначе `IN_PRODUCTION/<ID>/script_for_approval.md` + SendUserFile) на русском с польским текстом: что меняется/о чём ролик; таблица голоса (время · PL · перевод); таблица сцен (что в кадре · текст на экране · цифры); факты и источники; вопросы к руководству. Отправить владельцу (ссылка/файл + PushNotification), `studio_db.py stage <ID> SCRIPT_APPROVAL`, и дальше этот ролик НЕ двигать. Продолжать только когда есть `IN_PRODUCTION/<ID>/SCRIPT_APPROVED.md` (пишет сессия, получившая одобрение владельца: дата, цитата, версия сценария, ответы на вопросы). Правки руководства → новая версия сценария и снова на согласование. Пока ждём — работать над другими роликами (не больше 3 сценариев одновременно в ожидании).
 
 ## 3. Голос (Akademia, Detail, Projects — по сценарию; ASMR/Motion — без голоса)
 Локально, по `studio/AUTOMATION/voice/README.md` (VoxCPM2, голос марки `AUDIO_LIBRARY/voice/rivon_voice.json`):
