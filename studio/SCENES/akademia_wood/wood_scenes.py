@@ -2592,8 +2592,18 @@ def shot_G():
 
 
 SHOTS = {"A": shot_A, "A0": shot_A0, "B": shot_B, "C": shot_C, "D": shot_D, "E": shot_E, "F": shot_F, "G": shot_G}
+_XM = HERE / "xmas_shots.py"                      # xmas series shots (PLAN_XMAS.md); share every helper above
+exec(compile(_XM.read_text(), str(_XM), "exec"))
+SHOTS.update(XSHOTS)
 res = SHOTS[A.shot]()
 ease_all()
+if A.shot in XBAKED:          # per-frame baked camera path: keep it exactly as computed (no re-easing between frames)
+    for idb in (S.camera, S.camera.data, S.camera.data.dof.focus_object):
+        for fc_ in _fcurves_of(idb):
+            for kp in fc_.keyframe_points:
+                kp.interpolation = "LINEAR"
+if A.tags and A.shot in XTAGS:
+    XTAGS[A.shot](A.tags); sys.exit(0)
 if A.shot in ("A", "C"):      # per-frame shape-key states of the crack / dust: exact linear hand-over between frames
     for nm in (("hero_beam", "crack_dust") if A.shot == "A" else ("beam_c",)):
         sk_ = bpy.data.objects[nm].data.shape_keys
@@ -2670,7 +2680,7 @@ S.render.fps = 30
 S.render.resolution_x, S.render.resolution_y = A.w, A.h
 S.view_settings.view_transform = "AgX"
 S.view_settings.look = "AgX - Medium High Contrast"
-S.view_settings.exposure = {"A0": -0.45, "A": -0.35, "B": -0.6, "C": 0.45, "D": -0.2, "E": -0.2, "F": -0.3, "G": 0.1}[A.shot] + EXPOSURE
+S.view_settings.exposure = {"A0": -0.45, "A": -0.35, "B": -0.6, "C": 0.45, "D": -0.2, "E": -0.2, "F": -0.3, "G": 0.1, **XEXPO}[A.shot] + EXPOSURE
 S.render.image_settings.file_format = "JPEG"; S.render.image_settings.quality = 94
 Path(A.out).mkdir(parents=True, exist_ok=True)
 if A.still:
