@@ -2602,6 +2602,12 @@ if A.shot in XBAKED:          # per-frame baked camera path: keep it exactly as 
         for fc_ in _fcurves_of(idb):
             for kp in fc_.keyframe_points:
                 kp.interpolation = "LINEAR"
+    for c_ in XCUTS.get(A.shot, ()):               # hard cuts: hold the outgoing pose until the half-frame key (no blur smear)
+        for idb in (S.camera, S.camera.data, S.camera.data.dof.focus_object):
+            for fc_ in _fcurves_of(idb):
+                for kp in fc_.keyframe_points:
+                    if abs(kp.co.x - (c_ - 1)) < 1e-3:
+                        kp.interpolation = "CONSTANT"
     for ob_ in bpy.data.objects:                  # visibility switches stay switches (ease_all made them Bezier)
         for fc_ in _fcurves_of(ob_):
             if fc_.data_path in ("hide_render", "hide_viewport"):

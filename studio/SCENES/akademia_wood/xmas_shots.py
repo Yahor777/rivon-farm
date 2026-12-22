@@ -3,7 +3,7 @@
 # Every shot registers itself in XSHOTS; per-frame label anchors (1080x1920 px, y from top) in XTAGS (--tags out.json).
 # RIVON geometry: only FL.build_pergola (exact STEP meshes from videos/rivon_film/cad, layout.json - 0 collisions).
 
-XSHOTS, XTAGS, XEXPO, XBAKED = {}, {}, {}, set()
+XSHOTS, XTAGS, XEXPO, XBAKED, XCUTS = {}, {}, {}, set(), {}
 
 
 def day_sun(energy=4.4, elev=36.0, az=235.0, sky_strength=0.14, col=(255, 236, 214)):
@@ -150,7 +150,7 @@ def hermite_path(wps, end):
     return out
 
 
-def baked_camera(path, fstop=5.6, sensor=36):
+def baked_camera(path, fstop=5.6, sensor=36, cuts=()):
     """One key per frame (LINEAR) from hermite_path; rotation via track quat with euler continuity."""
     cam = bpy.data.objects.new("CAM", bpy.data.cameras.new("CAM")); FL.link(cam, COL); S.camera = cam
     cam.data.sensor_width = sensor; cam.data.clip_start = 0.01
@@ -158,6 +158,15 @@ def baked_camera(path, fstop=5.6, sensor=36):
     foc = bpy.data.objects.new("FOCUS", None); FL.link(foc, COL); cam.data.dof.focus_object = foc
     prev = None
     for f, (loc, tgt, lens) in enumerate(path, start=1):
+        if f in cuts:                                    # hard cut: the new pose already at f-0.5 (motion-blur subframes never straddle the cut)
+            for ff in (f - 0.5, f):
+                cam.location = loc; cam.keyframe_insert("location", frame=ff)
+                e = (tgt - loc).to_track_quat("-Z", "Y").to_euler()
+                cam.rotation_euler = e; cam.keyframe_insert("rotation_euler", frame=ff)
+                cam.data.lens = lens; cam.data.keyframe_insert("lens", frame=ff)
+                foc.location = tgt; foc.keyframe_insert("location", frame=ff)
+            prev = e
+            continue
         cam.location = loc; cam.keyframe_insert("location", frame=f)
         e = (tgt - loc).to_track_quat("-Z", "Y").to_euler("XYZ", prev) if prev else (tgt - loc).to_track_quat("-Z", "Y").to_euler()
         cam.rotation_euler = e; prev = e; cam.keyframe_insert("rotation_euler", frame=f)
@@ -340,12 +349,28 @@ X18_END = 495
 X18_CUTS = [1, 111, 216, 346]
 
 
+def powder_coat_macro():
+    """RAL 9005 powder coat for macro shots: deep black, satin, visible fine orange peel, no dust blotches."""
+    m, T = new_mat("RIVON_RAL9005_macro"); b = T.b
+    b.inputs["Base Color"].default_value = (0.0016, 0.0020, 0.0026, 1)
+    b.inputs["Specular IOR Level"].default_value = 0.36; b.inputs["Specular Tint"].default_value = (0.62, 0.80, 1.0, 1)
+    tc = T.n("ShaderNodeTexCoord")
+    peel = T.noise(tc.outputs["Object"], 520.0, 3.0, 0.55); fine = T.noise(tc.outputs["Object"], 2600.0, 2.0, 0.5)
+    T.l(T.maprange(fine.outputs["Fac"], 0.3, 0.7, 0.34, 0.44), b.inputs["Roughness"])
+    bp = T.n("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.28; bp.inputs["Distance"].default_value = 0.00025
+    T.l(peel.outputs["Fac"], bp.inputs["Height"])
+    bv = T.n("ShaderNodeBevel"); bv.samples = 4; bv.inputs["Radius"].default_value = 0.0007
+    T.l(bv.outputs[0], bp.inputs["Normal"]); T.l(bp.outputs[0], b.inputs["Normal"])
+    return m
+
+
 def garden_table(top_z=0.80, L=2.1, D=1.10):
-    m = wood("tbl18_oak", OAK, rough_side=0.6, img="coated_pine", tile=1.4, seed=0.53, lo=0.025, hi=0.09, heart_r=0.0, checks=False, end_dust=False)
+    wpal = dict(early=srgb(128, 114, 98), late=srgb(100, 88, 76), knot=srgb(80, 68, 58), end_early=srgb(120, 106, 92), end_late=srgb(96, 84, 72), heart=srgb(255, 255, 255))
+    m = wood("tbl18_oak", wpal, rough_side=0.82, img="coated_pine", tile=1.4, seed=0.53, lo=0.025, hi=0.09, heart_r=0.0, checks=False, end_dust=False)   # weathered, matte, darker than the beam
     nst = 8; sw = D / nst
     for i in range(nst):
         beam(f"tbl18_stave_{i}", L, (0, -D / 2 + sw * (i + 0.5), top_z - 0.02), m, rot=(0, math.radians(90), 0), w=0.04, h=sw - 0.004, r=0.0015)
-    lm = wood("tbl18_leg", OAK, seed=0.77, heart_r=0.0, checks=False, end_dust=False)
+    lm = wood("tbl18_leg", wpal, seed=0.77, rough_side=0.82, heart_r=0.0, checks=False, end_dust=False)
     for sx in (-1, 1):
         for sy in (-1, 1):
             beam(f"tbl18_leg{sx}{sy}", top_z - 0.04, (sx * (L / 2 - 0.16), sy * (D / 2 - 0.08), (top_z - 0.04) / 2), lm, rot=(0, 0, 0), w=0.08, r=0.002)
@@ -362,7 +387,7 @@ def shot_X18():
     lm = varied_lawn("lawn_x18", (-1.05, 1.05, -0.55, 0.55)); tame_bounce(lm)
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
     tz = garden_table()
-    tro = trojak(neutral=True); tro.location = (0, 0, tz + 0.100)
+    tro = trojak(neutral=True); tro.location = (0, 0, tz + 0.100); tro.data.materials[0] = powder_coat_macro()
     pal = dict(PINE); pal["knot"] = PINE["late"]; pal["late"] = srgb(198, 148, 92); pal["end_late"] = srgb(176, 134, 88)
     m = wood("pine_x18", pal, seed=0.43, tile=0.6)                    # macro: finer scanned fibre detail, stronger latewood
     yc, zc, L = -0.050, tz + 0.100 + 0.050, 0.62
@@ -371,9 +396,8 @@ def shot_X18():
     beam("support_block18", 0.18, (0.52, yc, tz + BEAM / 2), off_m, rot=(math.radians(90), 0, 0))
     rbox("shim18", (0.11, 0.16, 0.0088), (0.52, yc, tz + BEAM + 0.0044), pbr("ply_shim18", "plywood", scale=0.6, bump=0.2), bevel=0.0008)
     b = beam("beam_x18", L, (end_seat + L / 2 + 0.30, yc, zc), m)
-    for f, xe in ((1, 0.42), (120, 0.42), (290, 0.012), (305, 0.0), (X18_END, 0.0)):   # waits, slides in (slows over the last ~12 mm), seats, holds
+    for f, xe in ((1, 0.42), (62, 0.42), (290, 0.012), (305, 0.0), (X18_END, 0.0)):   # waits, slides in (slows over the last ~12 mm), seats, holds
         b.location = (end_seat + xe + L / 2, yc, zc); b.keyframe_insert("location", frame=f)
-    sawdust(0.45, -0.25, tz, 0.35, 0.18, n=500, seed=18, size=0.0011)
     # garden around the table: hedge, hydrangeas, trees, a house far back (bokeh)
     sprig_hedge("x18_hedge", (-6.0, 3.4), (6.0, 3.4), height=1.9, depth=0.85, density=120, seed=181)
     flw = [plain("x18_fl_a", srgb(238, 232, 220), rough=0.7), plain("x18_fl_b", srgb(222, 196, 214), rough=0.7)]
@@ -386,25 +410,33 @@ def shot_X18():
     lawn_blades_v(-2.5, 3.5, -3.5, 2.6, 1300.0, 181, (-0.01, 0.01, -0.01, 0.01), daisies=1.0)
     S.frame_start, S.frame_end = 1, X18_END
     t = tz
+    # glint sweep (review r1): a soft strip light slides past the logo face f1-60, seen only in reflections
+    gl = area("x18_glint", (-0.25, -0.95, t + 0.45), (0.10, -0.10, t + 0.15), 90, 0.9, srgb(250, 248, 244), size_y=0.12)
+    gl.visible_diffuse = False; gl.visible_glossy = True
+    for f_, x_ in ((1, -0.25), (60, 0.55)):
+        gl.location = (x_, -0.95, t + 0.45); gl.keyframe_insert("location", frame=f_)
+        gl.rotation_euler = (Vector((0.10 + (x_ + 0.25) * 0.4, -0.10, t + 0.15)) - Vector(gl.location)).to_track_quat("-Z", "Y").to_euler()
+        gl.keyframe_insert("rotation_euler", frame=f_)
+    # the open sleeve reads hollow (f80-110): a small soft light into the mouth, only during shot a
+    ml = area("x18_mouth", (0.72, -0.30, t + 0.22), (0.30, -0.05, t + 0.15), 14, 0.25, srgb(252, 240, 222))
+    for f_, e_ in ((1, 14.0 * AREA_SCALE), (110, 14.0 * AREA_SCALE), (111, 0.0)):
+        ml.data.energy = e_; ml.data.keyframe_insert("energy", frame=f_)
     shots = [
-        [(1,   (0.38, -0.68, t + 0.205), (0.10, -0.100, t + 0.150), 70.0), (110, (0.74, -0.56, t + 0.235), (0.38, -0.100, t + 0.160), 70.0)],   # logo -> empty sleeve mouth
-        [(111, (0.20, -0.50, t + 0.220), (0.46, -0.070, t + 0.150), 85.0), (215, (0.16, -0.52, t + 0.210), (0.34, -0.070, t + 0.150), 85.0)],   # end grain approaches and enters the sleeve mouth (mouth on the left)
-        [(216, (0.80, -0.86, t + 0.33), (0.18, -0.05, t + 0.10), 50.0), (300, (0.60, -0.74, t + 0.28), (0.18, -0.06, t + 0.11), 45.0),
-         (345, (0.56, -0.71, t + 0.27), (0.17, -0.06, t + 0.11), 44.0)],
-        [(346, (0.62, -0.92, t + 0.33), (0.16, -0.04, t + 0.10), 42.0), (440, (0.84, -1.02, t + 0.60), (0.20, 0.02, t + 0.04), 40.0),
-         (495, (0.90, -1.13, t + 0.645), (0.20, 0.02, t + 0.04), 40.0)]   # keeps drifting under the logo,
+        [(1,   (0.36, -0.74, t + 0.205), (0.07, -0.100, t + 0.150), 62.0), (110, (0.74, -0.58, t + 0.235), (0.38, -0.100, t + 0.160), 66.0)],   # full logo -> hollow sleeve mouth, beam end already coming in on the right
+        [(111, (0.12, -0.56, t + 0.220), (0.40, -0.070, t + 0.150), 80.0), (215, (0.09, -0.57, t + 0.210), (0.30, -0.070, t + 0.150), 80.0)],   # end grain crosses the mouth ~f150-180 (mouth on the left)
+        [(216, (0.80, -0.86, t + 0.33), (0.18, -0.05, t + 0.10), 50.0), (300, (0.62, -0.75, t + 0.29), (0.18, -0.06, t + 0.11), 45.0),
+         (380, (0.66, -0.86, t + 0.40), (0.18, -0.03, t + 0.08), 42.0), (450, (0.84, -1.03, t + 0.60), (0.20, 0.02, t + 0.04), 40.0),
+         (495, (0.88, -1.10, t + 0.635), (0.20, 0.02, t + 0.04), 40.0)],   # c+d one move: seat, then a continuous rise/pull-back (no jump cut)
     ]
-    path = []
-    for sh in shots:
-        seg = hermite_path(sh, sh[-1][0])[sh[0][0] - 1:]
-        path += seg
-    baked_camera(path, fstop=3.2)
+    path = hermite_path(shots[0], 110) + hermite_path(shots[1], 215)[110:] + flight_path(shots[2], 495, floor=0.05, sigma=8.0, ease_out=0)[215:]
+    baked_camera(path, fstop=3.2, cuts=(111, 216))
     cam = S.camera
-    for f, fs in ((1, 2.8), (110, 2.8), (111, 3.2), (215, 3.2), (216, 5.6), (345, 5.6), (346, 5.6), (495, 6.3)):   # constant per shot
+    for f, fs in ((1, 2.8), (110, 2.8), (111, 3.2), (215, 3.2), (216, 5.6), (380, 5.6), (495, 6.3)):
         cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
+    S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.45
 
 
-XSHOTS["X18"] = shot_X18; XEXPO["X18"] = 0.3; XBAKED.add("X18")
+XSHOTS["X18"] = shot_X18; XEXPO["X18"] = 0.3; XBAKED.add("X18"); XCUTS["X18"] = (111, 216)
 
 
 # ======================================================================================================================
