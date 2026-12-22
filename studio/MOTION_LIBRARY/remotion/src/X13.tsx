@@ -112,12 +112,12 @@ export type X13Cfg = {
 export const X13_CFG: X13Cfg = {
   hook: [0, 66],
   tags: [
-    { id: "stopa", name: "Stopa", desc: "Podstawa słupa", from: 86, to: 142, lineY: 820 },
-    { id: "trojak", name: "Trojak 3D", desc: "Słup i dwie belki w narożniku", from: 204, to: 258, lineY: 560 },
-    { id: "mocow", name: "Mocowanie belek 2", desc: "Krokiew do belki, od wewnątrz", from: 298, to: 352, lineY: 1150, below: true },
+    { id: "stopa", name: "Stopa", desc: "Podstawa słupa", from: 84, to: 136, lineY: 820 },
+    { id: "trojak", name: "Trojak 3D", desc: "Słup i dwie belki w narożniku", from: 204, to: 256, lineY: 560 },
+    { id: "mocow", name: "Mocowanie belek 2", desc: "Krokiew do belki, od wewnątrz", from: 306, to: 372, lineY: 1150, below: true },
   ],
-  names: [372, 446],
-  logo: 446,
+  names: [382, 452],
+  logo: 452,
 };
 
 export const X13: React.FC<{ still: boolean }> = ({ still }) => {

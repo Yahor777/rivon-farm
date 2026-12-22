@@ -221,9 +221,9 @@ X13_WP = [  # frame (target arrival), camera, target, lens  -> flight_path(): on
     (150, (-1.25, -4.00, 0.62), (-1.70, -2.99, 0.30), 40.0),  #   drift while the label reads
     (215, (-1.00, -4.15, 2.05), (-1.68, -3.00, 2.45), 40.0),  # crane up to Trojak 3D C1 (logo face -Y)
     (265, (-0.70, -4.05, 2.30), (-1.68, -3.00, 2.50), 40.0),  #   drift
-    (325, (-0.80, -2.20, 2.02), (-1.66, -0.96, 2.52), 34.0),  # under the end beam (bottom 2.50) into the frame: Mocowanie belek 2
-    (370, (-0.62, -1.65, 2.06), (-1.66, -0.62, 2.53), 34.0),  #   drift along the long beam
-    (430, (1.70, -7.10, 1.65), (-0.10, 0.30, 1.40), 23.0),     # out through the front opening
+    (330, (-0.80, -2.20, 2.02), (-1.66, -0.96, 2.52), 34.0),  # under the end beam (bottom 2.50) into the frame: Mocowanie belek 2
+    (388, (-0.62, -1.65, 2.06), (-1.66, -0.62, 2.53), 34.0),  #   drift along the long beam
+    (442, (1.70, -7.10, 1.65), (-0.10, 0.30, 1.40), 23.0),     # out through the front opening
     (495, (2.45, -8.70, 1.95), (-0.15, 0.20, 1.32), 21.0),     # 3/4 hero (~17 deg yaw, raised): pergola reads against the wall, not the eaves
 ]
 X13_TERRACE = (-2.2, 2.2, -3.5, 3.5)
@@ -313,7 +313,7 @@ def shot_X13():
     gf = area("x_fill", (0.4, -6.5, 2.0), (-1.7, -2.95, 1.4), 380, 2.5, srgb(246, 244, 240))
     gf.visible_glossy = False
     S.frame_start, S.frame_end = 1, X13_END
-    baked_camera(flight_path(X13_WP, X13_END), fstop=5.0)
+    baked_camera(flight_path(X13_WP, X13_END, sigma=7.0), fstop=5.0)
 
 
 def tags_X13(path_out):
