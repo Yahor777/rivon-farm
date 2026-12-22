@@ -340,7 +340,7 @@ X18_END = 495
 X18_CUTS = [1, 111, 216, 346]
 
 
-def garden_table(top_z=0.80, L=2.1, D=0.86):
+def garden_table(top_z=0.80, L=2.1, D=1.10):
     m = wood("tbl18_oak", OAK, rough_side=0.6, img="coated_pine", tile=1.4, seed=0.53, lo=0.025, hi=0.09, heart_r=0.0, checks=False, end_dust=False)
     nst = 8; sw = D / nst
     for i in range(nst):
@@ -354,10 +354,12 @@ def garden_table(top_z=0.80, L=2.1, D=0.86):
 
 
 def shot_X18():
-    world("brick_factory_01", 0.5, rot_deg=200, sky=dict(sky_type="NISHITA", sun_elevation=math.radians(17), sun_rotation=math.radians(150 - 90),
+    world("brick_factory_01", 0.7, rot_deg=200, sky=dict(sky_type="NISHITA", sun_elevation=math.radians(22), sun_rotation=math.radians(205 - 90),
                                                           altitude=150.0, air_density=1.2, dust_density=2.0, _strength=0.12, sun_disc=False))
-    sun(4.8, 17.0, 150.0, color=srgb(255, 214, 172), angle=1.2)          # low morning sun, back-left of the logo face: raking light
-    lm = mown_lawn("mown_lawn_x18"); tame_bounce(lm)
+    sun(5.2, 22.0, 205.0, color=srgb(255, 218, 180), angle=1.2)          # low morning sun from the left, grazing the logo face (-Y): raking light
+    soft = area("x18_soft", (0.35, -1.25, 1.75), (0.15, -0.05, 0.95), 120, 1.6, srgb(246, 246, 248))   # broad soft highlight on the black face
+    soft.visible_glossy = True
+    lm = varied_lawn("lawn_x18", (-1.05, 1.05, -0.55, 0.55)); tame_bounce(lm)
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
     tz = garden_table()
     tro = trojak(neutral=True); tro.location = (0, 0, tz + 0.100)
@@ -369,7 +371,7 @@ def shot_X18():
     beam("support_block18", 0.18, (0.52, yc, tz + BEAM / 2), off_m, rot=(math.radians(90), 0, 0))
     rbox("shim18", (0.11, 0.16, 0.0088), (0.52, yc, tz + BEAM + 0.0044), pbr("ply_shim18", "plywood", scale=0.6, bump=0.2), bevel=0.0008)
     b = beam("beam_x18", L, (end_seat + L / 2 + 0.30, yc, zc), m)
-    for f, xe in ((1, 0.30), (120, 0.30), (290, 0.012), (305, 0.0), (X18_END, 0.0)):   # waits, slides in (slows over the last ~12 mm), seats, holds
+    for f, xe in ((1, 0.42), (120, 0.42), (290, 0.012), (305, 0.0), (X18_END, 0.0)):   # waits, slides in (slows over the last ~12 mm), seats, holds
         b.location = (end_seat + xe + L / 2, yc, zc); b.keyframe_insert("location", frame=f)
     sawdust(0.45, -0.25, tz, 0.35, 0.18, n=500, seed=18, size=0.0011)
     # garden around the table: hedge, hydrangeas, trees, a house far back (bokeh)
@@ -381,17 +383,16 @@ def shot_X18():
                  openings=[(-3.6, 0.9, 1.4, 1.5), (3.8, 0.9, 1.6, 1.5), (-3.4, 3.35, 1.5, 1.45), (0.2, 3.35, 2.0, 1.45), (3.6, 3.35, 1.5, 1.45)],
                  door=(0.2, 0.02, 3.2, 2.3), furnish=False)
     neighbourhood(trees=[(-7.5, 7.0, 1.2), (6.5, 8.0, 1.3), (11.0, 2.0, 1.1), (-11.0, -1.0, 1.2), (2.0, 20.0, 1.2)], houses=[(14.0, 16.0, 200.0)])
-    lawn_grass(0.6, -1.8, 2.6, 1.6, 0, 181, avoid=[(0.0, 0.0, 1.12, 0.5)], density=1200.0)
+    lawn_blades_v(-2.5, 3.5, -3.5, 2.6, 1300.0, 181, (-0.01, 0.01, -0.01, 0.01), daisies=1.0)
     S.frame_start, S.frame_end = 1, X18_END
     t = tz
     shots = [
-        [(1,   (0.60, -0.40, t + 0.215), (0.30, -0.105, t + 0.150), 85.0), (110, (0.36, -0.44, t + 0.190), (0.10, -0.110, t + 0.140), 85.0)],
-        [(111, (0.80, -0.30, t + 0.150), (0.62, -0.097, t + 0.150), 100.0), (180, (0.66, -0.31, t + 0.152), (0.46, -0.097, t + 0.150), 100.0),
-         (215, (0.58, -0.32, t + 0.156), (0.33, -0.100, t + 0.152), 100.0)],
+        [(1,   (0.74, -0.56, t + 0.235), (0.42, -0.100, t + 0.160), 70.0), (110, (0.44, -0.64, t + 0.210), (0.17, -0.100, t + 0.150), 70.0)],
+        [(111, (0.98, -0.46, t + 0.250), (0.58, -0.080, t + 0.150), 85.0), (215, (0.64, -0.50, t + 0.225), (0.30, -0.090, t + 0.150), 85.0)],
         [(216, (0.80, -0.86, t + 0.33), (0.18, -0.05, t + 0.10), 50.0), (300, (0.60, -0.74, t + 0.28), (0.18, -0.06, t + 0.11), 45.0),
          (345, (0.56, -0.71, t + 0.27), (0.17, -0.06, t + 0.11), 44.0)],
-        [(346, (0.62, -0.95, t + 0.34), (0.15, -0.04, t + 0.10), 40.0), (440, (1.45, -2.35, t + 0.70), (0.20, 0.00, t + 0.05), 32.0),
-         (495, (1.50, -2.45, t + 0.72), (0.20, 0.00, t + 0.05), 32.0)],
+        [(346, (0.62, -0.92, t + 0.33), (0.16, -0.04, t + 0.10), 42.0), (440, (0.84, -1.02, t + 0.60), (0.20, 0.02, t + 0.04), 40.0),
+         (495, (0.85, -1.04, t + 0.61), (0.20, 0.02, t + 0.04), 40.0)],
     ]
     path = []
     for sh in shots:
@@ -403,4 +404,4 @@ def shot_X18():
         cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
 
 
-XSHOTS["X18"] = shot_X18; XEXPO["X18"] = 0.0; XBAKED.add("X18")
+XSHOTS["X18"] = shot_X18; XEXPO["X18"] = 0.3; XBAKED.add("X18")
