@@ -411,18 +411,20 @@ def shot_X18():
     S.frame_start, S.frame_end = 1, X18_END
     t = tz
     # glint sweep (review r1): a soft strip light slides past the logo face f1-60, seen only in reflections
-    gl = area("x18_glint", (-0.25, -0.95, t + 0.45), (0.10, -0.10, t + 0.15), 90, 0.9, srgb(250, 248, 244), size_y=0.12)
+    gl = area("x18_glint", (-0.25, -0.95, t + 0.45), (0.10, -0.10, t + 0.15), 22, 0.30, srgb(250, 248, 244), size_y=0.05)
     gl.visible_diffuse = False; gl.visible_glossy = True
     for f_, x_ in ((1, -0.25), (60, 0.55)):
         gl.location = (x_, -0.95, t + 0.45); gl.keyframe_insert("location", frame=f_)
         gl.rotation_euler = (Vector((0.10 + (x_ + 0.25) * 0.4, -0.10, t + 0.15)) - Vector(gl.location)).to_track_quat("-Z", "Y").to_euler()
         gl.keyframe_insert("rotation_euler", frame=f_)
+    for f_, e_ in ((1, 22.0 * AREA_SCALE), (60, 22.0 * AREA_SCALE), (76, 0.0)):    # sweep only, then off
+        gl.data.energy = e_; gl.data.keyframe_insert("energy", frame=f_)
     # the open sleeve reads hollow (f80-110): a small soft light into the mouth, only during shot a
-    ml = area("x18_mouth", (0.72, -0.30, t + 0.22), (0.30, -0.05, t + 0.15), 14, 0.25, srgb(252, 240, 222))
-    for f_, e_ in ((1, 14.0 * AREA_SCALE), (110, 14.0 * AREA_SCALE), (111, 0.0)):
+    ml = area("x18_mouth", (0.36, -0.05, t + 0.15), (0.0, -0.05, t + 0.15), 20, 0.05, srgb(252, 240, 222))
+    for f_, e_ in ((1, 20.0 * AREA_SCALE), (110, 20.0 * AREA_SCALE), (111, 0.0)):
         ml.data.energy = e_; ml.data.keyframe_insert("energy", frame=f_)
     shots = [
-        [(1,   (0.36, -0.74, t + 0.205), (0.07, -0.100, t + 0.150), 62.0), (110, (0.74, -0.58, t + 0.235), (0.38, -0.100, t + 0.160), 66.0)],   # full logo -> hollow sleeve mouth, beam end already coming in on the right
+        [(1,   (0.16, -0.82, t + 0.200), (0.09, -0.100, t + 0.150), 62.0), (110, (0.74, -0.58, t + 0.235), (0.38, -0.100, t + 0.160), 66.0)],   # full logo -> hollow sleeve mouth, beam end already coming in on the right
         [(111, (0.12, -0.56, t + 0.220), (0.40, -0.070, t + 0.150), 80.0), (215, (0.09, -0.57, t + 0.210), (0.30, -0.070, t + 0.150), 80.0)],   # end grain crosses the mouth ~f150-180 (mouth on the left)
         [(216, (0.80, -0.86, t + 0.33), (0.18, -0.05, t + 0.10), 50.0), (300, (0.62, -0.75, t + 0.29), (0.18, -0.06, t + 0.11), 45.0),
          (380, (0.66, -0.86, t + 0.40), (0.18, -0.03, t + 0.08), 42.0), (450, (0.84, -1.03, t + 0.60), (0.20, 0.02, t + 0.04), 40.0),
