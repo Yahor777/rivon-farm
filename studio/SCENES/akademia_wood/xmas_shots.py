@@ -13,6 +13,117 @@ def day_sun(energy=4.4, elev=36.0, az=235.0, sky_strength=0.14, col=(255, 236, 2
     return sun(energy, elev, az, color=srgb(*col), angle=1.4)
 
 
+def tame_bounce(mat, sat=0.35):
+    """Lawn seen by the camera keeps its colour; for indirect rays its base colour is desaturated, so the huge sunlit
+    lawn does not paint shaded walls/soffits green (the eye reads that as green paint, not as bounce light)."""
+    nt = mat.node_tree; N = nt.nodes; Lk = nt.links.new
+    b = N.get("Principled BSDF")
+    if b is None or not b.inputs["Base Color"].links:
+        return
+    src = b.inputs["Base Color"].links[0].from_socket
+    hs = N.new("ShaderNodeHueSaturation"); hs.inputs["Saturation"].default_value = sat
+    Lk(src, hs.inputs["Color"])
+    lp = N.new("ShaderNodeLightPath"); mx = N.new("ShaderNodeMix"); mx.data_type = "RGBA"
+    Lk(lp.outputs["Is Camera Ray"], mx.inputs["Factor"]); Lk(hs.outputs["Color"], mx.inputs[6]); Lk(src, mx.inputs[7])
+    Lk(mx.outputs[2], b.inputs["Base Color"])
+
+
+def varied_lawn(name, rect):
+    """Mown lawn + natural variation (lusher/darker and drier/yellower patches, clover/moss patches, ~12 % less
+    saturated, a worn thinner band along the terrace kerb) - no flat 'carpet'. rect = terrace (x0, x1, y0, y1)."""
+    m = mown_lawn(name); T = NT(m); b = T.b
+    src = b.inputs["Base Color"].links[0].from_socket
+    tc = T.n("ShaderNodeTexCoord"); P = tc.outputs["Object"]
+    sp = T.n("ShaderNodeSeparateXYZ"); T.l(P, sp.inputs[0]); x, y = sp.outputs[0], sp.outputs[1]
+    n1 = T.noise(P, 0.8, 2.0, 0.5); n2 = T.noise(P, 2.2, 3.0, 0.6); n3 = T.noise(P, 5.0, 3.0, 0.6); n4 = T.noise(P, 18.0, 3.0, 0.6)
+    col = T.mix(T.maprange(n1.outputs["Fac"], 0.5, 0.68, 0.0, 0.5), src, srgb(66, 100, 40))
+    col = T.mix(T.maprange(n2.outputs["Fac"], 0.56, 0.72, 0.0, 0.6), col, srgb(152, 150, 86))
+    col = T.mix(T.maprange(n3.outputs["Fac"], 0.62, 0.75, 0.0, 0.35), col, srgb(80, 112, 76))
+    x0, x1, y0, y1 = rect
+    dx = T.math("MAXIMUM", T.math("MAXIMUM", T.math("SUBTRACT", x0, x), T.math("SUBTRACT", x, x1)), 0.0)
+    dy = T.math("MAXIMUM", T.math("MAXIMUM", T.math("SUBTRACT", y0, y), T.math("SUBTRACT", y, y1)), 0.0)
+    dist = T.vmath("LENGTH", T.comb(dx, dy), (0, 0, 0)).outputs["Value"]
+    wb = T.math("MULTIPLY_ADD", n4.outputs["Fac"], 0.20, 0.03)
+    worn = T.math("MULTIPLY", T.maprange(T.math("SUBTRACT", dist, wb), 0.06, -0.02), T.maprange(n3.outputs["Fac"], 0.3, 0.6, 0.45, 0.8))
+    col = T.mix(worn, col, srgb(132, 118, 80))
+    hs = T.n("ShaderNodeHueSaturation"); hs.inputs["Saturation"].default_value = 0.86; T.l(col, hs.inputs["Color"])
+    T.l(hs.outputs["Color"], b.inputs["Base Color"])
+    return m
+
+
+def lawn_blades_v(x0, x1, y0, y1, density, seed, rect, daisies=0.0):
+    """Lawn blades with soft density/height patches, a thinner worn band and a few blades creeping 2-6 cm over the
+    kerb; optional sparse daisies (white rays, yellow eye) standing just above the blades."""
+    rnd = np.random.default_rng(seed)
+    N_ = int((x1 - x0) * (y1 - y0) * density * 1.6)
+    x = rnd.uniform(x0, x1, N_); y = rnd.uniform(y0, y1, N_)
+    patch = 0.5 + 0.25 * np.sin(x * 1.7 + 0.3) * np.sin(y * 2.3 + 1.2) + 0.25 * np.sin(x * 4.1 + y * 3.3 + 2.0)
+    gx0, gx1, gy0, gy1 = rect
+    ddx = np.maximum(np.maximum(gx0 - x, x - gx1), 0); ddy = np.maximum(np.maximum(gy0 - y, y - gy1), 0)
+    dist = np.hypot(ddx, ddy)
+    inside = (x > gx0) & (x < gx1) & (y > gy0) & (y < gy1)
+    creep = 0.02 + 0.04 * (0.5 + 0.5 * np.sin(y * 13.0 + 0.7) * np.sin(x * 5.1))
+    edge_in = np.minimum(np.minimum(x - gx0, gx1 - x), np.minimum(y - gy0, gy1 - y))
+    on_kerb = inside & (edge_in < creep)
+    worn = (~inside) & (dist < 0.10 + 0.08 * (0.5 + 0.5 * np.sin(y * 6.0 + x * 2.0)))
+    keep_p = (0.4 + 0.6 * patch) * np.where(worn, 0.35, 1.0) * np.where(on_kerb, 0.25, 1.0)
+    keep = (rnd.uniform(0, 1, N_) < keep_p) & ((~inside) | on_kerb)
+    x, y, patch, worn, on_kerb = x[keep], y[keep], patch[keep], worn[keep], on_kerb[keep]; N_ = len(x)
+    a = rnd.uniform(0, 2 * np.pi, N_)
+    hh = rnd.uniform(0.022, 0.05, N_) * (0.7 + 0.9 * patch) * np.where(worn, 0.6, 1.0)
+    w = rnd.uniform(0.002, 0.0035, N_)
+    lean = rnd.normal(0, 0.28, N_); la = rnd.uniform(0, 2 * np.pi, N_)
+    z0 = np.where(on_kerb, -0.022, -0.062)
+    V = np.zeros((N_ * 3, 3))
+    V[0::3] = np.c_[x - np.cos(a) * w, y - np.sin(a) * w, z0]
+    V[1::3] = np.c_[x + np.cos(a) * w, y + np.sin(a) * w, z0]
+    V[2::3] = np.c_[x + np.cos(la) * lean * hh, y + np.sin(la) * lean * hh, z0 + hh]
+    F = np.arange(N_ * 3).reshape(-1, 3)
+    me = bpy.data.meshes.new(f"lawn_blades_v{seed}"); me.from_pydata(V.tolist(), [], F.tolist()); me.update()
+    cols = tuple(_desat(c, 0.12) for c in (srgb(96, 138, 54), srgb(118, 154, 62), srgb(78, 116, 44), srgb(156, 156, 92), srgb(70, 104, 46)))
+    for k, c in enumerate(cols):
+        mm = plain(f"bladev_{seed}_{k}", c, rough=0.6, spec=0.35); mm.node_tree.nodes["Principled BSDF"].inputs["Subsurface Weight"].default_value = 0.0
+        me.materials.append(mm)
+    mi = rnd.choice(5, N_, p=np.array([0.34, 0.28, 0.22, 0.04, 0.12]))
+    mi[worn & (rnd.uniform(0, 1, N_) < 0.35)] = 3
+    me.polygons.foreach_set("material_index", mi.astype(np.int32))
+    ob = bpy.data.objects.new(f"lawn_blades_v{seed}", me); FL.link(ob, COL)
+    if daisies > 0:
+        nd = int((x1 - x0) * (y1 - y0) * daisies)
+        dx_ = rnd.uniform(x0, x1, nd); dy_ = rnd.uniform(y0, y1, nd)
+        ok = ~((dx_ > gx0 - 0.15) & (dx_ < gx1 + 0.15) & (dy_ > gy0 - 0.15) & (dy_ < gy1 + 0.15))
+        dx_, dy_ = dx_[ok], dy_[ok]
+        Vd, Fd, Md = [], [], []
+        for i in range(len(dx_)):
+            r_ = rnd.uniform(0.007, 0.011); z_ = -0.062 + rnd.uniform(0.035, 0.06); tilt = rnd.normal(0, 0.25, 2)
+            c0 = len(Vd); Vd.append([dx_[i], dy_[i], z_ + 0.001])
+            for j in range(10):
+                t_ = 2 * np.pi * j / 10
+                Vd.append([dx_[i] + r_ * np.cos(t_), dy_[i] + r_ * np.sin(t_), z_ + r_ * (tilt[0] * np.cos(t_) + tilt[1] * np.sin(t_))])
+            for j in range(10):
+                Fd.append([c0, c0 + 1 + j, c0 + 1 + (j + 1) % 10]); Md.append(0)
+            c1 = len(Vd); Vd.append([dx_[i], dy_[i], z_ + 0.003])
+            for j in range(6):
+                t_ = 2 * np.pi * j / 6; Vd.append([dx_[i] + 0.3 * r_ * np.cos(t_), dy_[i] + 0.3 * r_ * np.sin(t_), z_ + 0.002])
+            for j in range(6):
+                Fd.append([c1, c1 + 1 + j, c1 + 1 + (j + 1) % 6]); Md.append(1)
+        md = bpy.data.meshes.new(f"daisies_{seed}"); md.from_pydata(Vd, [], Fd); md.update()
+        md.materials.append(plain(f"daisy_w_{seed}", srgb(238, 236, 228), rough=0.7)); md.materials.append(plain(f"daisy_y_{seed}", srgb(226, 180, 40), rough=0.6))
+        md.polygons.foreach_set("material_index", np.array(Md, np.int32))
+        FL.link(bpy.data.objects.new(f"daisies_{seed}", md), COL)
+    return ob
+
+
+def far_belt(r0=30.0, r1=36.0, n=40, seed=5, h=(3.0, 6.0)):
+    """Far shrub/tree belt (out of focus): irregular dark-green blobs on a ring - closes every horizon line."""
+    rr = np.random.default_rng(seed)
+    fm = plain(f"farbelt_{seed}", srgb(46, 62, 34), rough=0.9, col_var=0.35, noise_scale=0.8, noise_bump=0.6)
+    for k in range(n):
+        a_ = 2 * math.pi * (k + rr.uniform(-0.3, 0.3)) / n; r_ = rr.uniform(r0, r1); hh = rr.uniform(*h)
+        FL.sphere(f"farbelt_{seed}_{k}", hh * 0.55, (r_ * math.cos(a_), r_ * math.sin(a_), hh * 0.35), fm, COL, seg=12,
+                  scale=(rr.uniform(1.6, 2.4), rr.uniform(1.6, 2.4), 1.0))
+
+
 def hermite_path(wps, end):
     """wps: [(frame, loc, target, lens)] -> per-frame (loc, target, lens) for 1..end.
     Non-uniform Catmull-Rom (tangents from neighbours in time): continuous velocity through every waypoint,
@@ -103,64 +214,185 @@ def anchors_to_json(pts, end, path_out):
 # Set: new garden (not RVN-0001's): free-standing pergola on a slab terrace in the lawn, oak table + benches,
 # house set back on the left at an angle, sprig hedges, hydrangeas, neighbours' fences/trees/houses; late-morning sun.
 X13_END = 495
-X13_WP = [  # frame, camera, target, lens
-    (1,   (3.30, -7.60, 1.95), (-0.60, -1.60, 1.25), 26.0),   # hook: already gliding in toward the front-left corner
-    (70,  (0.10, -5.40, 0.95), (-1.45, -2.80, 0.55), 30.0),
-    (112, (-1.02, -4.12, 0.40), (-1.70, -2.99, 0.13), 40.0),  # Stopa C1, low on the lawn edge
-    (158, (-1.12, -4.05, 0.52), (-1.70, -2.99, 0.20), 40.0),  #   slow drift while the label reads
-    (214, (-0.98, -4.10, 2.12), (-1.70, -2.99, 2.42), 40.0),  # crane up the post to Trojak 3D C1 (logo face -Y)
-    (262, (-0.86, -4.02, 2.24), (-1.70, -2.99, 2.47), 40.0),  #   slow drift while the label reads
-    (318, (-0.75, -2.10, 2.02), (-1.66, -0.96, 2.52), 34.0),  # under the end beam (bottom 2.50) into the frame: Mocowanie belek 2
-    (366, (-0.70, -1.80, 2.04), (-1.66, -0.80, 2.53), 34.0),  #   slow drift along the long beam
-    (440, (0.45, -7.60, 1.30), (0.00, 0.20, 1.50), 24.0),     # pull back out of the front opening to the hero view
-    (495, (0.47, -7.90, 1.30), (0.00, 0.20, 1.50), 24.0),     # near-hold drift under the logo
+X13_WP = [  # frame (target arrival), camera, target, lens  -> flight_path(): one spline, continuous speed, floor 20 %
+    (1,   (3.70, -7.50, 0.40), (-0.60, -1.80, 1.05), 24.0),   # hook: low over the lawn, hydrangea sliding past on the right
+    (60,  (0.60, -5.60, 0.75), (-1.40, -2.85, 0.45), 30.0),
+    (105, (-0.95, -4.15, 0.42), (-1.70, -2.99, 0.14), 40.0),  # Stopa C1
+    (150, (-1.25, -4.00, 0.62), (-1.70, -2.99, 0.30), 40.0),  #   drift while the label reads
+    (215, (-1.00, -4.15, 2.05), (-1.68, -3.00, 2.45), 40.0),  # crane up to Trojak 3D C1 (logo face -Y)
+    (265, (-0.70, -4.05, 2.30), (-1.68, -3.00, 2.50), 40.0),  #   drift
+    (325, (-0.80, -2.20, 2.02), (-1.66, -0.96, 2.52), 34.0),  # under the end beam (bottom 2.50) into the frame: Mocowanie belek 2
+    (370, (-0.62, -1.65, 2.06), (-1.66, -0.62, 2.53), 34.0),  #   drift along the long beam
+    (430, (1.60, -6.60, 1.55), (0.00, 0.30, 1.45), 26.0),     # out through the front opening
+    (495, (2.50, -8.00, 1.85), (0.00, 0.40, 1.40), 26.0),     # 3/4 hero (~17 deg yaw, raised): pergola reads against the wall, not the eaves
 ]
+X13_TERRACE = (-2.2, 2.2, -3.5, 3.5)
+
+
+def flight_path(wps, end, floor=0.2, sigma=9.0, ease_in=0, ease_out=34, tgt_w=0.6):
+    """One Catmull-Rom spline through the waypoints (camera, target, lens); then a speed profile: the piecewise speed
+    implied by the arrival frames is Gaussian-smoothed, floored at `floor` x peak (the camera never stops on a label,
+    it drifts), eased to rest over the last `ease_out` frames, renormalised to the full length and integrated.
+    Arrival frames are therefore approximate; labels follow the exported anchors anyway."""
+    P = np.array([list(w[1]) + list(w[2]) + [w[3]] for w in wps], float); n = len(P)
+    Pe = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]])
+    U = np.linspace(0, n - 1, 6000)
+    def cr(u):
+        i = min(int(u), n - 2); t = u - i; p0, p1, p2, p3 = Pe[i], Pe[i + 1], Pe[i + 2], Pe[i + 3]
+        return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3)
+    Q = np.array([cr(u) for u in U])
+    d = np.linalg.norm(np.diff(Q[:, 0:3], axis=0), axis=1) + tgt_w * np.linalg.norm(np.diff(Q[:, 3:6], axis=0), axis=1) + 0.004 * np.abs(np.diff(Q[:, 6]))
+    s = np.concatenate([[0], np.cumsum(d)])
+    Sw = np.interp(np.arange(n), U, s); Tw = np.array([w[0] for w in wps], float)
+    fr = np.arange(1, end + 1, dtype=float)
+    v = np.gradient(np.interp(fr, Tw, Sw))
+    k = np.exp(-0.5 * (np.arange(-40, 41) / sigma) ** 2); k /= k.sum()
+    vp = np.pad(v, 40, mode="edge"); v = np.convolve(vp, k, mode="same")[40:-40]
+    v = np.maximum(v, floor * v.max())
+    if ease_out:
+        e = np.ones(end); e[-ease_out:] = 0.5 * (1 + np.cos(np.linspace(0, np.pi, ease_out))); v = v * e
+    v[0] = 0.0
+    sf = np.cumsum(v); sf = sf / sf[-1] * s[-1]
+    uf = np.interp(sf, s, U)
+    out = []
+    for u in uf:
+        q = cr(u); out.append((Vector(q[0:3]), Vector(q[3:6]), float(q[6])))
+    return out
 
 
 def shot_X13():
-    day_sun(4.6, 36.0, 228.0)
-    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), mown_lawn("mown_lawn_x13"), bevel=0)
+    day_sun(4.6, 36.0, 228.0, sky_strength=0.105)          # darker upper sky for the white titles
+    lm = varied_lawn("lawn_x13", X13_TERRACE); tame_bounce(lm)
+    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
     styled_pergola(0.37)
-    # terrace: slabs around the pergola, kerb, table set
     rbox("x_terrace", (4.4, 7.0, 0.08), (0.0, 0.0, -0.0405), pbr("slabs_x13", "large_floor_tiles_02", scale=1.6, tint=srgb(250, 244, 236), val=1.6, sat=0.5, bump=0.35), bevel=0.004)
-    rbox("x_edge", (4.56, 7.16, 0.06), (0.0, 0.0, -0.052), plain("x_edge_m", srgb(140, 138, 134), 0.8, noise_bump=0.4), bevel=0.003)
+    rbox("x_edge", (4.58, 7.18, 0.07), (0.0, 0.0, -0.057), pbr("kerb_x13", "concrete_floor_worn_001", scale=0.7, tint=srgb(236, 232, 226), val=1.25, sat=0.4, bump=0.5), bevel=0.012)
     oak_table(0.15, 0.4)
-    # house set back on the left, at an angle; neighbours close the horizon
-    polish_house("x_house", 5.4, 12.8, 18.0, W=11.0, D=9.0,
+    polish_house("x_house", -1.6, 16.0, 12.0, W=11.0, D=9.0,
                  openings=[(-3.6, 0.9, 1.4, 1.5), (3.8, 0.9, 1.6, 1.5), (-3.4, 3.35, 1.5, 1.45), (0.2, 3.35, 2.0, 1.45), (3.6, 3.35, 1.5, 1.45)],
                  door=(0.2, 0.02, 3.2, 2.3), furnish=True)
     neighbourhood(fences=[((-11.0, -18.0), (-11.0, 22.0)), ((11.5, 22.0), (11.5, -18.0)), ((-11.0, 22.5), (11.5, 22.5))],
                   trees=[(-13.5, -8.0, 1.2), (-14.0, 4.0, 1.3), (-13.0, 14.0, 1.1), (14.0, -9.0, 1.2), (14.5, 3.0, 1.1), (13.5, 13.0, 1.3),
-                         (4.0, 25.0, 1.2), (9.0, 26.0, 1.1), (-2.0, 27.0, 1.3), (16.5, -16.0, 1.2)],
-                  houses=[(-22.0, 6.0, -90.0), (-6.0, 34.0, 180.0)])
+                         (4.0, 25.0, 1.2), (9.0, 26.0, 1.1), (-2.0, 27.0, 1.3), (16.5, -16.0, 1.2),
+                         (-18.0, 16.0, 1.4), (-22.0, 24.0, 1.3), (-14.0, 29.0, 1.4), (-26.0, 13.0, 1.5), (-9.0, 33.0, 1.3), (-31.0, 30.0, 1.6),
+                         (-20.0, 38.0, 1.5), (-35.0, 20.0, 1.6), (-28.0, 44.0, 1.5), (-16.5, 7.0, 1.3), (17.0, 18.0, 1.4), (20.0, 8.0, 1.3)],
+                  houses=[(-22.0, 6.0, -90.0), (-6.0, 36.0, 180.0), (21.0, 26.0, 160.0)])
+    far_belt(28.0, 34.0, 44, seed=13, h=(3.5, 6.5))
+    try:                                             # far tree belt (r 38-52 m) above the shrub belt
+        trf = import_ph_model("island_tree_02", loc=(0, 0, -100)); rr = np.random.default_rng(1313)
+        for k in range(64):
+            a_ = 2 * math.pi * k / 64 + rr.uniform(-0.03, 0.03); r_ = rr.uniform(38.0, 52.0)
+            instance(trf, (r_ * math.cos(a_), r_ * math.sin(a_), 0), rot=(0, 0, rr.uniform(0, 6.28)), scale=rr.uniform(1.4, 2.0))
+    except Exception as e:
+        print("WARN far trees X13", e)
     sprig_hedge("x_hedge_r", (-8.6, -12.0), (-8.6, 20.0), height=1.8, depth=0.85, density=120, seed=71)
-    sprig_hedge("x_hedge_b", (1.0, 20.5), (-8.6, 20.5), height=1.8, depth=0.85, density=120, seed=72)
+    sprig_hedge("x_hedge_b", (1.0, 23.5), (-8.6, 23.5), height=1.8, depth=0.85, density=120, seed=72)
     flw = [plain("x_fl_a", srgb(236, 232, 222), rough=0.7), plain("x_fl_b", srgb(196, 206, 232), rough=0.7)]
-    for k, (x, y) in enumerate(((-4.4, -2.6), (-4.6, -0.4), (-4.4, 1.8), (4.3, 3.6))):
-        sprig_ball(f"x_hydr_{k}", (x, y, 0.1), 0.48, density=150, flowers=[flw[k % 2]], seed=80 + k)
+    for k, (x, y) in enumerate(((-4.4, -2.6), (-4.6, -0.4), (-4.4, 1.8), (4.3, 3.6), (2.88, -5.84))):     # last one: hook foreground
+        sprig_ball(f"x_hydr_{k}", (x, y, 0.1), 0.48 if k < 4 else 0.42, density=150, flowers=[flw[k % 2]], seed=80 + k)
     try:
         tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
         for k, (x, y, sc) in enumerate(((-6.8, 9.0, 1.2), (8.6, 2.0, 1.1), (-6.0, -12.5, 1.0))):
             instance(tr, (x, y, 0), rot=(0, 0, k * 2.3), scale=sc)
     except Exception as e:
         print("WARN trees X13", e)
-    # real blades where the camera is low (front lawn strip) - never on the terrace
-    lawn_grass(-0.6, -5.0, 3.2, 1.45, 0, 131, avoid=[(0.0, 0.0, 2.32, 3.62)], density=2000.0)
-    lawn_grass(0.5, -8.6, 4.5, 2.2, 0, 132, avoid=[(0.0, 0.0, 2.32, 3.62)], density=900.0)
-    for k, (cx, cy, rx, ry) in enumerate(((-4.7, 1.5, 2.35, 8.0), (4.7, 1.5, 2.35, 8.0), (0.0, 6.6, 2.4, 2.9))):   # no flat "carpet" behind the terrace
-        lawn_grass(cx, cy, rx, ry, 0, 140 + k, avoid=[(0.0, 0.0, 2.32, 3.62)], density=650.0)
-    gf = area("x_fill", (0.4, -6.5, 2.0), (-1.7, -2.95, 1.4), 380, 2.5, srgb(246, 244, 240))   # soft neutral bounce on the logo faces
+    T_ = X13_TERRACE
+    lawn_blades_v(-4.0, 4.8, -9.6, -3.4, 1500.0, 131, T_, daisies=1.2)       # camera-near front lawn (hook / Stopa / ending)
+    lawn_blades_v(-4.0, 6.0, -12.5, -9.6, 700.0, 132, T_, daisies=0.6)
+    lawn_blades_v(-6.9, -2.2, -3.4, 9.5, 600.0, 140, T_)
+    lawn_blades_v(2.2, 6.9, -3.4, 9.5, 600.0, 141, T_)
+    lawn_blades_v(-2.2, 2.2, 3.5, 9.5, 600.0, 142, T_)
+    gf = area("x_fill", (0.4, -6.5, 2.0), (-1.7, -2.95, 1.4), 380, 2.5, srgb(246, 244, 240))
     gf.visible_glossy = False
     S.frame_start, S.frame_end = 1, X13_END
-    baked_camera(hermite_path(X13_WP, X13_END), fstop=5.0)
+    baked_camera(flight_path(X13_WP, X13_END), fstop=5.0)
 
 
 def tags_X13(path_out):
-    # anchor points on the parts' camera-facing faces (world metres, from layout.json + STEP extents)
-    pts = {"stopa": (-1.700, -3.012, 0.085),        # front face of the Stopa C1 sleeve
-           "trojak": (-1.700, -3.010, 2.440),       # logo face of Trojak 3D C1
-           "mocow": (-1.640, -1.015, 2.560)}        # Mocowanie belek 2 L_3 plate on the inner face of the long beam
+    # anchor points on the parts' camera-facing faces (world metres): Stopa sleeve front, Trojak logo, Mocowanie L_3 plate
+    pts = {"stopa": (-1.700, -3.012, 0.085),
+           "trojak": (-1.630, -3.010, 2.570),
+           "mocow": (-1.640, -0.965, 2.560)}
     anchors_to_json(pts, X13_END, path_out)
 
 
 XSHOTS["X13"] = shot_X13; XTAGS["X13"] = tags_X13; XEXPO["X13"] = 0.15; XBAKED.add("X13")
+
+
+# ======================================================================================================================
+# X18 = RVN-0018 «Drewno i stal z bliska» (Motion / ASMR, no voice): four macro shots on ONE global timeline (hard cuts
+# baked into the camera), garden work table in low morning sun. Trojak 3D (exact STEP) stands on its lower socket;
+# a short planed pine beam slides into its arm and seats (same physics as RVN-0001 shot E: end of the beam supported
+# on an offcut + ply shim, slows over the last ~12 mm, seats, holds).
+#   a   1-110  hook: macro glide along the powder-coated arm to the RIVON logo (moving from frame 1)
+#   b 111-215  macro on the beam's side grain while it slides; focus ends at the arm mouth as the end goes in
+#   c 216-345  3/4: the beam slides deeper and seats (f300), hold
+#   d 346-495  soft pull-back: Trojak + beam on the table in the garden; logo zone calm (lower third = table/lawn)
+X18_END = 495
+X18_CUTS = [1, 111, 216, 346]
+
+
+def garden_table(top_z=0.80, L=2.1, D=0.86):
+    m = wood("tbl18_oak", OAK, rough_side=0.6, img="coated_pine", tile=1.4, seed=0.53, lo=0.025, hi=0.09, heart_r=0.0, checks=False, end_dust=False)
+    nst = 8; sw = D / nst
+    for i in range(nst):
+        beam(f"tbl18_stave_{i}", L, (0, -D / 2 + sw * (i + 0.5), top_z - 0.02), m, rot=(0, math.radians(90), 0), w=0.04, h=sw - 0.004, r=0.0015)
+    lm = wood("tbl18_leg", OAK, seed=0.77, heart_r=0.0, checks=False, end_dust=False)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            beam(f"tbl18_leg{sx}{sy}", top_z - 0.04, (sx * (L / 2 - 0.16), sy * (D / 2 - 0.08), (top_z - 0.04) / 2), lm, rot=(0, 0, 0), w=0.08, r=0.002)
+        beam(f"tbl18_rail{sx}", D - 0.16, (sx * (L / 2 - 0.16), 0, top_z - 0.12), lm, rot=(math.radians(90), 0, 0), w=0.05, h=0.08, r=0.002)
+    return top_z
+
+
+def shot_X18():
+    world("brick_factory_01", 0.5, rot_deg=200, sky=dict(sky_type="NISHITA", sun_elevation=math.radians(17), sun_rotation=math.radians(150 - 90),
+                                                          altitude=150.0, air_density=1.2, dust_density=2.0, _strength=0.12, sun_disc=False))
+    sun(4.8, 17.0, 150.0, color=srgb(255, 214, 172), angle=1.2)          # low morning sun, back-left of the logo face: raking light
+    lm = mown_lawn("mown_lawn_x18"); tame_bounce(lm)
+    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
+    tz = garden_table()
+    tro = trojak(neutral=True); tro.location = (0, 0, tz + 0.100)
+    pal = dict(PINE); pal["knot"] = PINE["late"]
+    m = wood("pine_x18", pal, seed=0.43)
+    yc, zc, L = -0.050, tz + 0.100 + 0.050, 0.62
+    end_seat = 0.0030
+    off_m = wood("pine_off18", seed=0.91)
+    beam("support_block18", 0.18, (0.52, yc, tz + BEAM / 2), off_m, rot=(math.radians(90), 0, 0))
+    rbox("shim18", (0.11, 0.16, 0.0088), (0.52, yc, tz + BEAM + 0.0044), pbr("ply_shim18", "plywood", scale=0.6, bump=0.2), bevel=0.0008)
+    b = beam("beam_x18", L, (end_seat + L / 2 + 0.30, yc, zc), m)
+    for f, xe in ((1, 0.30), (120, 0.30), (290, 0.012), (305, 0.0), (X18_END, 0.0)):   # waits, slides in (slows over the last ~12 mm), seats, holds
+        b.location = (end_seat + xe + L / 2, yc, zc); b.keyframe_insert("location", frame=f)
+    sawdust(0.45, -0.25, tz, 0.35, 0.18, n=500, seed=18, size=0.0011)
+    # garden around the table: hedge, hydrangeas, trees, a house far back (bokeh)
+    sprig_hedge("x18_hedge", (-6.0, 3.4), (6.0, 3.4), height=1.9, depth=0.85, density=120, seed=181)
+    flw = [plain("x18_fl_a", srgb(238, 232, 220), rough=0.7), plain("x18_fl_b", srgb(222, 196, 214), rough=0.7)]
+    for k, (x, y) in enumerate(((-2.4, 2.4), (2.6, 2.5), (3.6, -1.6))):
+        sprig_ball(f"x18_hydr_{k}", (x, y, 0.1), 0.45, density=150, flowers=[flw[k % 2]], seed=190 + k)
+    polish_house("x18_house", -3.0, 13.0, -8.0, W=11.0, D=9.0,
+                 openings=[(-3.6, 0.9, 1.4, 1.5), (3.8, 0.9, 1.6, 1.5), (-3.4, 3.35, 1.5, 1.45), (0.2, 3.35, 2.0, 1.45), (3.6, 3.35, 1.5, 1.45)],
+                 door=(0.2, 0.02, 3.2, 2.3), furnish=False)
+    neighbourhood(trees=[(-7.5, 7.0, 1.2), (6.5, 8.0, 1.3), (11.0, 2.0, 1.1), (-11.0, -1.0, 1.2), (2.0, 20.0, 1.2)], houses=[(14.0, 16.0, 200.0)])
+    lawn_grass(0.6, -1.8, 2.6, 1.6, 0, 181, avoid=[(0.0, 0.0, 1.12, 0.5)], density=1200.0)
+    S.frame_start, S.frame_end = 1, X18_END
+    t = tz
+    shots = [
+        [(1,   (0.60, -0.40, t + 0.215), (0.30, -0.105, t + 0.150), 85.0), (110, (0.36, -0.44, t + 0.190), (0.10, -0.110, t + 0.140), 85.0)],
+        [(111, (0.80, -0.30, t + 0.150), (0.62, -0.097, t + 0.150), 100.0), (180, (0.66, -0.31, t + 0.152), (0.46, -0.097, t + 0.150), 100.0),
+         (215, (0.58, -0.32, t + 0.156), (0.33, -0.100, t + 0.152), 100.0)],
+        [(216, (0.80, -0.86, t + 0.33), (0.18, -0.05, t + 0.10), 50.0), (300, (0.60, -0.74, t + 0.28), (0.18, -0.06, t + 0.11), 45.0),
+         (345, (0.56, -0.71, t + 0.27), (0.17, -0.06, t + 0.11), 44.0)],
+        [(346, (0.62, -0.95, t + 0.34), (0.15, -0.04, t + 0.10), 40.0), (440, (1.45, -2.35, t + 0.70), (0.20, 0.00, t + 0.05), 32.0),
+         (495, (1.50, -2.45, t + 0.72), (0.20, 0.00, t + 0.05), 32.0)],
+    ]
+    path = []
+    for sh in shots:
+        seg = hermite_path(sh, sh[-1][0])[sh[0][0] - 1:]
+        path += seg
+    baked_camera(path, fstop=3.2)
+    cam = S.camera
+    for f, fs in ((1, 2.8), (110, 2.8), (111, 3.2), (215, 3.2), (216, 5.6), (345, 5.6), (346, 5.6), (495, 6.3)):   # constant per shot
+        cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
+
+
+XSHOTS["X18"] = shot_X18; XEXPO["X18"] = 0.0; XBAKED.add("X18")
