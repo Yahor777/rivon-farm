@@ -387,7 +387,7 @@ def shot_X18():
     S.frame_start, S.frame_end = 1, X18_END
     t = tz
     shots = [
-        [(1,   (0.74, -0.56, t + 0.235), (0.42, -0.100, t + 0.160), 70.0), (110, (0.44, -0.64, t + 0.210), (0.17, -0.100, t + 0.150), 70.0)],
+        [(1,   (0.40, -0.64, t + 0.205), (0.12, -0.100, t + 0.150), 70.0), (110, (0.74, -0.56, t + 0.235), (0.38, -0.100, t + 0.160), 70.0)],   # logo -> empty sleeve mouth
         [(111, (0.98, -0.46, t + 0.250), (0.58, -0.080, t + 0.150), 85.0), (215, (0.64, -0.50, t + 0.225), (0.30, -0.090, t + 0.150), 85.0)],
         [(216, (0.80, -0.86, t + 0.33), (0.18, -0.05, t + 0.10), 50.0), (300, (0.60, -0.74, t + 0.28), (0.18, -0.06, t + 0.11), 45.0),
          (345, (0.56, -0.71, t + 0.27), (0.17, -0.06, t + 0.11), 44.0)],
@@ -405,3 +405,84 @@ def shot_X18():
 
 
 XSHOTS["X18"] = shot_X18; XEXPO["X18"] = 0.3; XBAKED.add("X18")
+
+
+# ======================================================================================================================
+# X08 = RVN-0008 «Od detalu do całości» (Motion, no voice): ONE continuous camera move - from a macro of a Mocowanie
+# belek 2 plate (inside the frame, under the rafters) up through the gap between two rafters and out to a high 3/4
+# view of the whole pergola in a garden at golden hour. New garden: pavers, lounge set, house back-right, lit windows.
+X08_END = 420
+X08_TERRACE = (-2.3, 2.3, -3.6, 3.6)
+X08_WP = [
+    (1,   (1.30, -0.70, 2.40), (1.64, -0.93, 2.56), 55.0),    # macro: Mocowanie belek 2 (R_3) on the inner face of the long beam
+    (70,  (1.22, -0.72, 2.43), (1.64, -0.90, 2.55), 50.0),    #   slow drift + focus on the plate
+    (150, (1.05, -0.72, 3.10), (1.30, -0.62, 2.40), 35.0),    # rise through the gap between RAFTER_3 (y -0.96) and RAFTER_4 (y -0.48)
+    (240, (2.60, -3.20, 4.60), (0.30, -0.20, 2.00), 28.0),
+    (330, (5.60, -7.80, 5.20), (0.00, 0.00, 1.30), 26.0),     # high 3/4: the whole pergola in the garden
+    (420, (6.00, -8.40, 5.30), (0.00, 0.00, 1.30), 26.0),
+]
+
+
+def lounge_set(cx, cy):
+    """Teak-frame outdoor sofa + two armchairs (cream cushions) + low coffee table with a small lantern."""
+    teak = wood("teak_x08", OAK, seed=0.66, rough_side=0.5, heart_r=0.0, checks=False, end_dust=False)
+    cush = plain("cush_x08", srgb(222, 214, 198), rough=0.95, col_var=0.08, noise_scale=40, noise_bump=0.2)
+    def seat(nm, x, y, w, rot):
+        rbox(nm + "_base", (w, 0.80, 0.30), (x, y, 0.17), teak, bevel=0.01, rot=(0, 0, rot))
+        rbox(nm + "_cush", (w - 0.08, 0.72, 0.12), (x, y, 0.38), cush, bevel=0.035, rot=(0, 0, rot))
+        bx, by = -math.sin(rot) * -0.34, math.cos(rot) * -0.34
+        rbox(nm + "_back", (w - 0.08, 0.16, 0.42), (x - bx, y - by, 0.58), cush, bevel=0.05, rot=(0, 0, rot))
+    seat("sofa_x08", cx, cy + 1.0, 2.0, math.pi)
+    seat("arm1_x08", cx - 1.25, cy, 0.85, -math.pi / 2)
+    seat("arm2_x08", cx + 1.25, cy, 0.85, math.pi / 2)
+    rbox("ctable_x08", (1.0, 0.6, 0.06), (cx, cy, 0.38), teak, bevel=0.006)
+    for sx in (-1, 1):
+        rbox(f"ctleg_x08{sx}", (0.06, 0.5, 0.35), (cx + sx * 0.42, cy, 0.175), teak, bevel=0.004)
+    lan = plain("lantern_x08", srgb(30, 30, 32), rough=0.4)
+    rbox("lan_x08", (0.12, 0.12, 0.22), (cx + 0.2, cy, 0.52), lan, bevel=0.01)
+    glow = emission("lan_glow_x08", srgb(255, 190, 120), 12.0)
+    rbox("lan_g_x08", (0.08, 0.08, 0.14), (cx + 0.2, cy, 0.52), glow, bevel=0.005)
+    pl = bpy.data.lights.new("lan_pt_x08", "POINT"); pl.energy = 18; pl.color = srgb(255, 190, 120); pl.shadow_soft_size = 0.05
+    po = bpy.data.objects.new("lan_pt_x08", pl); po.location = (cx + 0.2, cy, 0.56); FL.link(po, COL)
+
+
+def shot_X08():
+    golden_sun(5.4, 12.0, 212.0, sky_strength=0.11)                 # golden hour from the front-left: long warm shadows
+    lm = varied_lawn("lawn_x08", X08_TERRACE); tame_bounce(lm)
+    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
+    styled_pergola(0.52)
+    rbox("x08_terrace", (4.6, 7.2, 0.08), (0.0, 0.0, -0.0405), pbr("pavers_x08", "interlocking_concrete_pavers", scale=1.1, tint=srgb(236, 226, 214), val=1.25, sat=0.6, bump=0.45), bevel=0.004)
+    rbox("x08_edge", (4.78, 7.38, 0.07), (0.0, 0.0, -0.057), pbr("kerb_x08", "concrete_floor_worn_001", scale=0.7, tint=srgb(226, 222, 216), val=1.15, sat=0.4, bump=0.5), bevel=0.012)
+    lounge_set(-0.1, -0.2)
+    polish_house("x08_house", 6.5, 10.5, -28.0, W=11.0, D=9.0,
+                 openings=[(-3.6, 0.9, 1.4, 1.5), (3.8, 0.9, 1.6, 1.5), (-3.4, 3.35, 1.5, 1.45), (0.2, 3.35, 2.0, 1.45), (3.6, 3.35, 1.5, 1.45)],
+                 door=(0.2, 0.02, 3.2, 2.3), furnish=True)
+    neighbourhood(fences=[((-12.0, -18.0), (-12.0, 24.0)), ((-12.0, 24.0), (14.0, 24.0))],
+                  trees=[(-14.5, -6.0, 1.3), (-15.0, 6.0, 1.2), (-14.0, 16.0, 1.4), (2.0, 27.0, 1.3), (-6.0, 28.0, 1.2), (16.0, 20.0, 1.3),
+                         (17.0, -4.0, 1.2), (15.0, -14.0, 1.3), (-8.0, -16.0, 1.1)],
+                  houses=[(-24.0, 8.0, -90.0), (-4.0, 38.0, 180.0)])
+    far_belt(28.0, 34.0, 44, seed=8, h=(3.5, 6.5))
+    sprig_hedge("x08_hedge_l", (-7.5, -10.0), (-7.5, 14.0), height=1.8, depth=0.85, density=120, seed=81)
+    flw = [plain("x08_fl_a", srgb(238, 232, 220), rough=0.7), plain("x08_fl_b", srgb(226, 196, 210), rough=0.7)]
+    for k, (x, y) in enumerate(((-3.4, -3.0), (-3.6, 0.0), (-3.4, 3.0), (3.4, -2.2))):
+        sprig_ball(f"x08_hydr_{k}", (x, y, 0.1), 0.46, density=150, flowers=[flw[k % 2]], seed=850 + k)
+    try:
+        tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
+        for k, (x, y, sc) in enumerate(((-5.5, 8.5, 1.25), (4.8, -6.0, 1.05), (-9.5, -4.0, 1.15))):
+            instance(tr, (x, y, 0), rot=(0, 0, k * 1.7 + 0.4), scale=sc)
+    except Exception as e:
+        print("WARN trees X08", e)
+    T_ = X08_TERRACE
+    lawn_blades_v(-6.0, 6.5, -9.0, -3.6, 900.0, 801, T_, daisies=0.6)
+    lawn_blades_v(-6.5, -2.3, -3.6, 8.0, 700.0, 802, T_)
+    lawn_blades_v(2.3, 6.5, -3.6, 6.0, 700.0, 803, T_)
+    gf = area("x08_fill", (2.0, -6.0, 3.0), (0.0, 0.0, 1.5), 250, 3.0, srgb(236, 238, 246))      # cool sky fill so the shadow side keeps detail
+    gf.visible_glossy = False
+    S.frame_start, S.frame_end = 1, X08_END
+    baked_camera(flight_path(X08_WP, X08_END, sigma=7.0, ease_out=40), fstop=4.0)
+    cam = S.camera
+    for f, fs in ((1, 2.8), (90, 2.8), (200, 6.3), (420, 8.0)):
+        cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
+
+
+XSHOTS["X08"] = shot_X08; XEXPO["X08"] = 0.25; XBAKED.add("X08")
