@@ -363,8 +363,8 @@ def shot_X18():
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
     tz = garden_table()
     tro = trojak(neutral=True); tro.location = (0, 0, tz + 0.100)
-    pal = dict(PINE); pal["knot"] = PINE["late"]
-    m = wood("pine_x18", pal, seed=0.43)
+    pal = dict(PINE); pal["knot"] = PINE["late"]; pal["late"] = srgb(198, 148, 92); pal["end_late"] = srgb(176, 134, 88)
+    m = wood("pine_x18", pal, seed=0.43, tile=0.35)                    # macro: finer scanned fibre detail, stronger latewood
     yc, zc, L = -0.050, tz + 0.100 + 0.050, 0.62
     end_seat = 0.0030
     off_m = wood("pine_off18", seed=0.91)
@@ -388,7 +388,7 @@ def shot_X18():
     t = tz
     shots = [
         [(1,   (0.40, -0.64, t + 0.205), (0.12, -0.100, t + 0.150), 70.0), (110, (0.74, -0.56, t + 0.235), (0.38, -0.100, t + 0.160), 70.0)],   # logo -> empty sleeve mouth
-        [(111, (0.98, -0.46, t + 0.250), (0.58, -0.080, t + 0.150), 85.0), (215, (0.64, -0.50, t + 0.225), (0.30, -0.090, t + 0.150), 85.0)],
+        [(111, (0.30, -0.46, t + 0.215), (0.47, -0.070, t + 0.150), 85.0), (215, (0.25, -0.48, t + 0.205), (0.33, -0.070, t + 0.150), 85.0)],   # end grain approaches and enters the sleeve mouth
         [(216, (0.80, -0.86, t + 0.33), (0.18, -0.05, t + 0.10), 50.0), (300, (0.60, -0.74, t + 0.28), (0.18, -0.06, t + 0.11), 45.0),
          (345, (0.56, -0.71, t + 0.27), (0.17, -0.06, t + 0.11), 44.0)],
         [(346, (0.62, -0.92, t + 0.33), (0.16, -0.04, t + 0.10), 42.0), (440, (0.84, -1.02, t + 0.60), (0.20, 0.02, t + 0.04), 40.0),
@@ -415,11 +415,11 @@ X08_END = 420
 X08_TERRACE = (-2.3, 2.3, -3.6, 3.6)
 X08_WP = [
     (1,   (1.30, -0.70, 2.40), (1.64, -0.93, 2.56), 55.0),    # macro: Mocowanie belek 2 (R_3) on the inner face of the long beam
-    (70,  (1.22, -0.72, 2.43), (1.64, -0.90, 2.55), 50.0),    #   slow drift + focus on the plate
-    (150, (1.05, -0.72, 3.10), (1.30, -0.62, 2.40), 35.0),    # rise through the gap between RAFTER_3 (y -0.96) and RAFTER_4 (y -0.48)
-    (240, (2.60, -3.20, 4.60), (0.30, -0.20, 2.00), 28.0),
-    (330, (5.60, -7.80, 5.20), (0.00, 0.00, 1.30), 26.0),     # high 3/4: the whole pergola in the garden
-    (420, (6.00, -8.40, 5.30), (0.00, 0.00, 1.30), 26.0),
+    (90,  (1.24, -0.71, 2.44), (1.64, -0.91, 2.55), 50.0),    #   slow drift + focus on the plate (3 s)
+    (170, (1.12, -0.72, 3.05), (1.60, -0.90, 2.55), 38.0),    # rise through the gap between RAFTER_3 (y -0.96) and RAFTER_4 (y -0.48), still on the plate
+    (255, (2.60, -3.40, 4.10), (0.40, -0.20, 1.90), 28.0),
+    (340, (3.70, -7.40, 3.70), (-0.70, 0.30, 1.20), 22.0),     # 3/4 from above: the whole pergola, lounge, house behind
+    (420, (3.85, -7.85, 3.80), (-0.70, 0.30, 1.20), 22.0),
 ]
 
 
@@ -451,24 +451,24 @@ def shot_X08():
     lm = varied_lawn("lawn_x08", X08_TERRACE); tame_bounce(lm)
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
     styled_pergola(0.52)
-    rbox("x08_terrace", (4.6, 7.2, 0.08), (0.0, 0.0, -0.0405), pbr("pavers_x08", "interlocking_concrete_pavers", scale=1.1, tint=srgb(236, 226, 214), val=1.25, sat=0.6, bump=0.45), bevel=0.004)
+    rbox("x08_terrace", (4.6, 7.2, 0.08), (0.0, 0.0, -0.0405), pbr("slabs_x08", "large_floor_tiles_02", scale=1.3, tint=srgb(255, 238, 214), val=1.45, sat=0.55, bump=0.35), bevel=0.004)
     rbox("x08_edge", (4.78, 7.38, 0.07), (0.0, 0.0, -0.057), pbr("kerb_x08", "concrete_floor_worn_001", scale=0.7, tint=srgb(226, 222, 216), val=1.15, sat=0.4, bump=0.5), bevel=0.012)
     lounge_set(-0.1, -0.2)
-    polish_house("x08_house", 6.5, 10.5, -28.0, W=11.0, D=9.0,
+    polish_house("x08_house", -3.2, 12.0, -10.0, W=11.0, D=9.0,
                  openings=[(-3.6, 0.9, 1.4, 1.5), (3.8, 0.9, 1.6, 1.5), (-3.4, 3.35, 1.5, 1.45), (0.2, 3.35, 2.0, 1.45), (3.6, 3.35, 1.5, 1.45)],
                  door=(0.2, 0.02, 3.2, 2.3), furnish=True)
     neighbourhood(fences=[((-12.0, -18.0), (-12.0, 24.0)), ((-12.0, 24.0), (14.0, 24.0))],
                   trees=[(-14.5, -6.0, 1.3), (-15.0, 6.0, 1.2), (-14.0, 16.0, 1.4), (2.0, 27.0, 1.3), (-6.0, 28.0, 1.2), (16.0, 20.0, 1.3),
                          (17.0, -4.0, 1.2), (15.0, -14.0, 1.3), (-8.0, -16.0, 1.1)],
                   houses=[(-24.0, 8.0, -90.0), (-4.0, 38.0, 180.0)])
-    far_belt(28.0, 34.0, 44, seed=8, h=(3.5, 6.5))
-    sprig_hedge("x08_hedge_l", (-7.5, -10.0), (-7.5, 14.0), height=1.8, depth=0.85, density=120, seed=81)
+    far_belt(24.0, 30.0, 90, seed=8, h=(5.0, 9.0))
+    sprig_hedge("x08_hedge_l", (-7.5, -10.0), (-7.5, 6.0), height=1.8, depth=0.85, density=120, seed=81)
     flw = [plain("x08_fl_a", srgb(238, 232, 220), rough=0.7), plain("x08_fl_b", srgb(226, 196, 210), rough=0.7)]
     for k, (x, y) in enumerate(((-3.4, -3.0), (-3.6, 0.0), (-3.4, 3.0), (3.4, -2.2))):
         sprig_ball(f"x08_hydr_{k}", (x, y, 0.1), 0.46, density=150, flowers=[flw[k % 2]], seed=850 + k)
     try:
         tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
-        for k, (x, y, sc) in enumerate(((-5.5, 8.5, 1.25), (4.8, -6.0, 1.05), (-9.5, -4.0, 1.15))):
+        for k, (x, y, sc) in enumerate(((5.5, 8.5, 1.25), (7.5, -2.0, 1.05), (-9.5, -4.0, 1.15))):
             instance(tr, (x, y, 0), rot=(0, 0, k * 1.7 + 0.4), scale=sc)
     except Exception as e:
         print("WARN trees X08", e)
@@ -479,9 +479,9 @@ def shot_X08():
     gf = area("x08_fill", (2.0, -6.0, 3.0), (0.0, 0.0, 1.5), 250, 3.0, srgb(236, 238, 246))      # cool sky fill so the shadow side keeps detail
     gf.visible_glossy = False
     S.frame_start, S.frame_end = 1, X08_END
-    baked_camera(flight_path(X08_WP, X08_END, sigma=7.0, ease_out=40), fstop=4.0)
+    baked_camera(flight_path(X08_WP, X08_END, floor=0.02, sigma=7.0, ease_out=40), fstop=4.0)   # macro start: floor in metres must be tiny
     cam = S.camera
-    for f, fs in ((1, 2.8), (90, 2.8), (200, 6.3), (420, 8.0)):
+    for f, fs in ((1, 2.8), (100, 2.8), (220, 6.3), (420, 8.0)):
         cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
 
 

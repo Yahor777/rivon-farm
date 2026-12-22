@@ -1,0 +1,17 @@
+#!/bin/bash
+# RVN-0013 final assembly: farm shot -> Remotion (labels, names, logo) + mix -> MP4 (H.264 CRF 17, AAC 192k, -14 LUFS)
+# usage: assemble_x13.sh WORKDIR   (needs studio-out/RVN-0013-X13 on origin, Moodist clone at /home/claude/moodist)
+set -e
+W=${1:-/home/claude/x13final}; R=/home/claude/rivon-farm; RM=$R/studio/MOTION_LIBRARY/remotion
+mkdir -p $W && cd $R && git fetch -q --depth 1 origin studio-out/RVN-0013-X13 && git archive FETCH_HEAD | tar -x -C $W
+ffprobe -v error -show_entries stream=width,height,nb_frames -of csv=p=0 $W/shot.mp4
+cd $R/studio/AUTOMATION/audio
+python3 ambience_bed.py --moodist /home/claude/moodist --dur 16.5 --out $W/bed.wav --whoosh 0.0:2.0 --whoosh 5.0:7.0 --whoosh 12.6:14.6
+ffmpeg -v error -y -f lavfi -i anullsrc=r=48000:cl=stereo -t 16.5 $W/silence.wav
+python3 build_mix.py --voice $W/silence.wav --sfx $W/bed.wav --sfx-db 0 --signature ../../AUDIO_LIBRARY/signature/S1_stal_i_drewno.wav --sig-at 15.07 --dur 16.5 --out $W/mix.wav
+mkdir -p $RM/public/rvn0013 $RM/public/rvn0001
+[ -f $RM/public/rvn0001/timing.json ] || echo '{"cuts":{"A":0,"B":1,"C":2,"D":3,"E":4,"F":5,"G":6},"voice_end":8,"captions":[]}' > $RM/public/rvn0001/timing.json
+[ -f $RM/public/rvn0001/tags_F.json ] || echo '{"press":[[0,0]],"dip":[[0,0]]}' > $RM/public/rvn0001/tags_F.json
+cp $W/shot.mp4 $W/mix.wav $RM/public/rvn0013/
+cd $RM && npx remotion render RVN0013 $W/RVN-0013.mp4 --concurrency=1 --crf=17 --audio-bitrate=192k --codec=h264
+ffmpeg -v error -y -i $W/RVN-0013.mp4 -af ebur128=peak=true -f null - 2>&1 | tail -12
