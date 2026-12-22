@@ -364,7 +364,7 @@ def shot_X18():
     tz = garden_table()
     tro = trojak(neutral=True); tro.location = (0, 0, tz + 0.100)
     pal = dict(PINE); pal["knot"] = PINE["late"]; pal["late"] = srgb(198, 148, 92); pal["end_late"] = srgb(176, 134, 88)
-    m = wood("pine_x18", pal, seed=0.43, tile=0.35)                    # macro: finer scanned fibre detail, stronger latewood
+    m = wood("pine_x18", pal, seed=0.43, tile=0.6)                    # macro: finer scanned fibre detail, stronger latewood
     yc, zc, L = -0.050, tz + 0.100 + 0.050, 0.62
     end_seat = 0.0030
     off_m = wood("pine_off18", seed=0.91)
@@ -387,8 +387,8 @@ def shot_X18():
     S.frame_start, S.frame_end = 1, X18_END
     t = tz
     shots = [
-        [(1,   (0.40, -0.64, t + 0.205), (0.12, -0.100, t + 0.150), 70.0), (110, (0.74, -0.56, t + 0.235), (0.38, -0.100, t + 0.160), 70.0)],   # logo -> empty sleeve mouth
-        [(111, (0.30, -0.46, t + 0.215), (0.47, -0.070, t + 0.150), 85.0), (215, (0.25, -0.48, t + 0.205), (0.33, -0.070, t + 0.150), 85.0)],   # end grain approaches and enters the sleeve mouth
+        [(1,   (0.38, -0.68, t + 0.205), (0.10, -0.100, t + 0.150), 70.0), (110, (0.74, -0.56, t + 0.235), (0.38, -0.100, t + 0.160), 70.0)],   # logo -> empty sleeve mouth
+        [(111, (0.20, -0.50, t + 0.220), (0.46, -0.070, t + 0.150), 85.0), (215, (0.16, -0.52, t + 0.210), (0.34, -0.070, t + 0.150), 85.0)],   # end grain approaches and enters the sleeve mouth (mouth on the left)
         [(216, (0.80, -0.86, t + 0.33), (0.18, -0.05, t + 0.10), 50.0), (300, (0.60, -0.74, t + 0.28), (0.18, -0.06, t + 0.11), 45.0),
          (345, (0.56, -0.71, t + 0.27), (0.17, -0.06, t + 0.11), 44.0)],
         [(346, (0.62, -0.92, t + 0.33), (0.16, -0.04, t + 0.10), 42.0), (440, (0.84, -1.02, t + 0.60), (0.20, 0.02, t + 0.04), 40.0),
