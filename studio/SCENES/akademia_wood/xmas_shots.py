@@ -36,8 +36,8 @@ def varied_lawn(name, rect):
     tc = T.n("ShaderNodeTexCoord"); P = tc.outputs["Object"]
     sp = T.n("ShaderNodeSeparateXYZ"); T.l(P, sp.inputs[0]); x, y = sp.outputs[0], sp.outputs[1]
     n1 = T.noise(P, 0.8, 2.0, 0.5); n2 = T.noise(P, 2.2, 3.0, 0.6); n3 = T.noise(P, 5.0, 3.0, 0.6); n4 = T.noise(P, 18.0, 3.0, 0.6)
-    col = T.mix(T.maprange(n1.outputs["Fac"], 0.5, 0.68, 0.0, 0.5), src, srgb(66, 100, 40))
-    col = T.mix(T.maprange(n2.outputs["Fac"], 0.56, 0.72, 0.0, 0.6), col, srgb(152, 150, 86))
+    col = T.mix(T.maprange(n1.outputs["Fac"], 0.46, 0.66, 0.0, 0.7), src, srgb(62, 96, 38))
+    col = T.mix(T.maprange(n2.outputs["Fac"], 0.52, 0.70, 0.0, 0.75), col, srgb(156, 150, 84))
     col = T.mix(T.maprange(n3.outputs["Fac"], 0.62, 0.75, 0.0, 0.35), col, srgb(80, 112, 76))
     x0, x1, y0, y1 = rect
     dx = T.math("MAXIMUM", T.math("MAXIMUM", T.math("SUBTRACT", x0, x), T.math("SUBTRACT", x, x1)), 0.0)
@@ -194,7 +194,7 @@ def styled_pergola(pine_seed=0.37):
 
 def oak_table(cx, cy, L=2.0, W=0.9, h=0.75):
     """Simple solid-oak garden table + two benches (props only, no RIVON parts)."""
-    oak = wood("oak_tbl", OAK, seed=0.21, rough_side=0.55) if "OAK" in globals() else plain("oak_tbl", srgb(150, 112, 74), 0.55)
+    oak = wood("oak_tbl", OAK, seed=0.21, rough_side=0.55, checks=False, end_dust=False)     # QA r1: no crayon marks / dust specks on the ends
     rbox("tbl_top", (W, L, 0.045), (cx, cy, h - 0.0225), oak, bevel=0.006)
     for sx in (-1, 1):
         rbox(f"tbl_leg{sx}", (W - 0.16, 0.07, h - 0.045), (cx, cy + sx * (L / 2 - 0.22), (h - 0.045) / 2), oak, bevel=0.004)
@@ -222,18 +222,18 @@ def anchors_to_json(pts, end, path_out):
 # finished garden pergola; the edit pins three labels (Stopa / Trojak 3D / Mocowanie belek 2) to 3D anchor points.
 # Set: new garden (not RVN-0001's): free-standing pergola on a slab terrace in the lawn, oak table + benches,
 # house set back on the left at an angle, sprig hedges, hydrangeas, neighbours' fences/trees/houses; late-morning sun.
-X13_END = 495
-X13_WP = [  # frame (target arrival), camera, target, lens  -> flight_path(): one spline, continuous speed, floor 20 %
-    (1,   (3.70, -7.50, 0.40), (-0.60, -1.80, 1.05), 24.0),   # hook: low over the lawn, hydrangea sliding past on the right
+X13_END = 560
+X13_WP = [  # frame (target arrival), camera, target, lens  -> flight_path(): one spline, continuous speed, floor 20 %   (QA r1: 540 f, longer label drifts, slower crane)
+    (1,   (3.70, -7.50, 0.40), (-0.60, -1.80, 1.05), 24.0),   # hook: low over the lawn, shrub sliding past on the right
     (60,  (0.60, -5.60, 0.75), (-1.40, -2.85, 0.45), 30.0),
-    (105, (-0.95, -4.15, 0.42), (-1.70, -2.99, 0.14), 40.0),  # Stopa C1
-    (150, (-1.25, -4.00, 0.62), (-1.70, -2.99, 0.30), 40.0),  #   drift while the label reads
-    (215, (-1.00, -4.15, 2.05), (-1.68, -3.00, 2.45), 40.0),  # crane up to Trojak 3D C1 (logo face -Y)
-    (265, (-0.70, -4.05, 2.30), (-1.68, -3.00, 2.50), 40.0),  #   drift
-    (330, (-0.80, -2.20, 2.02), (-1.66, -0.96, 2.52), 34.0),  # under the end beam (bottom 2.50) into the frame: Mocowanie belek 2
-    (388, (-0.62, -1.65, 2.06), (-1.66, -0.62, 2.53), 34.0),  #   drift along the long beam
-    (442, (1.70, -7.10, 1.65), (-0.10, 0.30, 1.40), 23.0),     # out through the front opening
-    (495, (2.45, -8.70, 1.95), (-0.15, 0.20, 1.32), 21.0),     # 3/4 hero (~17 deg yaw, raised): pergola reads against the wall, not the eaves
+    (110, (-0.95, -4.15, 0.42), (-1.70, -2.99, 0.14), 40.0),  # Stopa C1
+    (175, (-1.28, -3.98, 0.66), (-1.70, -2.99, 0.32), 40.0),  #   drift while the label reads
+    (252, (-1.00, -4.15, 2.05), (-1.68, -3.00, 2.45), 40.0),  # crane up to Trojak 3D C1 (logo face -Y)
+    (315, (-0.66, -4.05, 2.31), (-1.68, -3.00, 2.50), 40.0),  #   drift
+    (380, (-0.80, -2.20, 2.02), (-1.66, -0.96, 2.52), 34.0),  # under the end beam (bottom 2.50) into the frame: Mocowanie belek 2
+    (440, (-0.60, -1.60, 2.06), (-1.66, -0.58, 2.53), 34.0),  #   drift along the long beam
+    (492, (1.70, -7.10, 1.65), (-0.10, 0.30, 1.30), 23.0),     # out through the front opening
+    (560, (2.45, -8.75, 2.10), (-0.15, 0.20, 1.10), 21.0),     # 3/4 hero, tilted down: pergola higher, calm lawn under the logo
 ]
 X13_TERRACE = (-2.2, 2.2, -3.5, 3.5)
 
@@ -270,7 +270,7 @@ def flight_path(wps, end, floor=0.2, sigma=9.0, ease_in=0, ease_out=34, tgt_w=0.
 
 
 def shot_X13():
-    day_sun(4.6, 36.0, 228.0, sky_strength=0.105)          # darker upper sky for the white titles
+    day_sun(4.6, 36.0, 228.0, sky_strength=0.085)          # darker upper sky for the white titles
     lm = varied_lawn("lawn_x13", X13_TERRACE); tame_bounce(lm)
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
     styled_pergola(0.37)
@@ -299,7 +299,7 @@ def shot_X13():
     flw = [plain("x_fl_a", srgb(236, 232, 222), rough=0.7), plain("x_fl_b", srgb(196, 206, 232), rough=0.7)]
     for k, (x, y) in enumerate(((-4.4, -2.6), (-4.6, -0.4), (-4.4, 1.8), (4.3, 3.6), (2.88, -5.84))):     # last one: hook foreground
         before = set(bpy.data.objects)
-        sprig_ball(f"x_hydr_{k}", (x, y, 0.1 if k < 4 else 0.02), 0.48 if k < 4 else 0.44, density=150 if k < 4 else 280, flowers=[flw[k % 2]], seed=80 + k)
+        sprig_ball(f"x_hydr_{k}", (x, y, 0.1 if k < 4 else 0.02), 0.48 if k < 4 else 0.44, density=150 if k < 4 else 280, flowers=None, seed=80 + k)          # QA r1: florets read as paper squares up close -> green shrubs only
         if k == 4:          # hook-only foreground plant: out of frame (behind the camera) from f100, hidden so it never sits in the logo zone
             for o in set(bpy.data.objects) - before:
                 for f_, h_ in ((1, False), (100, True)):
@@ -322,7 +322,7 @@ def shot_X13():
     gf = area("x_fill", (0.4, -6.5, 2.0), (-1.7, -2.95, 1.4), 380, 2.5, srgb(246, 244, 240))
     gf.visible_glossy = False
     S.frame_start, S.frame_end = 1, X13_END
-    baked_camera(flight_path(X13_WP, X13_END, sigma=7.0), fstop=5.0)
+    baked_camera(flight_path(X13_WP, X13_END, floor=0.12, sigma=7.0), fstop=5.0)
 
 
 def tags_X13(path_out):

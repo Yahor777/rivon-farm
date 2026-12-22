@@ -10,7 +10,7 @@ import "@fontsource/manrope/latin-ext-700.css";
 import tags from "../public/rvn0013/tags.json";
 
 const FPS = 30;
-export const X13_TOTAL = 495;
+export const X13_TOTAL = 560;
 const EASE = Easing.bezier(0.2, 0.7, 0.1, 1);
 const FADE = Easing.bezier(0.45, 0, 0.2, 1);
 const CL = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -51,12 +51,12 @@ const Tag: React.FC<{ id: string; name: string; desc: string; at: number; dur: n
   const f = useCurrentFrame();
   const tr = T[id];
   const [x, y] = tr[Math.min(tr.length - 1, at + f)];
-  const o = Math.min(k(f, [0, 12], [0, 1], true), k(f, [dur - 10, dur], [1, 0], true));
+  const o = Math.min(k(f, [0, 8], [0, 1], true), k(f, [dur - 8, dur], [1, 0], true));
   const up = lineY < y;
   const V = Math.abs(y - lineY);
-  const vy = k(f, [3, 13], [0, 1]);
-  const hx = k(f, [11, 19], [0, 1]);
-  const to = k(f, [14, 26], [0, 1], true);
+  const vy = k(f, [2, 9], [0, 1]);
+  const hx = k(f, [7, 13], [0, 1]);
+  const to = k(f, [9, 18], [0, 1], true);
   const line = { background: "rgba(255,255,255,.92)", boxShadow: "0 0 3px rgba(0,0,0,.45)" };
   return (
     <div style={{ position: "absolute", left: 0, top: 0, width: 1080, height: 1920, opacity: o }}>
@@ -112,12 +112,12 @@ export type X13Cfg = {
 export const X13_CFG: X13Cfg = {
   hook: [0, 66],
   tags: [
-    { id: "stopa", name: "Stopa", desc: "Podstawa słupa", from: 84, to: 136, lineY: 820 },
-    { id: "trojak", name: "Trojak 3D", desc: "Słup i dwie belki w narożniku", from: 204, to: 256, lineY: 560 },
-    { id: "mocow", name: "Mocowanie belek 2", desc: "Krokiew do belki, od wewnątrz", from: 306, to: 372, lineY: 1150, below: true },
+    { id: "stopa", name: "Stopa", desc: "Podstawa słupa", from: 74, to: 158, lineY: 820 },
+    { id: "trojak", name: "Trojak 3D", desc: "Słup i dwie belki w narożniku", from: 244, to: 316, lineY: 560 },
+    { id: "mocow", name: "Mocowanie belek 2", desc: "Krokiew do belki, od wewnątrz", from: 356, to: 444, lineY: 1150, below: true },
   ],
-  names: [382, 452],
-  logo: 452,
+  names: [470, 524],
+  logo: 524,
 };
 
 export const X13: React.FC<{ still: boolean }> = ({ still }) => {
