@@ -1,15 +1,18 @@
 # Серия xmas — рабочее состояние для следующих запусков (обновляет каждый запуск)
 
-## Счёт: READY 0/14 (на 22.12 23:00)
+## Счёт: READY 0/14 (на 23.12 01:00)
 
 | Слот | ID | Название | Стадия | Где | Что дальше |
 |---|---|---|---|---|---|
-| 5→1 | RVN-0013 | Gdzie są łączniki w gotowej pergoli? (Detail, без голоса) | FINAL_RENDER на ферме | ветка `studio/RVN-0013-X13` → выход `studio-out/RVN-0013-X13` (shot.mp4) | сборка Remotion (`RVN0013`), микс, QA, READY |
-| 3→2 | RVN-0018 | Drewno i stal z bliska (Motion/ASMR) | STORYBOARD/PREVIEW | превью `studio/RVN-0018-X18p` (очередь фермы); полноразмерные кадры — локально | ревью превью → финал на ферме |
-| 7→3 | RVN-0008 | Od łącznika do całej pergoli (Motion, одно движение) | STORYBOARD | сцена X08 написана; доски проверить | доски → превью → ревью → финал |
-| 1 | RVN-0003 | Jeden system, cztery konstrukcje | ждёт | нужны односкатные крыши на деталях dach | STL готовы: `videos/rivon_film/cad_roof/` |
-| 2 | RVN-0022 | навес для машины, односкатная крыша | ждёт | то же | |
-| 4,9,12,14 | RVN-0006/0016/0012/0002 | сборка (Motion) | IDEA | нужен «движок сборки» в среде xmas | см. ниже |
+| 1 | RVN-0013 | Gdzie są łączniki w gotowej pergoli? (Detail, без голоса, 560 f = 18,67 с) | FINAL_RENDER r2 (QA r1 = 79 REVIEW, правки сделаны) | ветка `studio/RVN-0013-X13` → `studio-out/RVN-0013-X13` | `AUTOMATION/assemble_x13.sh /home/claude/x13final` → `qa_check.py` → независимый QA r2 (короткий: проверить пункты `IN_PRODUCTION/RVN-0013/qa_report.md`) → READY |
+| 2 | RVN-0018 | Drewno i stal z bliska (Motion/ASMR, 495 f) | FINAL_RENDER (после NO-GO и правок r2) | ветка `studio/RVN-0018-X18` → `studio-out/RVN-0018-X18` | `AUTOMATION/assemble_x18.sh` → qa_check → QA (проверить `IN_PRODUCTION/RVN-0018/review_preview.md`) → READY |
+| 3 | RVN-0008 | Od łącznika do całej pergoli (Motion, одно движение, 420 f) | STORYBOARD | сцена X08 + превью `studio-out/RVN-0008-X08p` (до правок концовки) | полноразмерные кадры → ревью → финал; нужен Remotion-монтаж (как X18: только логотип) и `ambience_bed.py` |
+| 4 | RVN-0003 | Jeden system, cztery konstrukcje | ждёт | нужны односкатные крыши на деталях dach | STL: `videos/rivon_film/cad_roof/` |
+| 5 | RVN-0022 | навес для машины, односкатная крыша | ждёт | то же | |
+| 6+ | RVN-0006/0016/0012/0002 | сборка (Motion) | IDEA | нужен «движок сборки» в среде xmas | см. ниже |
+| — | RVN-0010/0020/0004/NEW/0007 | Projects/Detail с голосом | IDEA | голос VoxCPM2 (README) | |
+
+Уроки ревью этой ночи: камера — `flight_path()` (пол скорости, но учитывать, что он сдвигает прибытие к точкам: окна меток брать из `--tags`); не держать текст поверх неба без тени; метки ≥ 1,2 с полной видимости; цветы-«флоретки» sprig_ball вблизи выглядят как бумага — без цветов; `wood()` по умолчанию рисует метки мелом на торцах (`end_dust=False` для мебели); пылинки `sawdust` читаются как рис; RAL 9005 крупно — `powder_coat_macro()`, без широких бликов; склейки в одном прогоне — `baked_camera(cuts=...)` + `XCUTS` (motion blur не мажет).
 
 ## Как устроено (быстрый старт)
 - Blender 5.2.3: `gh api -H "Accept: application/octet-stream" repos/Yahor777/rivon-farm/releases/assets/827590052 > b.tar.xz` (gh release download не работает — GraphQL запрещён), распаковать в `/home/claude/tools/blender`.

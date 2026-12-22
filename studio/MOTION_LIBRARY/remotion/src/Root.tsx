@@ -2,6 +2,7 @@ import { MyComposition } from "./Composition";
 import { EndCardCompositions } from "./EndCards";
 import { Pilot1Compositions } from "./Pilot1";
 import { X13Compositions } from "./X13";
+import { X18Compositions } from "./X18";
 
 export const RemotionRoot: React.FC = () => {
   return (
@@ -10,6 +11,7 @@ export const RemotionRoot: React.FC = () => {
       <EndCardCompositions />
       <Pilot1Compositions />
       <X13Compositions />
+      <X18Compositions />
     </>
   );
 };

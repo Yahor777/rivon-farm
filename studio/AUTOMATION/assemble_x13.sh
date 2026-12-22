@@ -12,6 +12,7 @@ python3 build_mix.py --voice $W/silence.wav --sfx $W/bed.wav --sfx-db 0 --signat
 mkdir -p $RM/public/rvn0013 $RM/public/rvn0001
 [ -f $RM/public/rvn0001/timing.json ] || echo '{"cuts":{"A":0,"B":1,"C":2,"D":3,"E":4,"F":5,"G":6},"voice_end":8,"captions":[]}' > $RM/public/rvn0001/timing.json
 [ -f $RM/public/rvn0001/tags_F.json ] || echo '{"press":[[0,0]],"dip":[[0,0]]}' > $RM/public/rvn0001/tags_F.json
+mkdir -p $RM/public/rvn0018 && [ -f $RM/public/rvn0018/shot.mp4 ] || { touch $RM/public/rvn0018/shot.mp4 $RM/public/rvn0018/mix.wav; }
 cp $W/shot.mp4 $W/mix.wav $R/studio/IN_PRODUCTION/RVN-0013/tags.json $RM/public/rvn0013/
 cd $RM && npx remotion render RVN0013 $W/RVN-0013.mp4 --concurrency=1 --crf=17 --audio-bitrate=192k --codec=h264
 ffmpeg -v error -y -i $W/RVN-0013.mp4 -af ebur128=peak=true -f null - 2>&1 | tail -12
