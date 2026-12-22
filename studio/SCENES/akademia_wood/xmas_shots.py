@@ -353,10 +353,10 @@ def powder_coat_macro():
     """RAL 9005 powder coat for macro shots: deep black, satin, visible fine orange peel, no dust blotches."""
     m, T = new_mat("RIVON_RAL9005_macro"); b = T.b
     b.inputs["Base Color"].default_value = (0.0016, 0.0020, 0.0026, 1)
-    b.inputs["Specular IOR Level"].default_value = 0.36; b.inputs["Specular Tint"].default_value = (0.62, 0.80, 1.0, 1)
+    b.inputs["Specular IOR Level"].default_value = 0.24; b.inputs["Specular Tint"].default_value = (0.62, 0.80, 1.0, 1)
     tc = T.n("ShaderNodeTexCoord")
     peel = T.noise(tc.outputs["Object"], 520.0, 3.0, 0.55); fine = T.noise(tc.outputs["Object"], 2600.0, 2.0, 0.5)
-    T.l(T.maprange(fine.outputs["Fac"], 0.3, 0.7, 0.34, 0.44), b.inputs["Roughness"])
+    T.l(T.maprange(fine.outputs["Fac"], 0.3, 0.7, 0.42, 0.52), b.inputs["Roughness"])
     bp = T.n("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.28; bp.inputs["Distance"].default_value = 0.00025
     T.l(peel.outputs["Fac"], bp.inputs["Height"])
     bv = T.n("ShaderNodeBevel"); bv.samples = 4; bv.inputs["Radius"].default_value = 0.0007
@@ -382,7 +382,7 @@ def shot_X18():
     world("brick_factory_01", 0.7, rot_deg=200, sky=dict(sky_type="NISHITA", sun_elevation=math.radians(22), sun_rotation=math.radians(205 - 90),
                                                           altitude=150.0, air_density=1.2, dust_density=2.0, _strength=0.12, sun_disc=False))
     sun(5.2, 22.0, 205.0, color=srgb(255, 218, 180), angle=1.2)          # low morning sun from the left, grazing the logo face (-Y): raking light
-    soft = area("x18_soft", (0.35, -1.25, 1.75), (0.15, -0.05, 0.95), 120, 1.6, srgb(246, 246, 248))   # broad soft highlight on the black face
+    soft = area("x18_soft", (0.35, -1.25, 1.75), (0.15, -0.05, 0.95), 55, 1.6, srgb(246, 246, 248))   # broad soft highlight on the black face
     soft.visible_glossy = True
     lm = varied_lawn("lawn_x18", (-1.05, 1.05, -0.55, 0.55)); tame_bounce(lm)
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
@@ -424,7 +424,7 @@ def shot_X18():
     for f_, e_ in ((1, 20.0 * AREA_SCALE), (110, 20.0 * AREA_SCALE), (111, 0.0)):
         ml.data.energy = e_; ml.data.keyframe_insert("energy", frame=f_)
     shots = [
-        [(1,   (0.16, -0.82, t + 0.200), (0.09, -0.100, t + 0.150), 62.0), (110, (0.74, -0.58, t + 0.235), (0.38, -0.100, t + 0.160), 66.0)],   # full logo -> hollow sleeve mouth, beam end already coming in on the right
+        [(1,   (0.16, -0.98, t + 0.200), (0.09, -0.100, t + 0.150), 55.0), (110, (0.74, -0.58, t + 0.235), (0.38, -0.100, t + 0.160), 66.0)],   # full logo -> hollow sleeve mouth, beam end already coming in on the right
         [(111, (0.12, -0.56, t + 0.220), (0.40, -0.070, t + 0.150), 80.0), (215, (0.09, -0.57, t + 0.210), (0.30, -0.070, t + 0.150), 80.0)],   # end grain crosses the mouth ~f150-180 (mouth on the left)
         [(216, (0.80, -0.86, t + 0.33), (0.18, -0.05, t + 0.10), 50.0), (300, (0.62, -0.75, t + 0.29), (0.18, -0.06, t + 0.11), 45.0),
          (380, (0.66, -0.86, t + 0.40), (0.18, -0.03, t + 0.08), 42.0), (450, (0.84, -1.03, t + 0.60), (0.20, 0.02, t + 0.04), 40.0),
