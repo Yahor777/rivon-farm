@@ -2602,6 +2602,11 @@ if A.shot in XBAKED:          # per-frame baked camera path: keep it exactly as 
         for fc_ in _fcurves_of(idb):
             for kp in fc_.keyframe_points:
                 kp.interpolation = "LINEAR"
+    for ob_ in bpy.data.objects:                  # visibility switches stay switches (ease_all made them Bezier)
+        for fc_ in _fcurves_of(ob_):
+            if fc_.data_path in ("hide_render", "hide_viewport"):
+                for kp in fc_.keyframe_points:
+                    kp.interpolation = "CONSTANT"
 if A.tags and A.shot in XTAGS:
     XTAGS[A.shot](A.tags); sys.exit(0)
 if A.shot in ("A", "C"):      # per-frame shape-key states of the crack / dust: exact linear hand-over between frames

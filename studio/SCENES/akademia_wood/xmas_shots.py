@@ -223,8 +223,8 @@ X13_WP = [  # frame (target arrival), camera, target, lens  -> flight_path(): on
     (265, (-0.70, -4.05, 2.30), (-1.68, -3.00, 2.50), 40.0),  #   drift
     (325, (-0.80, -2.20, 2.02), (-1.66, -0.96, 2.52), 34.0),  # under the end beam (bottom 2.50) into the frame: Mocowanie belek 2
     (370, (-0.62, -1.65, 2.06), (-1.66, -0.62, 2.53), 34.0),  #   drift along the long beam
-    (430, (1.60, -6.60, 1.55), (0.00, 0.30, 1.45), 26.0),     # out through the front opening
-    (495, (2.50, -8.00, 1.85), (0.00, 0.40, 1.40), 26.0),     # 3/4 hero (~17 deg yaw, raised): pergola reads against the wall, not the eaves
+    (430, (1.70, -7.10, 1.65), (-0.10, 0.30, 1.40), 23.0),     # out through the front opening
+    (495, (2.45, -8.70, 1.95), (-0.15, 0.20, 1.32), 21.0),     # 3/4 hero (~17 deg yaw, raised): pergola reads against the wall, not the eaves
 ]
 X13_TERRACE = (-2.2, 2.2, -3.5, 3.5)
 
@@ -289,7 +289,15 @@ def shot_X13():
     sprig_hedge("x_hedge_b", (1.0, 23.5), (-8.6, 23.5), height=1.8, depth=0.85, density=120, seed=72)
     flw = [plain("x_fl_a", srgb(236, 232, 222), rough=0.7), plain("x_fl_b", srgb(196, 206, 232), rough=0.7)]
     for k, (x, y) in enumerate(((-4.4, -2.6), (-4.6, -0.4), (-4.4, 1.8), (4.3, 3.6), (2.88, -5.84))):     # last one: hook foreground
-        sprig_ball(f"x_hydr_{k}", (x, y, 0.1), 0.48 if k < 4 else 0.42, density=150, flowers=[flw[k % 2]], seed=80 + k)
+        before = set(bpy.data.objects)
+        sprig_ball(f"x_hydr_{k}", (x, y, 0.1 if k < 4 else 0.02), 0.48 if k < 4 else 0.44, density=150 if k < 4 else 280, flowers=[flw[k % 2]], seed=80 + k)
+        if k == 4:          # hook-only foreground plant: out of frame (behind the camera) from f100, hidden so it never sits in the logo zone
+            for o in set(bpy.data.objects) - before:
+                for f_, h_ in ((1, False), (100, True)):
+                    o.hide_render = h_; o.keyframe_insert("hide_render", frame=f_)
+                    for fc_ in _fcurves_of(o):
+                        for kp in fc_.keyframe_points:
+                            kp.interpolation = "CONSTANT"
     try:
         tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
         for k, (x, y, sc) in enumerate(((-6.8, 9.0, 1.2), (8.6, 2.0, 1.1), (-6.0, -12.5, 1.0))):
