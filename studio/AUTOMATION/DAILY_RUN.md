@@ -2,9 +2,11 @@
 
 Читать вместе с `studio/CLAUDE.md` и `studio/PRODUCTION_MANUAL.md`. Всё, что не описано здесь, решается по ним.
 
+> **22.12.2026 – 04.01.2027: фаза xmas — сначала прочитать `AUTOMATION/PLAN_XMAS.md`, он главнее разделов ниже** (темп, порядок роликов, разрешение без согласования, факты, 3 запуска в день).
+
 ## 0. Подготовка сессии (каждый запуск — новая облачная сессия)
 1. `add_repo(Yahor777, rivon-farm, push)` → `git clone --depth 50 … /home/claude/rivon-farm`.
-2. `python3 studio/AUTOMATION/studio_db.py lock production --owner "<дата время>"`. Если занято свежим локом (< 6 ч) — завершить запуск с коротким отчётом.
+2. `python3 studio/AUTOMATION/studio_db.py lock production --owner "<дата время>"`. Если занято свежим локом (< 6 ч) — завершить запуск с коротким отчётом. Лок старше 6 ч считается брошенным — перехватить (`lock production --force`, если есть; иначе unlock + lock).
 3. Прочитать `studio/AUTOMATION/phase.json`:
    - `"phase": "pilot"` — производим только ролики с пометкой PILOT (`studio_db.py next` отдаёт их первыми), максимум 1 новый ролик за запуск, качество важнее скорости.
    - `"phase": "daily"` — норма 2 ролика в день (третий — если есть мощность), резерв READY 5–7 дней.
