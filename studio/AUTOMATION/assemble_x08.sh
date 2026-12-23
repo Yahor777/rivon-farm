@@ -7,7 +7,8 @@ mkdir -p $W && cd $R && git fetch -q --depth 1 origin studio-out/$BR && git arch
 cd $R/studio/AUTOMATION/audio
 python3 ambience_bed.py --moodist /home/claude/moodist --dur 14.0 --out $W/bed.wav --whoosh 5.0:7.2 --whoosh 8.3:10.3 --seed 8
 ffmpeg -v error -y -f lavfi -i anullsrc=r=48000:cl=stereo -t 14.0 $W/silence.wav
-python3 build_mix.py --voice $W/silence.wav --sfx $W/bed.wav --sfx-db 0 --signature ../../AUDIO_LIBRARY/signature/S1_stal_i_drewno.wav --sig-at 12.07 --dur 14.0 --tp -2.0 --out $W/mix.wav
+# QA final r1: build_mix loudnorm went dynamic (hook louder than whooshes) -> static-gain stem mix; S1 to logo (+5 f)
+python3 mix_stems.py --bed $W/bed.wav --hit $W/silence.wav --signature ../../AUDIO_LIBRARY/signature/S1_stal_i_drewno.wav --sig-at 12.24 --dur 14.0 --tp -2.0 --out $W/mix.wav
 mkdir -p $RM/public/rvn0008 $RM/public/rvn0018 $RM/public/rvn0001 $RM/public/rvn0013
 [ -f $RM/public/rvn0001/timing.json ] || echo '{"cuts":{"A":0,"B":1,"C":2,"D":3,"E":4,"F":5,"G":6},"voice_end":8,"captions":[]}' > $RM/public/rvn0001/timing.json
 [ -f $RM/public/rvn0001/tags_F.json ] || echo '{"press":[[0,0]],"dip":[[0,0]]}' > $RM/public/rvn0001/tags_F.json

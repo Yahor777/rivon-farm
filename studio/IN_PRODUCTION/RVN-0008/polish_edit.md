@@ -26,9 +26,9 @@ Przed publikacją: w filmie nie ma głosu, więc dopisku „Głos: AI” nie daj
 
 ## Instagram (Reels)
 ```
-Zaczynamy tuż przy łączniku, kończymy nad całym ogrodem.
+Zaczynamy tuż przy łączniku, a kończymy na całej pergoli.
 
-Pierwszy kadr to Mocowanie belek 2 na wewnętrznej stronie belki, z osadzoną krokwią. Potem kamera wznosi się między krokwiami i odsuwa, aż widać całą pergolę: kanapę, fotele, dom w tle i ogród w ciepłym wieczornym słońcu. Po drodze w tej pergoli widać też łączniki Stopa u podstawy słupów i Trojak 3D w narożnikach.
+Na początku widać Mocowanie belek 2 na wewnętrznej stronie belki, z osadzoną krokwią. Potem kamera wznosi się między krokwiami i odsuwa, aż widać całą pergolę: kanapę, fotele, dom w tle i ogród w ciepłym wieczornym świetle. Po drodze w tej pergoli widać też łączniki Stopa u podstawy słupów i Trojak 3D w narożnikach.
 
 Stal ocynkowana ogniowo, malowana proszkowo na czarno.
 
@@ -76,10 +76,10 @@ Okładka: cover.jpg — kadr z planu ogólnego (≈12 s, przed logo) albo z makr
 ````
 
 ### Заметки к тексту
-- **«Zaczynamy tuż przy łączniku, kończymy nad całym ogrodem.»** — 8 слов, ритм «начало/конец» повторяет движение камеры; без цифр (не «kilka centymetrów» — квазиразмер). Мы-форма «zaczynamy» — голос студии, не клише вида «Zobacz, jak…».
+- **«Zaczynamy tuż przy łączniku, a kończymy na całej pergoli.»** — 8 слов, ритм «начало/конец» повторяет движение камеры; без цифр (не «kilka centymetrów» — квазиразмер). Мы-форма «zaczynamy» — голос студии, не клише вида «Zobacz, jak…».
 - **«z osadzoną krokwią» / «w który wchodzi krokiew»** — правило владельца (CLAUDE.md стр. 21): пластина на внутренней грани балки, стропило входит в неё. Тот же оборот, что в RVN-0013 (проверен), но в другом окружении фразы.
 - **«wznosi się między krokwiami i odsuwa / odjeżdża»** — точно по траектории (xmas_shots.py стр. 419–421: подъём в щель между RAFTER_3 и RAFTER_4, затем отлёт назад-вверх).
-- **«w ciepłym wieczornym słońcu / świetle»** — золотой час (script стр. 5, тихий вечерний сад стр. 9). Не «zachód słońca» — солнце в сцене ещё над горизонтом (golden_sun 5,4°), закатного диска нет.
+- **«w ciepłym wieczornym świetle / świetle»** — золотой час (script стр. 5, тихий вечерний сад стр. 9). Не «zachód słońca» — солнце в сцене ещё над горизонтом (golden_sun 5,4°), закатного диска нет.
 - **«W tej pergoli widać też…»** — только то, что видно в этой перголе; нет «potrzebujesz tylko», «cała konstrukcja na trzech łącznikach», «wszystko trzyma się na…». Шурупы в кадре есть (film_lib.py стр. 331), о них молчим.
 - Вопросы гендерно-нейтральные («co ma stać pod twoją pergolą», «twój ogród wygląda») — без «postawiłbyś/-abyś».
 - Проверено по всему пакету: нет размеров и цифр RIVON (в т. ч. RAL 9005, 96 mm), нет количества деталей (22/4/4 из layout.json — комплектация, не называем), нет породы дерева (в сцене сосна у перголы и тик у мебели — не пишем ни «sosna», ни «tek», ни «dąb»), нет крыши (листы кровли из сцены удалены, xmas_shots.py стр. 172–173), нет нагрузок, пролётов, гарантий, цен, сертификатов, сроков монтажа, «bez pozwoleń». Нет восклицательных знаков и клише («Odkryj…», «Poczuj…», «Magia detalu», «Zobacz, jak…»). Нет «Głos: AI».
