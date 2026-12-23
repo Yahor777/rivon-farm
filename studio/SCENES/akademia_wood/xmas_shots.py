@@ -475,8 +475,8 @@ X08_WP = [
     (70,  (1.20, -0.72, 2.47), (1.64, -0.91, 2.55), 48.0),    #   drift + focus on the plate (review r2: WP 90 -> 70, faster drift in the hook)
     (170, (1.12, -0.72, 3.05), (1.60, -0.90, 2.55), 38.0),    # rise through the gap between RAFTER_3 (y -0.96) and RAFTER_4 (y -0.48), still on the plate
     (255, (-0.60, -3.20, 4.30), (0.30, 0.10, 1.60), 28.0),    # 23.12 r2 (differ from RVN-0013): crane over the frame and out to the LEFT side...
-    (345, (-4.45, -6.80, 2.95), (1.00, 0.20, -0.45), 22.0),    # ...and DOWN to standing height: low 3/4 from the front-left, dark house corner back-left (eave far above the pergola)
-    (420, (-4.60, -7.00, 2.90), (1.00, 0.20, -0.45), 22.0),
+    (345, (-4.45, -6.80, 2.95), (1.00, 0.20, -0.80), 22.0),    # ...and DOWN to standing height: low 3/4 from the front-left, dark house corner back-left (eave far above the pergola)
+    (420, (-4.60, -7.00, 2.90), (1.00, 0.20, -0.80), 22.0),
 ]
 
 def lounge_set(cx, cy):
@@ -526,8 +526,8 @@ def shot_X08():
                   houses=[(-24.0, 8.0, -90.0), (-4.0, 38.0, 180.0)])
     # review r2: no far_belt (read as smooth hills) - the two rings of scanned trees close the skyline
     # control r2: the open field above the back/right fences -> tall leafy screen hedges just behind them (scanned sprigs)
-    sprig_hedge("x08_bg_back", (-30.0, 27.5), (30.0, 27.5), height=3.4, depth=1.4, density=60, seed=861)
-    sprig_hedge("x08_bg_right", (17.5, -24.0), (17.5, 27.0), height=3.4, depth=1.4, density=60, seed=862)                   # r2: only low underbrush - scanned trees (below) carry the skyline, no smooth "hills"
+    sprig_hedge("x08_bg_back", (-30.0, 27.5), (30.0, 27.5), height=4.5, depth=1.5, density=60, seed=861)
+    sprig_hedge("x08_bg_right", (17.5, -24.0), (17.5, 27.0), height=4.5, depth=1.5, density=60, seed=862)                   # r2: only low underbrush - scanned trees (below) carry the skyline, no smooth "hills"
     sprig_hedge("x08_hedge_l", (-7.5, -10.0), (-7.5, 6.0), height=1.8, depth=0.85, density=120, seed=81)
     flw = [plain("x08_fl_a", srgb(238, 232, 220), rough=0.7), plain("x08_fl_b", srgb(226, 196, 210), rough=0.7)]
     for k, (x, y) in enumerate(((-3.6, 0.0), (-3.4, 3.0), (3.4, -2.2))):        # review r2: no hydrangea under the logo
@@ -535,7 +535,7 @@ def shot_X08():
     try:
         tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
         for k, (x, y, sc) in enumerate(((-9.0, 12.0, 1.3), (10.5, 6.0, 1.15), (-9.5, -4.0, 1.15), (-14.0, 19.0, 1.25), (9.0, 17.0, 1.2), (11.5, -3.0, 1.05))):
-            instance(tr, (x, y, 0), rot=(0, 0, k * 1.7 + 0.4), scale=sc)
+            instance(tr, (x, y, -0.07), rot=(0, 0, k * 1.7 + 0.4), scale=sc)   # control r2: sink the model's grey base disc
         rr = np.random.default_rng(808)                                 # r2: rings of scanned trees close the skyline (deterministic)
         for k in range(66):
             ring2 = k >= 30
@@ -544,7 +544,7 @@ def shot_X08():
             px, py, rot_, sc_ = r_ * math.cos(a_), r_ * math.sin(a_), rr.uniform(0, 6.28), rr.uniform(1.25, 1.9)
             if (-5.0 < px < 11.0 and 7.5 < py < 21.5) or math.hypot(px + 24.0, py - 8.0) < 8.0 or math.hypot(px + 4.0, py - 38.0) < 8.0:
                 continue                                                  # keep clear of the house and the neighbours' houses
-            instance(tr, (px, py, 0), rot=(0, 0, rot_), scale=sc_)
+            instance(tr, (px, py, -0.07), rot=(0, 0, rot_), scale=sc_)
     except Exception as e:
         print("WARN trees X08", e)
     T_ = X08_TERRACE
