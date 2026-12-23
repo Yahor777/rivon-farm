@@ -34,10 +34,13 @@ def main():
     rng = np.random.default_rng(18)
     n = int(o.dur * SR); t = np.arange(n) / SR
     snd = os.path.join(o.moodist, "public", "sounds")
-    bed = load_loop(os.path.join(snd, "animals", "birds.mp3"), o.dur, 22.0, 0) * 10 ** (-24 / 20)
-    bed += load_loop(os.path.join(snd, "nature", "wind-in-trees.mp3"), o.dur, 11.0, 0) * 10 ** (-30 / 20)
     f0, f1, f2 = map(int, o.slide.split(":"))
     t0, t1, t2 = f0 / FPS, f1 / FPS, f2 / FPS
+    birds = load_loop(os.path.join(snd, "animals", "birds.mp3"), o.dur, 22.0, 0) * 10 ** (-24 / 20)
+    # final QA r1: a chirp at f298-300 read as an early knock -> birds dip 9 dB around the seat (t2 -0.35 s .. +0.35 s)
+    dip = np.clip(1 - np.abs(t - t2) / 0.35, 0, 1); dip = 0.5 - 0.5 * np.cos(np.pi * np.clip(dip * 1.6, 0, 1))
+    birds *= (1 - (1 - 10 ** (-9 / 20)) * dip)[:, None]
+    bed = birds + load_loop(os.path.join(snd, "nature", "wind-in-trees.mp3"), o.dur, 11.0, 0) * 10 ** (-30 / 20)
     # beam speed envelope: eased start, eased stop at t1, creep to the seat at t2 (same shape as the Bezier keys)
     v = np.zeros(n)
     m = (t >= t0) & (t < t1); u = (t[m] - t0) / (t1 - t0); v[m] = np.sin(np.pi * u) ** 0.8

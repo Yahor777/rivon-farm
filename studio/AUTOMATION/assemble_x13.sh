@@ -1,9 +1,9 @@
 #!/bin/bash
 # RVN-0013 final assembly: farm shot -> Remotion (labels, names, logo) + mix -> MP4 (H.264 CRF 17, AAC 192k, -14 LUFS)
-# usage: assemble_x13.sh WORKDIR   (needs studio-out/RVN-0013-X13 on origin, Moodist clone at /home/claude/moodist)
+# usage: assemble_x13.sh WORKDIR   (needs studio-out/RVN-0013-X13v3 on origin, Moodist clone at /home/claude/moodist)
 set -e
 W=${1:-/home/claude/x13final}; R=/home/claude/rivon-farm; RM=$R/studio/MOTION_LIBRARY/remotion
-mkdir -p $W && cd $R && git fetch -q --depth 1 origin studio-out/RVN-0013-X13 && git archive FETCH_HEAD | tar -x -C $W
+mkdir -p $W && cd $R && git fetch -q --depth 1 origin studio-out/RVN-0013-X13v3 && git archive FETCH_HEAD | tar -x -C $W
 ffprobe -v error -show_entries stream=width,height,nb_frames -of csv=p=0 $W/shot.mp4
 cd $R/studio/AUTOMATION/audio
 python3 ambience_bed.py --moodist /home/claude/moodist --dur 20.67 --out $W/bed.wav --whoosh 0.0:2.0 --whoosh 5.4:8.0 --whoosh 14.9:17.8

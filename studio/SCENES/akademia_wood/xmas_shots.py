@@ -432,22 +432,22 @@ def shot_X18():
     # glint sweep (review r1): a soft strip light slides past the logo face f1-60, seen only in reflections
     # QA r1: the strip sat above the camera's mirror line (its reflection fell above the arm) - now at the camera's mirror
     # height (z ~ face centre - (cam - face)), sweeping across the logo f1-64 and across the arm side again in shot b
-    gl = area("x18_glint", (-0.25, -0.95, t + 0.10), (0.10, -0.10, t + 0.15), 60, 0.10, srgb(250, 248, 244), size_y=0.40)
+    gl = area("x18_glint", (-0.25, -0.95, t + 0.10), (0.10, -0.10, t + 0.15), 20, 0.06, srgb(250, 248, 244), size_y=0.40)   # 6 cm wide vertical bar
     gl.visible_diffuse = False; gl.visible_glossy = True; gl.visible_camera = False
     for f_, (x_, y_, z_) in ((1, (-0.30, -0.95, t + 0.10)), (64, (0.62, -0.95, t + 0.10)), (110, (0.62, -0.95, t + 0.10)),
-                             (111, (0.42, -0.58, t + 0.08)), (215, (-0.02, -0.58, t + 0.08))):
+                             (111, (0.20, -0.58, t + 0.075)), (215, (0.56, -0.58, t + 0.095))):   # mirror of camera b: highlight sweeps toward the mouth
         gl.location = (x_, y_, z_); gl.keyframe_insert("location", frame=f_)
         gl.rotation_euler = Vector((0, 1, 0)).to_track_quat("-Z", "Y").to_euler(); gl.keyframe_insert("rotation_euler", frame=f_)
-    for f_, e_ in ((1, 60.0 * AREA_SCALE), (64, 60.0 * AREA_SCALE), (80, 0.0), (110, 0.0), (111, 40.0 * AREA_SCALE), (215, 40.0 * AREA_SCALE)):
+    for f_, e_ in ((1, 20.0 * AREA_SCALE), (64, 20.0 * AREA_SCALE), (80, 0.0), (110, 0.0), (111, 9.0 * AREA_SCALE), (215, 9.0 * AREA_SCALE)):   # board r2: 60 painted the whole face slate grey
         gl.data.energy = e_; gl.data.keyframe_insert("energy", frame=f_)
     gl.data.energy = 0.0; gl.data.keyframe_insert("energy", frame=216)
     # the open sleeve reads hollow (f80-110): a small soft light into the mouth, only during shot a
     ml = area("x18_mouth", (0.36, -0.05, t + 0.15), (0.0, -0.05, t + 0.15), 20, 0.05, srgb(252, 240, 222))
-    for f_, e_ in ((1, 8.0 * AREA_SCALE), (110, 8.0 * AREA_SCALE), (111, 0.0)):     # QA r1: inner walls read as bare grey metal at 20
+    for f_, e_ in ((1, 3.0 * AREA_SCALE), (110, 3.0 * AREA_SCALE), (111, 0.0)):     # QA r1: inner walls read as bare grey metal at 20
         ml.data.energy = e_; ml.data.keyframe_insert("energy", frame=f_)
     shots = [
         [(1,   (0.16, -0.98, t + 0.200), (0.09, -0.100, t + 0.150), 55.0), (110, (0.74, -0.58, t + 0.235), (0.38, -0.100, t + 0.160), 66.0)],   # full logo -> hollow sleeve mouth, beam end already coming in on the right
-        [(111, (0.20, -0.56, t + 0.225), (0.42, -0.070, t + 0.150), 80.0), (215, (0.04, -0.58, t + 0.205), (0.26, -0.070, t + 0.150), 74.0)],   # QA r1: tracks the end in, glint on the arm   # end grain crosses the mouth ~f150-180 (mouth on the left)
+        [(111, (0.20, -0.56, t + 0.225), (0.49, -0.070, t + 0.150), 80.0), (215, (0.04, -0.58, t + 0.205), (0.33, -0.070, t + 0.150), 74.0)],   # QA r1: tracks the end in, glint on the arm   # end grain crosses the mouth ~f150-180 (mouth on the left)
         [(216, (0.80, -0.86, t + 0.33), (0.18, -0.05, t + 0.10), 50.0), (300, (0.62, -0.75, t + 0.29), (0.18, -0.06, t + 0.11), 45.0),
          (380, (0.66, -0.86, t + 0.40), (0.18, -0.03, t + 0.08), 42.0), (450, (0.84, -1.03, t + 0.60), (0.20, 0.02, t + 0.04), 40.0),
          (495, (0.88, -1.10, t + 0.635), (0.20, 0.02, t + 0.04), 40.0)],   # c+d one move: seat, then a continuous rise/pull-back (no jump cut)

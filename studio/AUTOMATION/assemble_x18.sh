@@ -2,7 +2,7 @@
 # RVN-0018 final assembly: farm shot -> Remotion (label + logo) + foley mix -> MP4 (H.264 CRF 17, AAC 192k, -14 LUFS)
 set -e
 W=${1:-/home/claude/x18final}; R=/home/claude/rivon-farm; RM=$R/studio/MOTION_LIBRARY/remotion
-mkdir -p $W && cd $R && git fetch -q --depth 1 origin studio-out/RVN-0018-X18 && git archive FETCH_HEAD | tar -x -C $W
+mkdir -p $W && cd $R && git fetch -q --depth 1 origin studio-out/RVN-0018-X18v2 && git archive FETCH_HEAD | tar -x -C $W
 cd $R/studio/AUTOMATION/audio
 python3 foley_x18.py --moodist /home/claude/moodist --sfx $R/videos/weekly/sfx --out $W/bed.wav
 ffmpeg -v error -y -f lavfi -i anullsrc=r=48000:cl=stereo -t 16.5 $W/silence.wav
