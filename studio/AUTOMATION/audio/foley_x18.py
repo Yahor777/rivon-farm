@@ -30,6 +30,7 @@ def main():
     a.add_argument("--moodist", required=True); a.add_argument("--sfx", required=True); a.add_argument("--out", required=True)
     a.add_argument("--dur", type=float, default=16.5)
     a.add_argument("--slide-db", type=float, default=-33.0); a.add_argument("--click-db", type=float, default=-4.0)
+    a.add_argument("--stems", action="store_true"); a.add_argument("--hit-drive", type=float, default=0.0)
     a.add_argument("--amb-plr", type=float, default=9.0, help="peak-to-RMS cap of the bed before the knock, dB")
     a.add_argument("--slide", default="62:290:304", help="start:slow:seat frames of the beam move")
     o = a.parse_args()
@@ -77,10 +78,18 @@ def main():
     w = sosfilt(butter(2, 110, "high", fs=SR, output="sos"), w)
     ck = bp(w, 1000, 4000, 2); kk = int(0.06 * SR); ck[kk:] = 0; ck[:kk] *= np.linspace(1, 0, kk) ** 1.5
     ck = ck / (np.abs(ck).max() + 1e-9) * 10 ** (o.click_db / 20)
+    hit = np.zeros_like(bed)
     for x, g in ((w, -2.5), (s, -22.0), (ck, 0.0)):
-        L = min(len(x), n - i); bed[i:i + L] += (x[:L] * 10 ** (g / 20))[:, None]
+        L = min(len(x), n - i); hit[i:i + L] += (x[:L] * 10 ** (g / 20))[:, None]
+    if o.hit_drive > 0:      # REWORK: soft-clip the seat so it carries more energy per peak (it is mixed after the bed limiter)
+        pk = np.abs(hit).max(); hit = np.tanh(hit / pk * o.hit_drive) / np.tanh(o.hit_drive) * pk
     fade = np.ones(n); k = int(0.3 * SR); fade[:k] = np.linspace(0, 1, k); fade[-int(0.6 * SR):] = np.linspace(1, 0, int(0.6 * SR))
-    bed *= fade[:, None]; bed /= max(1.0, np.abs(bed).max() / 0.8)
+    bed *= fade[:, None]
+    if o.stems:              # REWORK: separate stems -> mix_stems.py puts the knock (and S1) after the bed's loudness/limiter stage
+        sc = max(np.abs(bed).max(), np.abs(hit).max()) / 0.8
+        sf.write(o.out.replace(".wav", "_bed.wav"), (bed / sc).astype(np.float32), SR, subtype="PCM_24")
+        sf.write(o.out.replace(".wav", "_hit.wav"), (hit / sc).astype(np.float32), SR, subtype="PCM_24")
+    bed = bed + hit; bed /= max(1.0, np.abs(bed).max() / 0.8)
     sf.write(o.out, bed.astype(np.float32), SR, subtype="PCM_24")
     print("foley", o.out, f"seat at {t2:.2f}s")
 

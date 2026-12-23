@@ -1,0 +1,17 @@
+{
+ "id": "RVN-0018",
+ "title": "Drewno i stal z bliska",
+ "release": null,
+ "branch": "ready/RVN-0018",
+ "files": [
+  "RVN-0018 Drewno i stal z bliska.mp4",
+  "cover.jpg",
+  "post.md",
+  "captions.srt",
+  "sources.md",
+  "qa_report.md"
+ ],
+ "qa": 90,
+ "series": "xmas 14 do 04.01.2027",
+ "owner_approved": "2026-12-22 (PLAN_XMAS: seria bez uzgadniania)"
+}

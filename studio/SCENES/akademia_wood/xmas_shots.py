@@ -475,8 +475,8 @@ X08_WP = [
     (90,  (1.24, -0.71, 2.44), (1.64, -0.91, 2.55), 50.0),    #   slow drift + focus on the plate (3 s)
     (170, (1.12, -0.72, 3.05), (1.60, -0.90, 2.55), 38.0),    # rise through the gap between RAFTER_3 (y -0.96) and RAFTER_4 (y -0.48), still on the plate
     (255, (-0.60, -3.20, 4.30), (0.30, 0.10, 1.60), 28.0),    # 23.12 r2 (differ from RVN-0013): crane over the frame and out to the LEFT side...
-    (345, (-5.80, -8.35, 2.78), (0.45, 0.55, 1.05), 30.0),    # ...and DOWN to standing height: low 3/4 from the front-left, dark house corner back-left (eave far above the pergola)
-    (420, (-6.05, -8.70, 2.70), (0.45, 0.55, 1.05), 30.0),
+    (345, (-5.70, -8.20, 3.55), (0.40, 0.45, 0.55), 26.0),    # ...and DOWN to standing height: low 3/4 from the front-left, dark house corner back-left (eave far above the pergola)
+    (420, (-5.95, -8.55, 3.45), (0.40, 0.45, 0.55), 26.0),
 ]
 
 def lounge_set(cx, cy):
@@ -495,9 +495,14 @@ def lounge_set(cx, cy):
     for sx in (-1, 1):
         rbox(f"ctleg_x08{sx}", (0.06, 0.5, 0.35), (cx + sx * 0.42, cy, 0.175), teak, bevel=0.004)
     lan = plain("lantern_x08", srgb(30, 30, 32), rough=0.4)
-    rbox("lan_x08", (0.12, 0.12, 0.22), (cx + 0.2, cy, 0.52), lan, bevel=0.01)
-    glow = emission("lan_glow_x08", srgb(255, 190, 120), 12.0)
-    rbox("lan_g_x08", (0.08, 0.08, 0.14), (cx + 0.2, cy, 0.52), glow, bevel=0.005)
+    # r2: open lantern frame (cap, base, 4 corner rods) so the warm candle-glass glow is actually seen
+    rbox("lan_cap_x08", (0.13, 0.13, 0.02), (cx + 0.2, cy, 0.635), lan, bevel=0.004)
+    rbox("lan_base_x08", (0.13, 0.13, 0.02), (cx + 0.2, cy, 0.42), lan, bevel=0.004)
+    for sx_ in (-1, 1):
+        for sy_ in (-1, 1):
+            rbox(f"lan_rod_x08{sx_}{sy_}", (0.012, 0.012, 0.20), (cx + 0.2 + sx_ * 0.059, cy + sy_ * 0.059, 0.527), lan, bevel=0.002)
+    glow = emission("lan_glow_x08", srgb(255, 190, 120), 6.0)
+    rbox("lan_g_x08", (0.10, 0.10, 0.19), (cx + 0.2, cy, 0.527), glow, bevel=0.005)
     pl = bpy.data.lights.new("lan_pt_x08", "POINT"); pl.energy = 18; pl.color = srgb(255, 190, 120); pl.shadow_soft_size = 0.05
     po = bpy.data.objects.new("lan_pt_x08", pl); po.location = (cx + 0.2, cy, 0.56); FL.link(po, COL)
 
@@ -517,7 +522,7 @@ def shot_X08():
                   trees=[(-14.5, -6.0, 1.3), (-15.0, 6.0, 1.2), (-14.0, 16.0, 1.4), (2.0, 27.0, 1.3), (-6.0, 28.0, 1.2), (16.0, 20.0, 1.3),
                          (17.0, -4.0, 1.2), (15.0, -14.0, 1.3), (-8.0, -16.0, 1.1)],
                   houses=[(-24.0, 8.0, -90.0), (-4.0, 38.0, 180.0)])
-    far_belt(26.0, 32.0, 90, seed=8, h=(3.0, 5.5))                    # r2: low - the scanned trees carry the skyline, no smooth "hills"
+    far_belt(27.0, 33.0, 110, seed=8, h=(2.0, 3.6))                   # r2: only low underbrush - scanned trees (below) carry the skyline, no smooth "hills"
     sprig_hedge("x08_hedge_l", (-7.5, -10.0), (-7.5, 6.0), height=1.8, depth=0.85, density=120, seed=81)
     flw = [plain("x08_fl_a", srgb(238, 232, 220), rough=0.7), plain("x08_fl_b", srgb(226, 196, 210), rough=0.7)]
     for k, (x, y) in enumerate(((-3.4, -3.0), (-3.6, 0.0), (-3.4, 3.0), (3.4, -2.2))):
@@ -526,6 +531,13 @@ def shot_X08():
         tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
         for k, (x, y, sc) in enumerate(((-9.0, 12.0, 1.3), (10.5, 6.0, 1.15), (-9.5, -4.0, 1.15), (-14.0, 19.0, 1.25), (9.0, 17.0, 1.2), (11.5, -3.0, 1.05))):
             instance(tr, (x, y, 0), rot=(0, 0, k * 1.7 + 0.4), scale=sc)
+        rr = np.random.default_rng(808)                                 # r2: a ring of scanned trees closes the skyline (deterministic)
+        for k in range(30):
+            a_ = 2 * math.pi * (k + rr.uniform(-0.35, 0.35)) / 30; r_ = rr.uniform(20.0, 27.0)
+            px, py, rot_, sc_ = r_ * math.cos(a_), r_ * math.sin(a_), rr.uniform(0, 6.28), rr.uniform(1.25, 1.9)
+            if (-5.0 < px < 11.0 and 7.5 < py < 21.5) or math.hypot(px + 24.0, py - 8.0) < 8.0 or math.hypot(px + 4.0, py - 38.0) < 8.0:
+                continue                                                  # keep clear of the house and the neighbours' houses
+            instance(tr, (px, py, 0), rot=(0, 0, rot_), scale=sc_)
     except Exception as e:
         print("WARN trees X08", e)
     T_ = X08_TERRACE

@@ -9,9 +9,9 @@ ffmpeg -v error -y -i $W/v2/shot.mp4 -i $W/v3t/shot.mp4 -filter_complex "[0:v]tr
   -map "[v]" -r 30 -c:v libx264 -preset slow -crf 12 -pix_fmt yuv420p $W/shot.mp4
 [ "$(ffprobe -v error -count_frames -select_streams v -show_entries stream=nb_read_frames -of csv=p=0 $W/shot.mp4)" = 495 ] || { echo "splice: wrong frame count"; exit 1; }
 cd $R/studio/AUTOMATION/audio
-python3 foley_x18.py --moodist /home/claude/moodist --sfx $R/videos/weekly/sfx --out $W/bed.wav
-ffmpeg -v error -y -f lavfi -i anullsrc=r=48000:cl=stereo -t 16.5 $W/silence.wav
-python3 build_mix.py --voice $W/silence.wav --sfx $W/bed.wav --sfx-db 0 --signature ../../AUDIO_LIBRARY/signature/S1_stal_i_drewno.wav --sig-at 14.73 --dur 16.5 --tp -2.0 --out $W/mix.wav
+# REWORK (QA r3 89): stem mix - the seat knock and S1 go in after the bed's loudness/limiter stage
+python3 foley_x18.py --moodist /home/claude/moodist --sfx $R/videos/weekly/sfx --out $W/bed.wav --stems --hit-drive 4 --click-db 0
+python3 mix_stems.py --bed $W/bed_bed.wav --hit $W/bed_hit.wav --signature ../../AUDIO_LIBRARY/signature/S1_stal_i_drewno.wav --sig-at 14.73 --dur 16.5 --tp -2.0 --hit-peak -2.4 --out $W/mix.wav
 mkdir -p $RM/public/rvn0018 $RM/public/rvn0001 $RM/public/rvn0013
 [ -f $RM/public/rvn0001/timing.json ] || echo '{"cuts":{"A":0,"B":1,"C":2,"D":3,"E":4,"F":5,"G":6},"voice_end":8,"captions":[]}' > $RM/public/rvn0001/timing.json
 [ -f $RM/public/rvn0001/tags_F.json ] || echo '{"press":[[0,0]],"dip":[[0,0]]}' > $RM/public/rvn0001/tags_F.json
