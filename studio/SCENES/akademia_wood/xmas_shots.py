@@ -698,7 +698,7 @@ def shot_X16():
     for sy in (-1, 1):
         rbox(f"x16_bench_leg{sy}", (0.38, 0.06, 0.42), (-0.95, 0.6 + sy * 0.75, 0.21), oakb, bevel=0.004)
     pc_ = pbr("planter_x16", "concrete_floor_worn_001", scale=0.5, tint=srgb(178, 176, 172), val=0.9, sat=0.3, bump=0.4)
-    for k, (x, y) in enumerate(((2.25, 0.4), (-2.25, 2.6))):
+    for k, (x, y) in enumerate(((1.25, 1.8), (-1.5, -1.8))):   # control r1: no planter behind Trojak C2 in the hook, all 4 Stopa visible at the end
         rbox(f"x16_planter{k}", (0.6, 0.6, 0.55), (x, y, 0.275), pc_, bevel=0.015)
         sprig_ball(f"x16_box{k}", (x, y, 0.75), 0.36, density=150, flowers=None, seed=1600 + k, squash=0.9)
     # house: light-render bungalow, back-right, its long side to the garden, flat-ish pitch
