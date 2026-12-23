@@ -580,14 +580,14 @@ XSHOTS["X08"] = shot_X08; XEXPO["X08"] = 0.25; XBAKED.add("X08")
 X16_END = 450
 X16_LIFT, X16_JOIN = 1.15, 0.80
 X16_T = dict(troj=(-25, 60), ends=(55, 115), join=(105, 170), drop=(165, 235), troj_scr=(236, 262),
-             mocow=(228, 285), side_scr=(286, 310), raft0=282, raft_dur=58, raft_step=2.0, up_scr=(360, 384))
-X16_WP = [
-    (1,   (3.55, -4.45, 4.02), (2.40, -3.15, 3.66), 42.0),     # hook (preview r1: closer): Trojak 3D C2 already sliding onto the floating beam end
-    (60,  (3.75, -4.85, 4.10), (2.20, -3.00, 3.60), 36.0),     #   end beam A slides into the socket
-    (150, (5.00, -8.90, 4.70), (-0.30, 0.10, 2.90), 25.0),     # pull back: halves close, the whole kit in frame
-    (240, (4.50, -8.40, 4.10), (-0.40, 0.20, 1.80), 27.0),     # frame lands (preview r1: closer)
-    (340, (4.30, -8.60, 3.90), (-0.40, 0.25, 0.20), 27.0),     # hangers + rafter wave
-    (450, (4.20, -8.70, 3.80), (-0.40, 0.30, -1.05), 27.0),     # high 3/4 hero, soft stop; terrace corner well above the logo
+             mocow=(228, 285), side_scr=(286, 310), raft0=272, raft_dur=56, raft_step=3.0, up_scr=(360, 384))
+X16_WP = [   # pre-final review r1: no turn-back at WP150, posts C2/C4 not stacked behind Trojak C2, calm logo zone
+    (1,   (3.55, -4.45, 4.35), (2.40, -3.15, 3.66), 42.0),     # hook: Trojak 3D C2 already sliding onto the floating beam end (lawn behind it)
+    (60,  (3.75, -4.85, 4.40), (2.20, -3.00, 3.60), 36.0),     #   end beam A slides into the socket
+    (150, (3.45, -8.60, 4.45), (-0.40, 0.10, 2.60), 24.0),     # pull back: halves close, the whole kit in frame
+    (240, (3.35, -9.00, 4.15), (-0.50, 0.20, 1.20), 26.0),     # frame lands
+    (340, (3.28, -9.25, 3.95), (-0.60, 0.25, 0.00), 27.5),     # hangers + rafter wave
+    (450, (3.233, -9.435, 3.80), (-0.70, 0.30, -1.40), 28.0),  # high 3/4 hero, soft stop; terrace edge >= 107 px above the logo
 ]
 
 
@@ -610,7 +610,7 @@ def x16_offsets(f):
             sy = 1.0 if pid in ("TROJAK_C1", "TROJAK_C2") else -1.0      # engine: C1/C2 slide +Y, C3/C4 -Y (onto the beam ends)
             d[1] -= sy * 0.45 * troj
         if pid.startswith("BEAM_END"):
-            d[0] -= 0.60 * ends                                        # engine: end beams slide +X into the right-half sockets
+            d[0] -= 0.45 * ends   # review r1: 0.60 touched the Trojak C1/C4 sleeve (3 mm) on f35-56                                        # engine: end beams slide +X into the right-half sockets
         out[pid] = tuple(d)
     md = 0.55 * (1 - _x16_e(f, T["mocow"]))
     for i in range(11):
@@ -675,7 +675,7 @@ def x16_animate(f0, f1):
 
 def x16_footings():
     """Concrete footings flush with the gravel under each Stopa (Stopa stands on concrete, not on gravel)."""
-    con = pbr("footing_x16", "concrete_floor_worn_001", scale=0.6, tint=srgb(206, 202, 194), val=1.0, sat=0.5, bump=0.5)
+    con = pbr("footing_x16", "concrete_floor_worn_001", scale=0.6, tint=srgb(206, 202, 194), val=2.4, sat=0.5, bump=0.8)   # review r1: read as a dark steel plate
     for k, (x, y) in enumerate(((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95))):
         rbox(f"x16_foot{k}", (0.46, 0.46, 0.30), (x, y, -0.148), con, bevel=0.012)
 
@@ -702,11 +702,12 @@ def shot_X16():
         rbox(f"x16_planter{k}", (0.6, 0.6, 0.55), (x, y, 0.275), pc_, bevel=0.015)
         sprig_ball(f"x16_box{k}", (x, y, 0.75), 0.36, density=150, flowers=None, seed=1600 + k, squash=0.9)
     # house: light-render bungalow, back-right, its long side to the garden, flat-ish pitch
-    polish_house("x16_house", 9.0, 12.5, -18.0, W=13.0, D=8.0, H=3.2, pitch=22.0,
+    polish_house("x16_house", 11.5, 13.0, -18.0, W=13.0, D=8.0, H=3.2, pitch=22.0,
                  openings=[(-4.2, 0.85, 1.6, 1.4), (4.0, 0.85, 1.6, 1.4)], door=(0.2, 0.02, 3.2, 2.25), furnish=True, tint=(168, 150, 128))
-    neighbourhood(fences=[((-11.0, -16.0), (-11.0, 22.0)), ((-11.0, 22.0), (18.0, 22.0))],
+    sprig_hedge("x16_hedge_b", (-11.0, 21.5), (18.0, 21.5), height=1.8, depth=0.8, density=120, seed=1664)   # review r1: beech hedge, not RVN-0008's plank fence
+    neighbourhood(fences=[((-11.0, -16.0), (-11.0, 22.0))],
                   trees=[(-13.5, -4.0, 1.3), (-14.0, 9.0, 1.2), (-6.0, 25.0, 1.3), (4.0, 26.0, 1.2), (20.0, 2.0, 1.25), (21.0, 14.0, 1.3)],
-                  houses=[(-22.0, 12.0, -90.0)])
+                  houses=[(-20.0, 14.0, -90.0)])
     sprig_hedge("x16_bg_back", (-30.0, 25.5), (30.0, 25.5), height=4.5, depth=1.5, density=60, seed=1661)
     sprig_hedge("x16_bg_left", (-14.5, -24.0), (-14.5, 25.0), height=4.5, depth=1.5, density=60, seed=1662)
     sprig_hedge("x16_hedge_l", (-6.5, -8.0), (-6.5, 9.0), height=1.6, depth=0.8, density=120, seed=1663)
@@ -718,7 +719,7 @@ def shot_X16():
             a_ = 2 * math.pi * ((k - 28 if ring2 else k) + rr.uniform(-0.35, 0.35)) / (32 if ring2 else 28)
             r_ = rr.uniform(30.0, 38.0) if ring2 else rr.uniform(21.0, 27.0)
             px, py = r_ * math.cos(a_), r_ * math.sin(a_)
-            if math.hypot(px - 9.0, py - 12.5) < 10.0 or math.hypot(px + 22.0, py - 12.0) < 8.0:
+            if math.hypot(px - 11.5, py - 13.0) < 10.0 or math.hypot(px + 20.0, py - 14.0) < 8.0:
                 continue
             instance(tr, (px, py, -0.12), rot=(0, 0, rr.uniform(0, 6.28)), scale=rr.uniform(1.2, 1.9))
     except Exception as e:

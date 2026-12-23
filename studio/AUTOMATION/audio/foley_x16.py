@@ -17,7 +17,7 @@ from ambience_bed import load as load_loop
 import sfx_wood
 
 T = dict(troj=(-25, 60), ends=(55, 115), join=(105, 170), drop=(165, 235), troj_scr=(236, 262),
-         mocow=(228, 285), side_scr=(286, 310), raft0=282, raft_dur=58, raft_step=2.0, up_scr=(360, 384))
+         mocow=(228, 285), side_scr=(286, 310), raft0=272, raft_dur=56, raft_step=3.0, up_scr=(360, 384))
 
 
 def bp(x, lo, hi, o=2):
