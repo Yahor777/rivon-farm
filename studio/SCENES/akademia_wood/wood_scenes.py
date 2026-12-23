@@ -428,10 +428,12 @@ def powder_coat(neutral=False):
         if neutral == 2:                                         # outdoor golden sun: stronger neutralisation of the warm sheen
             b.inputs["Specular Tint"].default_value = (0.56, 0.78, 1.0, 1)
     b.inputs["Metallic"].default_value = 0.0; b.inputs["Specular IOR Level"].default_value = 0.42
+    if neutral == 2:                                             # RVN-0013 QA r2: upward faces mirrored the sky (grey) - satin really satin
+        b.inputs["Specular IOR Level"].default_value = 0.20
     tc = T.n("ShaderNodeTexCoord")
     peel = T.noise(tc.outputs["Object"], 420.0, 3.0, 0.55)
     fine = T.noise(tc.outputs["Object"], 2600.0, 2.0, 0.5)
-    rr = T.maprange(fine.outputs["Fac"], 0.3, 0.7, 0.46, 0.56) if not neutral else T.maprange(fine.outputs["Fac"], 0.3, 0.7, 0.28, 0.34)
+    rr = T.maprange(fine.outputs["Fac"], 0.3, 0.7, 0.46, 0.56) if not neutral else (T.maprange(fine.outputs["Fac"], 0.3, 0.7, 0.28, 0.34) if neutral != 2 else T.maprange(fine.outputs["Fac"], 0.3, 0.7, 0.40, 0.48))
     # dust: faint, only on faces pointing up (world normal z), patchy
     geo = T.n("ShaderNodeNewGeometry"); sz = T.n("ShaderNodeSeparateXYZ"); T.l(geo.outputs["Normal"], sz.inputs[0])
     up = T.maprange(sz.outputs[2], 0.8, 1.0)

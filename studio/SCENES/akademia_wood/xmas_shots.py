@@ -222,7 +222,7 @@ def anchors_to_json(pts, end, path_out):
 # finished garden pergola; the edit pins three labels (Stopa / Trojak 3D / Mocowanie belek 2) to 3D anchor points.
 # Set: new garden (not RVN-0001's): free-standing pergola on a slab terrace in the lawn, oak table + benches,
 # house set back on the left at an angle, sprig hedges, hydrangeas, neighbours' fences/trees/houses; late-morning sun.
-X13_END = 560
+X13_END = 620
 X13_WP = [  # frame (target arrival), camera, target, lens  -> flight_path(): one spline, continuous speed, floor 20 %   (QA r1: 540 f, longer label drifts, slower crane)
     (1,   (3.70, -7.50, 0.40), (-0.60, -1.80, 1.05), 24.0),   # hook: low over the lawn, shrub sliding past on the right
     (60,  (0.60, -5.60, 0.75), (-1.40, -2.85, 0.45), 30.0),
@@ -232,13 +232,14 @@ X13_WP = [  # frame (target arrival), camera, target, lens  -> flight_path(): on
     (315, (-0.66, -4.05, 2.31), (-1.68, -3.00, 2.50), 40.0),  #   drift
     (380, (-0.80, -2.20, 2.02), (-1.66, -0.96, 2.52), 34.0),  # under the end beam (bottom 2.50) into the frame: Mocowanie belek 2
     (440, (-0.60, -1.60, 2.06), (-1.66, -0.58, 2.53), 34.0),  #   drift along the long beam
-    (492, (1.70, -7.10, 1.65), (-0.10, 0.30, 1.30), 23.0),     # out through the front opening
-    (560, (2.45, -8.75, 2.10), (-0.15, 0.20, 1.10), 21.0),     # 3/4 hero, tilted down: pergola higher, calm lawn under the logo
-]
+    (482, (0.40, -3.60, 2.25), (-0.60, -0.20, 1.90), 28.0),    # QA r2: out under the front beam, camera stays high (no bench strobe)
+    (540, (2.60, -6.40, 3.20), (-0.30, 0.20, 0.60), 23.0),     #   rising pull-back
+    (620, (3.90, -8.10, 3.75), (-0.30, 0.30, -0.50), 21.0),    # (tilted down: terrace corner ~1240 px, >= 80 px above the wordmark)     # QA r2: high 3/4 hero - beams read against the garden/house wall, far
+]                                                               # below the eave; pergola ~80 % of the width, terrace under the logo
 X13_TERRACE = (-2.2, 2.2, -3.5, 3.5)
 
 
-def flight_path(wps, end, floor=0.2, sigma=9.0, ease_in=0, ease_out=34, tgt_w=0.6):
+def flight_path(wps, end, floor=0.2, sigma=9.0, ease_in=0, ease_out=34, tgt_w=0.6, mono=False):
     """One Catmull-Rom spline through the waypoints (camera, target, lens); then a speed profile: the piecewise speed
     implied by the arrival frames is Gaussian-smoothed, floored at `floor` x peak (the camera never stops on a label,
     it drifts), eased to rest over the last `ease_out` frames, renormalised to the full length and integrated.
@@ -246,9 +247,15 @@ def flight_path(wps, end, floor=0.2, sigma=9.0, ease_in=0, ease_out=34, tgt_w=0.
     P = np.array([list(w[1]) + list(w[2]) + [w[3]] for w in wps], float); n = len(P)
     Pe = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]])
     U = np.linspace(0, n - 1, 6000)
+    Mt = 0.5 * (Pe[2:] - Pe[:-2])                         # Catmull-Rom tangents (uniform parameter)
+    if mono:                                              # QA r2 (RVN-0013): per-channel Fritsch-Carlson limit - no overshoot
+        Dl = Pe[1:-1] - Pe[:-2]; Dr = Pe[2:] - Pe[1:-1]   # after a long move into a short drift (crane -> Trojak)
+        lim = 3.0 * np.minimum(np.abs(Dl), np.abs(Dr))
+        Mt = np.where(Dl * Dr <= 0, 0.0, np.sign(Mt) * np.minimum(np.abs(Mt), lim))
     def cr(u):
-        i = min(int(u), n - 2); t = u - i; p0, p1, p2, p3 = Pe[i], Pe[i + 1], Pe[i + 2], Pe[i + 3]
-        return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3)
+        i = min(int(u), n - 2); t = u - i; p1, p2, m1, m2 = P[i], P[i + 1], Mt[i], Mt[i + 1]
+        h00 = 2 * t ** 3 - 3 * t * t + 1; h10 = t ** 3 - 2 * t * t + t; h01 = -2 * t ** 3 + 3 * t * t; h11 = t ** 3 - t * t
+        return h00 * p1 + h10 * m1 + h01 * p2 + h11 * m2
     Q = np.array([cr(u) for u in U])
     d = np.linalg.norm(np.diff(Q[:, 0:3], axis=0), axis=1) + tgt_w * np.linalg.norm(np.diff(Q[:, 3:6], axis=0), axis=1) + 0.004 * np.abs(np.diff(Q[:, 6]))
     s = np.concatenate([[0], np.cumsum(d)])
@@ -307,6 +314,15 @@ def shot_X13():
                     for fc_ in _fcurves_of(o):
                         for kp in fc_.keyframe_points:
                             kp.interpolation = "CONSTANT"
+    for k, (x, y, r) in enumerate(((1.25, -6.95, 0.46), (4.65, -5.25, 0.52))):     # QA r2: foreground shrubs framing the end (outside the logo zone)
+        before = set(bpy.data.objects)
+        sprig_ball(f"x_endshrub_{k}", (x, y, 0.04), r, density=280, flowers=None, seed=96 + k)
+        for o in set(bpy.data.objects) - before:                    # end only (f480+): never in the hook's low flight
+            for f_, h_ in ((1, True), (480, False)):
+                o.hide_render = h_; o.keyframe_insert("hide_render", frame=f_)
+                for fc_ in _fcurves_of(o):
+                    for kp in fc_.keyframe_points:
+                        kp.interpolation = "CONSTANT"
     try:
         tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
         for k, (x, y, sc) in enumerate(((-6.8, 9.0, 1.2), (8.6, 2.0, 1.1), (-6.0, -12.5, 1.0))):
@@ -322,7 +338,8 @@ def shot_X13():
     gf = area("x_fill", (0.4, -6.5, 2.0), (-1.7, -2.95, 1.4), 380, 2.5, srgb(246, 244, 240))
     gf.visible_glossy = False
     S.frame_start, S.frame_end = 1, X13_END
-    baked_camera(flight_path(X13_WP, X13_END, floor=0.12, sigma=7.0), fstop=5.0)
+    baked_camera(flight_path(X13_WP, X13_END, floor=0.12, sigma=10.0, mono=True), fstop=5.0)   # QA r2: monotone (no Trojak overshoot), smoother speed
+    S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.4                          # QA r2: no strobing foreground
 
 
 def tags_X13(path_out):
@@ -365,8 +382,8 @@ def powder_coat_macro():
 
 
 def garden_table(top_z=0.80, L=2.1, D=1.10):
-    wpal = dict(early=srgb(128, 114, 98), late=srgb(100, 88, 76), knot=srgb(80, 68, 58), end_early=srgb(120, 106, 92), end_late=srgb(96, 84, 72), heart=srgb(255, 255, 255))
-    m = wood("tbl18_oak", wpal, rough_side=0.82, img="coated_pine", tile=1.4, seed=0.53, lo=0.025, hi=0.09, heart_r=0.0, checks=False, end_dust=False)   # weathered, matte, darker than the beam
+    wpal = dict(early=srgb(128, 114, 98), late=srgb(100, 88, 76), knot=srgb(94, 82, 70), end_early=srgb(120, 106, 92), end_late=srgb(96, 84, 72), heart=srgb(255, 255, 255))
+    m = wood("tbl18_oak", wpal, rough_side=0.82, img="coated_pine", tile=1.4, seed=0.29, lo=0.025, hi=0.09, heart_r=0.0, checks=False, end_dust=False)   # weathered, matte, darker than the beam
     nst = 8; sw = D / nst
     for i in range(nst):
         beam(f"tbl18_stave_{i}", L, (0, -D / 2 + sw * (i + 0.5), top_z - 0.02), m, rot=(0, math.radians(90), 0), w=0.04, h=sw - 0.004, r=0.0015)
@@ -388,8 +405,9 @@ def shot_X18():
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
     tz = garden_table()
     tro = trojak(neutral=True); tro.location = (0, 0, tz + 0.100); tro.data.materials[0] = powder_coat_macro()
-    pal = dict(PINE); pal["knot"] = PINE["late"]; pal["late"] = srgb(198, 148, 92); pal["end_late"] = srgb(176, 134, 88)
-    m = wood("pine_x18", pal, seed=0.43, tile=0.6)                    # macro: finer scanned fibre detail, stronger latewood
+    pal = dict(PINE); pal["knot"] = PINE["late"]; pal["late"] = srgb(198, 148, 92); pal["end_late"] = srgb(170, 126, 80)
+    pal["end_early"] = srgb(204, 168, 120)                              # QA r1: end grain was near-white and sterile
+    m = wood("pine_x18", pal, seed=0.43, tile=0.6, saw_marks=0.65)                    # macro: finer scanned fibre detail, stronger latewood
     yc, zc, L = -0.050, tz + 0.100 + 0.050, 0.62
     end_seat = 0.0030
     off_m = wood("pine_off18", seed=0.91)
@@ -408,24 +426,28 @@ def shot_X18():
                  door=(0.2, 0.02, 3.2, 2.3), furnish=False)
     neighbourhood(trees=[(-7.5, 7.0, 1.2), (6.5, 8.0, 1.3), (11.0, 2.0, 1.1), (-11.0, -1.0, 1.2), (2.0, 20.0, 1.2)], houses=[(14.0, 16.0, 200.0)])
     lawn_blades_v(-2.5, 3.5, -3.5, 2.6, 1300.0, 181, (-0.01, 0.01, -0.01, 0.01), daisies=1.0)
+    lawn_blades_v(-1.6, 2.2, -2.4, -0.6, 2600.0, 182, (-0.01, 0.01, -0.01, 0.01), daisies=0.8)   # QA r1: denser in front of the table
     S.frame_start, S.frame_end = 1, X18_END
     t = tz
     # glint sweep (review r1): a soft strip light slides past the logo face f1-60, seen only in reflections
-    gl = area("x18_glint", (-0.25, -0.95, t + 0.45), (0.10, -0.10, t + 0.15), 22, 0.30, srgb(250, 248, 244), size_y=0.05)
-    gl.visible_diffuse = False; gl.visible_glossy = True
-    for f_, x_ in ((1, -0.25), (60, 0.55)):
-        gl.location = (x_, -0.95, t + 0.45); gl.keyframe_insert("location", frame=f_)
-        gl.rotation_euler = (Vector((0.10 + (x_ + 0.25) * 0.4, -0.10, t + 0.15)) - Vector(gl.location)).to_track_quat("-Z", "Y").to_euler()
-        gl.keyframe_insert("rotation_euler", frame=f_)
-    for f_, e_ in ((1, 22.0 * AREA_SCALE), (60, 22.0 * AREA_SCALE), (76, 0.0)):    # sweep only, then off
+    # QA r1: the strip sat above the camera's mirror line (its reflection fell above the arm) - now at the camera's mirror
+    # height (z ~ face centre - (cam - face)), sweeping across the logo f1-64 and across the arm side again in shot b
+    gl = area("x18_glint", (-0.25, -0.95, t + 0.10), (0.10, -0.10, t + 0.15), 60, 0.10, srgb(250, 248, 244), size_y=0.40)
+    gl.visible_diffuse = False; gl.visible_glossy = True; gl.visible_camera = False
+    for f_, (x_, y_, z_) in ((1, (-0.30, -0.95, t + 0.10)), (64, (0.62, -0.95, t + 0.10)), (110, (0.62, -0.95, t + 0.10)),
+                             (111, (0.42, -0.58, t + 0.08)), (215, (-0.02, -0.58, t + 0.08))):
+        gl.location = (x_, y_, z_); gl.keyframe_insert("location", frame=f_)
+        gl.rotation_euler = Vector((0, 1, 0)).to_track_quat("-Z", "Y").to_euler(); gl.keyframe_insert("rotation_euler", frame=f_)
+    for f_, e_ in ((1, 60.0 * AREA_SCALE), (64, 60.0 * AREA_SCALE), (80, 0.0), (110, 0.0), (111, 40.0 * AREA_SCALE), (215, 40.0 * AREA_SCALE)):
         gl.data.energy = e_; gl.data.keyframe_insert("energy", frame=f_)
+    gl.data.energy = 0.0; gl.data.keyframe_insert("energy", frame=216)
     # the open sleeve reads hollow (f80-110): a small soft light into the mouth, only during shot a
     ml = area("x18_mouth", (0.36, -0.05, t + 0.15), (0.0, -0.05, t + 0.15), 20, 0.05, srgb(252, 240, 222))
-    for f_, e_ in ((1, 20.0 * AREA_SCALE), (110, 20.0 * AREA_SCALE), (111, 0.0)):
+    for f_, e_ in ((1, 8.0 * AREA_SCALE), (110, 8.0 * AREA_SCALE), (111, 0.0)):     # QA r1: inner walls read as bare grey metal at 20
         ml.data.energy = e_; ml.data.keyframe_insert("energy", frame=f_)
     shots = [
         [(1,   (0.16, -0.98, t + 0.200), (0.09, -0.100, t + 0.150), 55.0), (110, (0.74, -0.58, t + 0.235), (0.38, -0.100, t + 0.160), 66.0)],   # full logo -> hollow sleeve mouth, beam end already coming in on the right
-        [(111, (0.12, -0.56, t + 0.220), (0.40, -0.070, t + 0.150), 80.0), (215, (0.09, -0.57, t + 0.210), (0.30, -0.070, t + 0.150), 80.0)],   # end grain crosses the mouth ~f150-180 (mouth on the left)
+        [(111, (0.20, -0.56, t + 0.225), (0.42, -0.070, t + 0.150), 80.0), (215, (0.04, -0.58, t + 0.205), (0.26, -0.070, t + 0.150), 74.0)],   # QA r1: tracks the end in, glint on the arm   # end grain crosses the mouth ~f150-180 (mouth on the left)
         [(216, (0.80, -0.86, t + 0.33), (0.18, -0.05, t + 0.10), 50.0), (300, (0.62, -0.75, t + 0.29), (0.18, -0.06, t + 0.11), 45.0),
          (380, (0.66, -0.86, t + 0.40), (0.18, -0.03, t + 0.08), 42.0), (450, (0.84, -1.03, t + 0.60), (0.20, 0.02, t + 0.04), 40.0),
          (495, (0.88, -1.10, t + 0.635), (0.20, 0.02, t + 0.04), 40.0)],   # c+d one move: seat, then a continuous rise/pull-back (no jump cut)

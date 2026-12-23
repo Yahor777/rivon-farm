@@ -26,9 +26,9 @@ const Fonts: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
 const Label: React.FC<{ dur: number }> = ({ dur }) => {
   const f = useCurrentFrame();
-  const o = Math.min(k(f, [0, 14], [0, 1], true), k(f, [dur - 10, dur], [1, 0], true));
+  const o = Math.min(k(f, [0, 22], [0, 1], true), k(f, [dur - 16, dur], [1, 0], true));   // QA r1: perceived in 14-18 f / out 8-10 f
   return (
-    <div style={{ position: "absolute", top: 300, left: 100, opacity: o, translate: `0px ${k(f, [0, 16], [16, 0])}px`, filter: `blur(${(1 - o) * 6}px)` }}>
+    <div style={{ position: "absolute", top: 300, left: 100, opacity: o, translate: `0px ${k(f, [0, 22], [16, 0])}px`, filter: `blur(${(1 - o) * 6}px)` }}>
       <div style={{ fontFamily: FONT, fontWeight: 700, fontSize: 64, letterSpacing: "-0.025em", color: "white", textShadow: SHADOW }}>Trojak 3D</div>
     </div>
   );
@@ -36,7 +36,7 @@ const Label: React.FC<{ dur: number }> = ({ dur }) => {
 
 const EndLogo: React.FC = () => {
   const f = useCurrentFrame();
-  const o = k(f, [0, 14], [0, 1], true);
+  const o = k(f, [0, 22], [0, 1], true);   // QA r1: perceived reveal ~14 f
   return (
     <AbsoluteFill>
       <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(11,12,13,0) 55%, rgba(11,12,13,.40) 78%, rgba(11,12,13,.40) 100%)", opacity: o }} />
@@ -48,7 +48,7 @@ const EndLogo: React.FC = () => {
   );
 };
 
-export const X18_CFG = { label: [362, 428] as [number, number], logo: 452 };
+export const X18_CFG = { label: [356, 430] as [number, number], logo: 436 };
 
 export const X18: React.FC = () => {
   const c = X18_CFG;

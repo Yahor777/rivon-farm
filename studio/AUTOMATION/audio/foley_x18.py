@@ -29,7 +29,7 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("--moodist", required=True); a.add_argument("--sfx", required=True); a.add_argument("--out", required=True)
     a.add_argument("--dur", type=float, default=16.5)
-    a.add_argument("--slide", default="62:290:301", help="start:slow:seat frames of the beam move")
+    a.add_argument("--slide", default="62:290:304", help="start:slow:seat frames of the beam move")
     o = a.parse_args()
     rng = np.random.default_rng(18)
     n = int(o.dur * SR); t = np.arange(n) / SR
@@ -49,13 +49,13 @@ def main():
     dull = bp(noise, 180, 1400) * 0.9
     bright = bp(noise, 900, 4200) * 0.55 + bp(noise, 250, 700) * 0.35
     slide = ((1 - inside) * dull + inside * bright) * v * grain
-    slide = slide / (np.sqrt(np.mean(slide[v > 0.2] ** 2)) + 1e-9) * 10 ** (-24 / 20)      # review r1: slide 4 dB under, the seat knock is the hit
+    slide = slide / (np.sqrt(np.mean(slide[v > 0.2] ** 2)) + 1e-9) * 10 ** (-28.5 / 20)    # final QA r1: slide 4.5 dB lower again (review r1: slide 4 dB under, the seat knock is the hit
     bed += np.stack([slide, np.roll(slide, 14)], 1)
     # seat: wood heavy impact (low-passed body) + quiet short dull steel ring
     i = int(t2 * SR)
     w = load_ogg(os.path.join(o.sfx, "impact_wood_heavy_001.ogg")); w = sosfilt(butter(2, 2500, "low", fs=SR, output="sos"), w)
     s = load_ogg(os.path.join(o.sfx, "impact_metal_light_002.ogg")); s = s[: int(0.25 * SR)] * np.linspace(1, 0, min(len(s), int(0.25 * SR)))
-    for x, g in ((w, -4.0), (s, -22.0)):
+    for x, g in ((w, -2.5), (s, -22.0)):
         L = min(len(x), n - i); bed[i:i + L] += (x[:L] * 10 ** (g / 20))[:, None]
     fade = np.ones(n); k = int(0.3 * SR); fade[:k] = np.linspace(0, 1, k); fade[-int(0.6 * SR):] = np.linspace(1, 0, int(0.6 * SR))
     bed *= fade[:, None]; bed /= max(1.0, np.abs(bed).max() / 0.8)

@@ -10,7 +10,7 @@ import "@fontsource/manrope/latin-ext-700.css";
 import tags from "../public/rvn0013/tags.json";
 
 const FPS = 30;
-export const X13_TOTAL = 560;
+export const X13_TOTAL = 620;
 const EASE = Easing.bezier(0.2, 0.7, 0.1, 1);
 const FADE = Easing.bezier(0.45, 0, 0.2, 1);
 const CL = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -34,7 +34,7 @@ const Hook: React.FC<{ dur: number }> = ({ dur }) => {
   const f = useCurrentFrame();
   const o = Math.min(k(f, [0, 6], [0.65, 1], true), k(f, [dur - 10, dur], [1, 0], true));
   return (
-    <div style={{ position: "absolute", top: 300, left: 100, width: 860, opacity: o, translate: `0px ${k(f, [0, 14], [10, 0])}px` }}>
+    <div style={{ position: "absolute", top: 240, left: 100, width: 860, opacity: o, translate: `0px ${k(f, [0, 14], [10, 0])}px` }}>
       <div style={{ fontFamily: FONT, fontWeight: 700, fontSize: 108, lineHeight: 1.0, letterSpacing: "-0.035em", color: "white", textShadow: SHADOW }}>
         Gdzie tu są
         <br />
@@ -112,12 +112,12 @@ export type X13Cfg = {
 export const X13_CFG: X13Cfg = {
   hook: [0, 66],
   tags: [
-    { id: "stopa", name: "Stopa", desc: "Podstawa słupa", from: 74, to: 158, lineY: 820 },
-    { id: "trojak", name: "Trojak 3D", desc: "Słup i dwie belki w narożniku", from: 244, to: 316, lineY: 560 },
-    { id: "mocow", name: "Mocowanie belek 2", desc: "Krokiew do belki, od wewnątrz", from: 356, to: 444, lineY: 1150, below: true },
+    { id: "stopa", name: "Stopa", desc: "Podstawa słupa", from: 74, to: 160, lineY: 820 },
+    { id: "trojak", name: "Trojak 3D", desc: "Słup i dwie belki w narożniku", from: 244, to: 312, lineY: 560 },
+    { id: "mocow", name: "Mocowanie belek 2", desc: "Krokiew do belki, od wewnątrz", from: 360, to: 432, lineY: 1150, below: true },
   ],
-  names: [470, 524],
-  logo: 524,
+  names: [498, 574],
+  logo: 572,
 };
 
 export const X13: React.FC<{ still: boolean }> = ({ still }) => {
