@@ -472,11 +472,11 @@ X08_END = 420
 X08_TERRACE = (-2.3, 2.3, -3.6, 3.6)
 X08_WP = [
     (1,   (1.30, -0.70, 2.40), (1.64, -0.93, 2.56), 55.0),    # macro: Mocowanie belek 2 (R_3) on the inner face of the long beam
-    (90,  (1.24, -0.71, 2.44), (1.64, -0.91, 2.55), 50.0),    #   slow drift + focus on the plate (3 s)
+    (70,  (1.20, -0.72, 2.47), (1.64, -0.91, 2.55), 48.0),    #   drift + focus on the plate (review r2: WP 90 -> 70, faster drift in the hook)
     (170, (1.12, -0.72, 3.05), (1.60, -0.90, 2.55), 38.0),    # rise through the gap between RAFTER_3 (y -0.96) and RAFTER_4 (y -0.48), still on the plate
     (255, (-0.60, -3.20, 4.30), (0.30, 0.10, 1.60), 28.0),    # 23.12 r2 (differ from RVN-0013): crane over the frame and out to the LEFT side...
-    (345, (-5.70, -8.20, 3.55), (0.40, 0.45, 0.80), 26.0),    # ...and DOWN to standing height: low 3/4 from the front-left, dark house corner back-left (eave far above the pergola)
-    (420, (-5.95, -8.55, 3.45), (0.40, 0.45, 0.80), 26.0),
+    (345, (-4.45, -6.80, 2.95), (1.00, 0.20, -0.45), 22.0),    # ...and DOWN to standing height: low 3/4 from the front-left, dark house corner back-left (eave far above the pergola)
+    (420, (-4.60, -7.00, 2.90), (1.00, 0.20, -0.45), 22.0),
 ]
 
 def lounge_set(cx, cy):
@@ -508,32 +508,36 @@ def lounge_set(cx, cy):
 
 
 def shot_X08():
-    golden_sun(4.6, 7.0, 125.0, sky_strength=0.08)                  # 23.12 r2: late golden hour, sun 7 deg from the left (end camera): warm side light, long shadows
+    golden_sun(4.8, 5.0, 125.0, sky_strength=0.09)                  # 23.12 r2: late golden hour, sun 7 deg from the left (end camera): warm side light, long shadows
     lm = varied_lawn("lawn_x08", X08_TERRACE); tame_bounce(lm)
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
     styled_pergola(0.52)
-    rbox("x08_terrace", (4.6, 7.2, 0.08), (0.0, 0.0, -0.0405), pbr("slabs_x08", "large_floor_tiles_02", scale=1.3, tint=srgb(255, 238, 214), val=1.45, sat=0.55, bump=0.35), bevel=0.004)
-    rbox("x08_edge", (4.78, 7.38, 0.07), (0.0, 0.0, -0.057), pbr("kerb_x08", "concrete_floor_worn_001", scale=0.7, tint=srgb(226, 222, 216), val=1.15, sat=0.4, bump=0.5), bevel=0.012)
+    # review r2: concrete pavers (not RVN-0013's large slabs), warm sandstone-tone kerb
+    rbox("x08_terrace", (4.6, 7.2, 0.08), (0.0, 0.0, -0.0405), pbr("pavers_x08", "interlocking_concrete_pavers", scale=2.4, tint=srgb(240, 236, 230), val=1.55, sat=0.18, bump=0.45), bevel=0.004)
+    rbox("x08_edge", (4.78, 7.38, 0.07), (0.0, 0.0, -0.057), pbr("kerb_x08", "concrete_floor_worn_001", scale=0.7, tint=srgb(214, 196, 168), val=1.0, sat=0.7, bump=0.5), bevel=0.012)
     lounge_set(-0.1, -0.2)
-    polish_house("x08_house", 3.0, 14.5, 9.0, W=11.0, D=9.0,      # back-left corner view, ~22 m from the end camera: eave >= 5 deg above the pergola top          # graphite render, lamp-lit rooms (RVN-0013 has a white house)
-                 openings=[(-3.6, 0.9, 1.4, 1.5), (3.8, 0.9, 1.6, 1.5), (-3.4, 3.35, 1.5, 1.45), (0.2, 3.35, 2.0, 1.45), (3.6, 3.35, 1.5, 1.45)],
-                 door=(0.2, 0.02, 3.2, 2.3), furnish=True, tint=(92, 92, 94), lit=3.0)
+    # review r2: a different house - single-storey graphite bungalow at the left edge, gable toward the end camera, lit rooms
+    polish_house("x08_house", 0.8, 16.1, 39.0, W=10.0, D=7.5, H=3.1,
+                 openings=[(-3.2, 0.85, 1.5, 1.4), (3.3, 0.85, 1.5, 1.4)],
+                 door=(0.0, 0.02, 2.6, 2.2), furnish=True, tint=(92, 92, 94), lit=3.0)
     neighbourhood(fences=[((-12.0, -18.0), (-12.0, 24.0)), ((-12.0, 24.0), (14.0, 24.0)), ((14.0, 24.0), (14.0, -18.0))],
                   trees=[(-14.5, -6.0, 1.3), (-15.0, 6.0, 1.2), (-14.0, 16.0, 1.4), (2.0, 27.0, 1.3), (-6.0, 28.0, 1.2), (16.0, 20.0, 1.3),
                          (17.0, -4.0, 1.2), (15.0, -14.0, 1.3), (-8.0, -16.0, 1.1)],
                   houses=[(-24.0, 8.0, -90.0), (-4.0, 38.0, 180.0)])
-    far_belt(27.0, 33.0, 110, seed=8, h=(2.0, 3.6))                   # r2: only low underbrush - scanned trees (below) carry the skyline, no smooth "hills"
+    # review r2: no far_belt (read as smooth hills) - the two rings of scanned trees close the skyline                   # r2: only low underbrush - scanned trees (below) carry the skyline, no smooth "hills"
     sprig_hedge("x08_hedge_l", (-7.5, -10.0), (-7.5, 6.0), height=1.8, depth=0.85, density=120, seed=81)
     flw = [plain("x08_fl_a", srgb(238, 232, 220), rough=0.7), plain("x08_fl_b", srgb(226, 196, 210), rough=0.7)]
-    for k, (x, y) in enumerate(((-3.4, -3.0), (-3.6, 0.0), (-3.4, 3.0), (3.4, -2.2))):
+    for k, (x, y) in enumerate(((-3.6, 0.0), (-3.4, 3.0), (3.4, -2.2))):        # review r2: no hydrangea under the logo
         sprig_ball(f"x08_hydr_{k}", (x, y, 0.1), 0.46, density=150, flowers=[flw[k % 2]], seed=850 + k)
     try:
         tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
         for k, (x, y, sc) in enumerate(((-9.0, 12.0, 1.3), (10.5, 6.0, 1.15), (-9.5, -4.0, 1.15), (-14.0, 19.0, 1.25), (9.0, 17.0, 1.2), (11.5, -3.0, 1.05))):
             instance(tr, (x, y, 0), rot=(0, 0, k * 1.7 + 0.4), scale=sc)
-        rr = np.random.default_rng(808)                                 # r2: a ring of scanned trees closes the skyline (deterministic)
-        for k in range(30):
-            a_ = 2 * math.pi * (k + rr.uniform(-0.35, 0.35)) / 30; r_ = rr.uniform(20.0, 27.0)
+        rr = np.random.default_rng(808)                                 # r2: rings of scanned trees close the skyline (deterministic)
+        for k in range(66):
+            ring2 = k >= 30
+            a_ = 2 * math.pi * ((k - 30 if ring2 else k) + rr.uniform(-0.35, 0.35)) / (36 if ring2 else 30)
+            r_ = rr.uniform(30.0, 38.0) if ring2 else rr.uniform(20.0, 27.0)
             px, py, rot_, sc_ = r_ * math.cos(a_), r_ * math.sin(a_), rr.uniform(0, 6.28), rr.uniform(1.25, 1.9)
             if (-5.0 < px < 11.0 and 7.5 < py < 21.5) or math.hypot(px + 24.0, py - 8.0) < 8.0 or math.hypot(px + 4.0, py - 38.0) < 8.0:
                 continue                                                  # keep clear of the house and the neighbours' houses
@@ -547,13 +551,15 @@ def shot_X08():
     lawn_blades_v(-7.5, 1.5, -8.5, -3.0, 5200.0, 804, T_, daisies=0.4)   # r2: low end pose - dense lawn in the near ground
     lawn_blades_v(2.3, 6.0, -3.6, 4.0, 3200.0, 805, T_)                  # r2: seen from above in the rise (f150-260): no flat green
     lawn_blades_v(-6.0, -2.3, -3.6, 4.0, 3200.0, 806, T_)
-    gf = area("x08_fill", (2.0, -6.0, 3.0), (0.0, 0.0, 1.5), 250, 3.0, srgb(236, 238, 246))      # cool sky fill so the shadow side keeps detail
+    lawn_blades_v(-7.0, 9.0, 3.6, 13.0, 1400.0, 807, T_)                 # review r2: mid-ground behind the pergola
+    gf = area("x08_fill", (2.0, -6.0, 3.0), (0.0, 0.0, 1.5), 140, 3.0, srgb(236, 238, 246))      # cool sky fill so the shadow side keeps detail
     gf.visible_glossy = False
     S.frame_start, S.frame_end = 1, X08_END
-    baked_camera(flight_path(X08_WP, X08_END, floor=0.02, sigma=7.0, ease_out=40), fstop=4.0)   # macro start: floor in metres must be tiny
+    baked_camera(flight_path(X08_WP, X08_END, floor=0.02, sigma=7.0, ease_out=40, mono=True), fstop=4.0)   # review r2: monotone (no overshoot)   # macro start: floor in metres must be tiny
     cam = S.camera
     for f, fs in ((1, 2.8), (100, 2.8), (220, 6.3), (420, 8.0)):
         cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
+    S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.4                          # review r2: crane f165-186 at ~50-85 px/f
 
 
 XSHOTS["X08"] = shot_X08; XEXPO["X08"] = 0.25; XBAKED.add("X08")

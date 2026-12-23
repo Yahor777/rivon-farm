@@ -38,7 +38,7 @@ const EndLogo: React.FC = () => {
   );
 };
 
-export const X08_CFG = { logo: 372 };
+export const X08_CFG = { logo: 362 };   // review r2: 36 f at 100 %
 
 export const X08: React.FC = () => {
   const c = X08_CFG;
