@@ -2614,6 +2614,10 @@ if A.shot in XBAKED:          # per-frame baked camera path: keep it exactly as 
                 for kp in fc_.keyframe_points:
                     if abs(kp.co.x - (c_ - 1)) < 1e-3:
                         kp.interpolation = "CONSTANT"
+    for nm_ in XLIN:                               # per-frame keyed rigid parts (X16): exact linear hand-over between frames
+        for fc_ in _fcurves_of(bpy.data.objects[nm_]):
+            for kp in fc_.keyframe_points:
+                kp.interpolation = "LINEAR"
     for ob_ in bpy.data.objects:                  # visibility switches stay switches (ease_all made them Bezier)
         for fc_ in _fcurves_of(ob_):
             if fc_.data_path in ("hide_render", "hide_viewport"):

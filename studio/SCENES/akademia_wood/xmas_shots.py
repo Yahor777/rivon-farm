@@ -566,3 +566,175 @@ def shot_X08():
 
 
 XSHOTS["X08"] = shot_X08; XEXPO["X08"] = 0.25; XBAKED.add("X08")
+
+
+# ======================================================================================================================
+# X16 = RVN-0016 «Rama składa się w powietrzu» (Motion, no voice): the top frame of the pergola assembles in the air above
+# four standing posts in synchronised moves - 4 Trojak 3D slide onto the long beams, the end beams slide into the sockets,
+# the two halves close, the whole frame comes down onto the posts; then 22 Mocowanie belek 2 drop onto the inner faces,
+# 11 rafters drop into them in a wave, screws go in. Ends as a finished pergola - nothing hangs.
+# Poses: the validated engine directions (videos/weekly/engine.py schedule(): Trojak along the beam, end beams along X,
+# R-half join along X, hangers and rafters from above, screws along their own axes) - only re-timed to move together.
+# New garden: bright late-morning sun, gravel terrace on concrete footings, light-render bungalow back-right, beech
+# hedge + larch fence, two concrete planters, a bench. Camera: front-right, descending orbit to a low 3/4 hero.
+X16_END = 450
+X16_LIFT, X16_JOIN = 1.15, 0.80
+X16_T = dict(troj=(-25, 60), ends=(55, 115), join=(105, 170), drop=(165, 235), troj_scr=(236, 262),
+             mocow=(228, 285), side_scr=(286, 310), raft0=282, raft_dur=58, raft_step=2.0, up_scr=(360, 384))
+X16_WP = [
+    (1,   (4.00, -5.40, 4.05), (2.35, -3.25, 3.62), 38.0),     # hook: Trojak 3D C2 already sliding onto the floating beam end
+    (60,  (4.10, -5.90, 4.15), (2.10, -3.00, 3.55), 34.0),     #   end beam A slides into the socket
+    (150, (5.00, -8.90, 4.70), (-0.30, 0.10, 2.90), 25.0),      # pull back: halves close, the whole kit in frame
+    (240, (4.80, -9.10, 4.20), (-0.40, 0.20, 1.90), 26.0),      # frame lands
+    (340, (4.55, -9.15, 3.95), (-0.40, 0.25, 1.30), 26.0),      # hangers + rafter wave
+    (450, (4.35, -9.10, 3.80), (-0.40, 0.30, 0.95), 26.0),      # high 3/4 hero over the finished frame, soft stop
+]
+
+
+def _x16_e(f, ab):
+    a, b = ab
+    u = max(0.0, min(1.0, (f - a) / float(b - a)))
+    return u * u * (3 - 2 * u)
+
+
+def x16_offsets(f):
+    """-> {item id: (dx, dy, dz) | None (hidden)} for frame f (subframes allowed)."""
+    T = X16_T; out = {}
+    lift = X16_LIFT * (1 - _x16_e(f, T["drop"]))
+    join = X16_JOIN * (1 - _x16_e(f, T["join"]))
+    troj = 1 - _x16_e(f, T["troj"]); ends = 1 - _x16_e(f, T["ends"])
+    R = {"BEAM_LONG_R", "TROJAK_C2", "TROJAK_C3", "BEAM_END_A", "BEAM_END_B"}
+    for pid in ("BEAM_LONG_L", "BEAM_LONG_R", "BEAM_END_A", "BEAM_END_B", "TROJAK_C1", "TROJAK_C2", "TROJAK_C3", "TROJAK_C4"):
+        d = [join if pid in R else 0.0, 0.0, lift]
+        if pid.startswith("TROJAK"):
+            sy = 1.0 if pid in ("TROJAK_C1", "TROJAK_C2") else -1.0      # engine: C1/C2 slide +Y, C3/C4 -Y (onto the beam ends)
+            d[1] -= sy * 0.45 * troj
+        if pid.startswith("BEAM_END"):
+            d[0] -= 0.60 * ends                                        # engine: end beams slide +X into the right-half sockets
+        out[pid] = tuple(d)
+    md = 0.55 * (1 - _x16_e(f, T["mocow"]))
+    for i in range(11):
+        for s in ("L", "R"):
+            out[f"MOCOW_{s}_{i}"] = (join if s == "R" else 0.0, 0.0, lift + md)
+        a = T["raft0"] + T["raft_step"] * i
+        out[f"RAFTER_{i}"] = (0.0, 0.0, lift + 1.35 * (1 - _x16_e(f, (a, a + T["raft_dur"]))))
+    return out
+
+
+def _x16_screw_window(L):
+    T = X16_T; g = {"troj": [], "side": [], "up": []}
+    for i, fd in enumerate(L["fasteners"]):
+        p = fd["part"]
+        if p.startswith("STOPA"):
+            continue
+        k = "troj" if p.startswith("TROJAK") else ("up" if fd["axis_to_timber"][2] > 0.5 else "side")
+        g[k].append(i)
+    win = {}
+    for k, ab in (("troj", T["troj_scr"]), ("side", T["side_scr"]), ("up", T["up_scr"])):
+        a, b = ab; ids = sorted(g[k]); dur = 8
+        for j, i in enumerate(ids):
+            s = a + dur + (b - a - dur) * (j / max(1, len(ids) - 1))
+            win[i] = (s - dur, s, fd_axis(L, i))
+    return win
+
+
+def fd_axis(L, i):
+    return Vector(L["fasteners"][i]["axis_to_timber"]).normalized()
+
+
+def x16_animate(f0, f1):
+    """Key every moving RIVON part / timber / screw on each integer frame f0..f1 (LINEAR in wood_scenes for XLIN shots)."""
+    L = FL.load_json("layout.json"); objs = {}
+    for p in L["parts"]:
+        objs[p["id"]] = bpy.data.objects[f"INST_{p['id']}"]
+    for t in L["timber"]:
+        objs[t["id"]] = bpy.data.objects[t["id"]]
+    M0 = {k: o.matrix_world.copy() for k, o in objs.items()}
+    swin = _x16_screw_window(L)
+    scr = {i: bpy.data.objects[f"SCREW_{i:03d}"] for i in swin}
+    S0 = {i: o.matrix_world.copy() for i, o in scr.items()}
+    # screws of parts that move must ride with their part before they go in: hidden until their own window
+    part_of = {i: L["fasteners"][i]["part"] for i in swin}
+    for f in range(f0, f1 + 1):
+        off = x16_offsets(f)
+        for k, d in off.items():
+            o = objs[k]; o.matrix_world = Matrix.Translation(Vector(d)) @ M0[k]
+            o.keyframe_insert("location", frame=f)
+        for i, o in scr.items():
+            a, s, ax = swin[i]
+            vis = f >= a
+            pd = off.get(part_of[i], (0.0, 0.0, 0.0))
+            u = max(0.0, min(1.0, (f - a) / float(s - a)))
+            ins = 0.16 * (1 - (1 - (1 - u) ** 2.4)) if vis else 0.16
+            o.matrix_world = Matrix.Translation(Vector(pd) - ax * ins) @ S0[i]
+            o.keyframe_insert("location", frame=f)
+            o.hide_render = not vis; o.keyframe_insert("hide_render", frame=f)
+            o.hide_viewport = not vis; o.keyframe_insert("hide_viewport", frame=f)
+    return list(objs.values()) + list(scr.values())
+
+
+def x16_footings():
+    """Concrete footings flush with the gravel under each Stopa (Stopa stands on concrete, not on gravel)."""
+    con = pbr("footing_x16", "concrete_floor_worn_001", scale=0.6, tint=srgb(206, 202, 194), val=1.0, sat=0.5, bump=0.5)
+    for k, (x, y) in enumerate(((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95))):
+        rbox(f"x16_foot{k}", (0.46, 0.46, 0.30), (x, y, -0.148), con, bevel=0.012)
+
+
+def shot_X16():
+    day_sun(4.8, 27.0, 200.0, sky_strength=0.14, col=(255, 228, 196))                     # late morning, sun from the front-left of the hero camera
+    lm = varied_lawn("lawn_x16", (-2.6, 2.6, -3.9, 3.9)); tame_bounce(lm)
+    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
+    styled_pergola(0.44)
+    gravel = pbr("gravel_x16", "gravel_floor_02", scale=1.6, tint=srgb(232, 224, 210), val=1.12, sat=0.85, bump=2.0)
+    rbox("x16_gravel", (5.2, 7.8, 0.07), (0.0, 0.0, -0.036), gravel, bevel=0.01)
+    steel_edge = plain("edge_x16", srgb(58, 52, 44), rough=0.7)           # corten-brown timber-look edging board, not steel RIVON
+    for sx in (-1, 1):
+        rbox(f"x16_edge_x{sx}", (0.03, 7.86, 0.09), (sx * 2.615, 0.0, -0.03), steel_edge, bevel=0.004)
+        rbox(f"x16_edge_y{sx}", (5.26, 0.03, 0.09), (0.0, sx * 3.915, -0.03), steel_edge, bevel=0.004)
+    x16_footings()
+    # bench + planters (props only)
+    oakb = wood("oak_bench_x16", OAK, seed=0.31, rough_side=0.55, checks=False, end_dust=False)
+    rbox("x16_bench", (0.42, 1.8, 0.05), (-0.95, 0.6, 0.44), oakb, bevel=0.006)
+    for sy in (-1, 1):
+        rbox(f"x16_bench_leg{sy}", (0.38, 0.06, 0.42), (-0.95, 0.6 + sy * 0.75, 0.21), oakb, bevel=0.004)
+    pc_ = pbr("planter_x16", "concrete_floor_worn_001", scale=0.5, tint=srgb(178, 176, 172), val=0.9, sat=0.3, bump=0.4)
+    for k, (x, y) in enumerate(((2.25, 0.4), (-2.25, 2.6))):
+        rbox(f"x16_planter{k}", (0.6, 0.6, 0.55), (x, y, 0.275), pc_, bevel=0.015)
+        sprig_ball(f"x16_box{k}", (x, y, 0.75), 0.36, density=150, flowers=None, seed=1600 + k, squash=0.9)
+    # house: light-render bungalow, back-right, its long side to the garden, flat-ish pitch
+    polish_house("x16_house", 9.0, 12.5, -18.0, W=13.0, D=8.0, H=3.2, pitch=22.0,
+                 openings=[(-4.2, 0.85, 1.6, 1.4), (4.0, 0.85, 1.6, 1.4)], door=(0.2, 0.02, 3.2, 2.25), furnish=True, tint=(168, 150, 128))
+    neighbourhood(fences=[((-11.0, -16.0), (-11.0, 22.0)), ((-11.0, 22.0), (18.0, 22.0))],
+                  trees=[(-13.5, -4.0, 1.3), (-14.0, 9.0, 1.2), (-6.0, 25.0, 1.3), (4.0, 26.0, 1.2), (20.0, 2.0, 1.25), (21.0, 14.0, 1.3)],
+                  houses=[(-22.0, 12.0, -90.0)])
+    sprig_hedge("x16_bg_back", (-30.0, 25.5), (30.0, 25.5), height=4.5, depth=1.5, density=60, seed=1661)
+    sprig_hedge("x16_bg_left", (-14.5, -24.0), (-14.5, 25.0), height=4.5, depth=1.5, density=60, seed=1662)
+    sprig_hedge("x16_hedge_l", (-6.5, -8.0), (-6.5, 9.0), height=1.6, depth=0.8, density=120, seed=1663)
+    try:
+        tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
+        rr = np.random.default_rng(1616)
+        for k in range(60):
+            ring2 = k >= 28
+            a_ = 2 * math.pi * ((k - 28 if ring2 else k) + rr.uniform(-0.35, 0.35)) / (32 if ring2 else 28)
+            r_ = rr.uniform(30.0, 38.0) if ring2 else rr.uniform(21.0, 27.0)
+            px, py = r_ * math.cos(a_), r_ * math.sin(a_)
+            if math.hypot(px - 9.0, py - 12.5) < 10.0 or math.hypot(px + 22.0, py - 12.0) < 8.0:
+                continue
+            instance(tr, (px, py, -0.12), rot=(0, 0, rr.uniform(0, 6.28)), scale=rr.uniform(1.2, 1.9))
+    except Exception as e:
+        print("WARN trees X16", e)
+    T_ = (-2.62, 2.62, -3.93, 3.93)
+    lawn_blades_v(-6.0, 9.0, -11.0, -3.93, 2600.0, 1601, T_, daisies=0.5)
+    lawn_blades_v(2.62, 9.0, -3.93, 8.0, 1600.0, 1602, T_)
+    lawn_blades_v(-6.5, -2.62, -3.93, 8.0, 1200.0, 1603, T_)
+    lawn_blades_v(-6.5, 9.0, 3.93, 12.0, 900.0, 1604, T_)
+    gf = area("x16_fill", (6.0, -7.0, 3.5), (0.0, 0.0, 1.5), 120, 3.0, srgb(236, 240, 248)); gf.visible_glossy = False
+    S.frame_start, S.frame_end = 1, X16_END
+    a_ = max(1, A.start - 2); b_ = min(X16_END, A.end + 2)
+    XLIN.update(o.name for o in x16_animate(a_, b_))
+    baked_camera(flight_path(X16_WP, X16_END, floor=0.15, sigma=9.0, ease_out=50, mono=True), fstop=8.0)
+    S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.4
+
+
+XLIN = globals().get("XLIN", set())
+XSHOTS["X16"] = shot_X16; XEXPO["X16"] = 0.1; XBAKED.add("X16")
