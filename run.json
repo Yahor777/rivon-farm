@@ -1,0 +1,1 @@
+{"name": "RVN-0013-X13v3", "script": "studio/SCENES/akademia_wood/wood_scenes.py", "args": "--shot X13 --hq-denoise", "start": 1, "end": 620, "parts": 20, "w": 1080, "h": 1920, "spp": 48, "chunk": 3, "assets": "studio/SCENES/akademia_wood/assets.txt", "resume": 1}
