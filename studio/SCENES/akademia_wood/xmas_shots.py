@@ -475,8 +475,8 @@ X08_WP = [
     (90,  (1.24, -0.71, 2.44), (1.64, -0.91, 2.55), 50.0),    #   slow drift + focus on the plate (3 s)
     (170, (1.12, -0.72, 3.05), (1.60, -0.90, 2.55), 38.0),    # rise through the gap between RAFTER_3 (y -0.96) and RAFTER_4 (y -0.48), still on the plate
     (255, (-0.60, -3.20, 4.30), (0.30, 0.10, 1.60), 28.0),    # 23.12 r2 (differ from RVN-0013): crane over the frame and out to the LEFT side...
-    (345, (-5.70, -8.20, 3.55), (0.40, 0.45, 0.55), 26.0),    # ...and DOWN to standing height: low 3/4 from the front-left, dark house corner back-left (eave far above the pergola)
-    (420, (-5.95, -8.55, 3.45), (0.40, 0.45, 0.55), 26.0),
+    (345, (-5.70, -8.20, 3.55), (0.40, 0.45, 0.80), 26.0),    # ...and DOWN to standing height: low 3/4 from the front-left, dark house corner back-left (eave far above the pergola)
+    (420, (-5.95, -8.55, 3.45), (0.40, 0.45, 0.80), 26.0),
 ]
 
 def lounge_set(cx, cy):
