@@ -1,16 +1,19 @@
 # Серия xmas — рабочее состояние для следующих запусков (обновляет каждый запуск)
 
-## Счёт: READY 0/14 (на 23.12 01:00)
+## Счёт: READY 0/14 (на 23.12 08:15, запуск 06:41)
 
 | Слот | ID | Название | Стадия | Где | Что дальше |
 |---|---|---|---|---|---|
-| 1 | RVN-0013 | Gdzie są łączniki w gotowej pergoli? (Detail, без голоса, 560 f = 18,67 с) | FINAL_RENDER r2 (QA r1 = 79 REVIEW, правки сделаны) | ветка `studio/RVN-0013-X13` → `studio-out/RVN-0013-X13` | `AUTOMATION/assemble_x13.sh /home/claude/x13final` → `qa_check.py` → независимый QA r2 (короткий: проверить пункты `IN_PRODUCTION/RVN-0013/qa_report.md`) → READY |
-| 2 | RVN-0018 | Drewno i stal z bliska (Motion/ASMR, 495 f) | FINAL_RENDER (после NO-GO и правок r2) | ветка `studio/RVN-0018-X18` → `studio-out/RVN-0018-X18` | `AUTOMATION/assemble_x18.sh` → qa_check → QA (проверить `IN_PRODUCTION/RVN-0018/review_preview.md`) → READY |
-| 3 | RVN-0008 | Od łącznika do całej pergoli (Motion, одно движение, 420 f) | STORYBOARD | сцена X08 + превью `studio-out/RVN-0008-X08p` (до правок концовки) | полноразмерные кадры → ревью → финал; нужен Remotion-монтаж (как X18: только логотип) и `ambience_bed.py` |
+| 1 | RVN-0013 | Gdzie są łączniki w gotowej pergoli? (Detail, без голоса, **620 f = 20,67 с**) | FINAL_RENDER r3 (QA r1 79, **QA r2 82** → правки круга 3 сделаны; это ПОСЛЕДНИЙ круг — не прошло ≥90 → REWORK) | ферма `studio/RVN-0013-X13v3` → `studio-out/RVN-0013-X13v3` (старт 06:35 UTC, ≈2,5 ч) | `AUTOMATION/assemble_x13.sh /home/claude/x13final` → `qa_check.py` → независимый QA r3 (короткий: пункты `IN_PRODUCTION/RVN-0013/qa_report_r2.md`, f221–300, f395–470, f470–620) → READY |
+| 2 | RVN-0018 | Drewno i stal z bliska (Motion/ASMR, 495 f) | FINAL_RENDER r2 (**final QA r1 82** → правки сделаны: блик a/b по линии зеркала, b перекадрирован, свет в устье 3, торец, стол, газон; «тук» f305, шорох −4,5 dB, птицы −9 dB у «тука», логотип с f436, S1 14,60 с, мягче фейды) | ферма `studio/RVN-0018-X18v2` → `studio-out/RVN-0018-X18v2` (старт 07:09 UTC) | `AUTOMATION/assemble_x18.sh /home/claude/x18final` → qa_check → QA r2 (пункты `IN_PRODUCTION/RVN-0018/qa_report.md`) → READY |
+| 3 | RVN-0008 | Od detalu do całości (Motion, одно движение, 420 f) | STORYBOARD | доски 23.12: `X08` (сцена не менялась, кроме сатинового RAL 9005 у перголы) | **Сначала отличить от RVN-0013**: финал сейчас почти тот же кадр (белый дом, пергола на плитке, высокий 3/4). Сделать настоящий золотой час/вечер (солнце 5–8°, тёплые окна, фонарь горит, длинные тени), другой дом (тёмный/деревянный фасад или угол дома), финал ниже и с другой стороны. Потом 5 полноразмерных кадров → pre-final ревью → ферма. Монтаж готов: `src/X08.tsx` (только логотип с f372), `AUTOMATION/assemble_x08.sh WORKDIR BRANCH` |
 | 4 | RVN-0003 | Jeden system, cztery konstrukcje | ждёт | нужны односкатные крыши на деталях dach | STL: `videos/rivon_film/cad_roof/` |
 | 5 | RVN-0022 | навес для машины, односкатная крыша | ждёт | то же | |
 | 6+ | RVN-0006/0016/0012/0002 | сборка (Motion) | IDEA | нужен «движок сборки» в среде xmas | см. ниже |
 | — | RVN-0010/0020/0004/NEW/0007 | Projects/Detail с голосом | IDEA | голос VoxCPM2 (README) | |
+
+Изменения 23.12 в общем коде: `flight_path(..., mono=True)` — Fritsch–Carlson ограничение касательных (без перелёта после длинного участка; по умолчанию выключено, X18/X08 не меняются); `powder_coat(neutral=2)` — Specular 0.20, roughness 0.40–0.48 (раньше строка 430 перетирала Specular на 0.42 → серое небо на верхних гранях). Блик на чёрной грани виден, только если источник стоит на «зеркальной» высоте/позиции относительно камеры (z_light ≈ 2·z_грани − z_камеры, x_light ≈ 2·x_нужной_точки − x_камеры); энергия 9–20 (×AREA_SCALE), иначе грань становится сланцево-серой. Звук: `build_mix.py --tp -2.0` (AAC добавляет ≈0,3 dB к TP); после Remotion — ремукс с цветовыми тегами bt709 (в assemble_*.sh).
+Инструменты для досок: `AUTOMATION/tools/frames.py` (одна сборка сцены — много кадров; копия: `AUTOMATION/tools/frames.py`, `poses.py` (позы камеры + проекции), `probe.py` (габариты + tags)) — `blender -b -P frames.py -- X13 1,250,620 OUTDIR 540 960 16`.
 
 Уроки ревью этой ночи: камера — `flight_path()` (пол скорости, но учитывать, что он сдвигает прибытие к точкам: окна меток брать из `--tags`); не держать текст поверх неба без тени; метки ≥ 1,2 с полной видимости; цветы-«флоретки» sprig_ball вблизи выглядят как бумага — без цветов; `wood()` по умолчанию рисует метки мелом на торцах (`end_dust=False` для мебели); пылинки `sawdust` читаются как рис; RAL 9005 крупно — `powder_coat_macro()`, без широких бликов; склейки в одном прогоне — `baked_camera(cuts=...)` + `XCUTS` (motion blur не мажет).
 
