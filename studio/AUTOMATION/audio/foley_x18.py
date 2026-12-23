@@ -29,6 +29,8 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("--moodist", required=True); a.add_argument("--sfx", required=True); a.add_argument("--out", required=True)
     a.add_argument("--dur", type=float, default=16.5)
+    a.add_argument("--slide-db", type=float, default=-33.0); a.add_argument("--click-db", type=float, default=-4.0)
+    a.add_argument("--amb-plr", type=float, default=9.0, help="peak-to-RMS cap of the bed before the knock, dB")
     a.add_argument("--slide", default="62:290:304", help="start:slow:seat frames of the beam move")
     o = a.parse_args()
     rng = np.random.default_rng(18)
@@ -38,8 +40,9 @@ def main():
     t0, t1, t2 = f0 / FPS, f1 / FPS, f2 / FPS
     birds = load_loop(os.path.join(snd, "animals", "birds.mp3"), o.dur, 22.0, 0) * 10 ** (-24 / 20)
     # final QA r1: a chirp at f298-300 read as an early knock -> birds dip 9 dB around the seat (t2 -0.35 s .. +0.35 s)
-    dip = np.clip(1 - np.abs(t - t2) / 0.35, 0, 1); dip = 0.5 - 0.5 * np.cos(np.pi * np.clip(dip * 1.6, 0, 1))
-    birds *= (1 - (1 - 10 ** (-9 / 20)) * dip)[:, None]
+    # final QA r2: a chirp at f298-300 still peaked 5 dB under the knock -> deeper (-16 dB) and wider dip, fully down from -0.40 s
+    dip = np.clip(1 - np.abs(t - t2) / 0.60, 0, 1); dip = 0.5 - 0.5 * np.cos(np.pi * np.clip(dip * 2.4, 0, 1))
+    birds *= (1 - (1 - 10 ** (-16 / 20)) * dip)[:, None]
     bed = birds + load_loop(os.path.join(snd, "nature", "wind-in-trees.mp3"), o.dur, 11.0, 0) * 10 ** (-30 / 20)
     # beam speed envelope: eased start, eased stop at t1, creep to the seat at t2 (same shape as the Bezier keys)
     v = np.zeros(n)
@@ -52,13 +55,29 @@ def main():
     dull = bp(noise, 180, 1400) * 0.9
     bright = bp(noise, 900, 4200) * 0.55 + bp(noise, 250, 700) * 0.35
     slide = ((1 - inside) * dull + inside * bright) * v * grain
-    slide = slide / (np.sqrt(np.mean(slide[v > 0.2] ** 2)) + 1e-9) * 10 ** (-28.5 / 20)    # final QA r1: slide 4.5 dB lower again (review r1: slide 4 dB under, the seat knock is the hit
+    slide = slide / (np.sqrt(np.mean(slide[v > 0.2] ** 2)) + 1e-9) * 10 ** (o.slide_db / 20)    # final QA r2: -33 (was -28.5; after loudnorm the slide matched the knock); final QA r1: slide 4.5 dB lower again (review r1: slide 4 dB under, the seat knock is the hit
     bed += np.stack([slide, np.roll(slide, 14)], 1)
+    # final QA r2: after loudnorm to -14 LUFS the limiter squashed every peak to -2 dBFS, so bird chirps and the slide
+    # peaked as high as the knock. Lookahead-limit the bed (ambience + slide) to a fixed peak-to-RMS ratio, so that after
+    # normalisation only the knock reaches the ceiling.
+    from scipy.ndimage import maximum_filter1d, uniform_filter1d
+    bed = sosfilt(butter(2, 35, "high", fs=SR, output="sos"), bed, axis=0)          # sub-35 Hz rumble only eats headroom
+    hush = np.clip(1 - np.abs(t - (t2 - 0.16)) / 0.30, 0, 1); hush = 0.5 - 0.5 * np.cos(np.pi * np.clip(hush * 1.8, 0, 1))
+    bed *= (1 - (1 - 10 ** (-7 / 20)) * hush)[:, None]                               # a breath of quiet just before the seat
+    env = maximum_filter1d(np.abs(bed).max(1), int(0.006 * SR))
+    thr = np.sqrt(np.mean(bed[int(2 * SR):] ** 2)) * 10 ** (o.amb_plr / 20)
+    g = np.minimum(1.0, thr / (env + 1e-12)); g = -maximum_filter1d(-g, int(0.012 * SR)); g = uniform_filter1d(g, int(0.010 * SR))
+    bed *= g[:, None]
     # seat: wood heavy impact (low-passed body) + quiet short dull steel ring
     i = int(t2 * SR)
     w = load_ogg(os.path.join(o.sfx, "impact_wood_heavy_001.ogg")); w = sosfilt(butter(2, 2500, "low", fs=SR, output="sos"), w)
     s = load_ogg(os.path.join(o.sfx, "impact_metal_light_002.ogg")); s = s[: int(0.25 * SR)] * np.linspace(1, 0, min(len(s), int(0.25 * SR)))
-    for x, g in ((w, -2.5), (s, -22.0)):
+    # final QA r2: the knock's energy sat below 200 Hz (lost on a phone speaker) -> trim the sub, add the impact's own
+    # 1-4 kHz attack (first 60 ms) so the seat reads on small speakers, a few dB above the slide after loudnorm
+    w = sosfilt(butter(2, 110, "high", fs=SR, output="sos"), w)
+    ck = bp(w, 1000, 4000, 2); kk = int(0.06 * SR); ck[kk:] = 0; ck[:kk] *= np.linspace(1, 0, kk) ** 1.5
+    ck = ck / (np.abs(ck).max() + 1e-9) * 10 ** (o.click_db / 20)
+    for x, g in ((w, -2.5), (s, -22.0), (ck, 0.0)):
         L = min(len(x), n - i); bed[i:i + L] += (x[:L] * 10 ** (g / 20))[:, None]
     fade = np.ones(n); k = int(0.3 * SR); fade[:k] = np.linspace(0, 1, k); fade[-int(0.6 * SR):] = np.linspace(1, 0, int(0.6 * SR))
     bed *= fade[:, None]; bed /= max(1.0, np.abs(bed).max() / 0.8)

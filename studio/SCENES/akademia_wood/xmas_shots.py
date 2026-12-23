@@ -401,7 +401,7 @@ def shot_X18():
     sun(5.2, 22.0, 205.0, color=srgb(255, 218, 180), angle=1.2)          # low morning sun from the left, grazing the logo face (-Y): raking light
     soft = area("x18_soft", (0.35, -1.25, 1.75), (0.15, -0.05, 0.95), 55, 1.6, srgb(246, 246, 248))   # broad soft highlight on the black face
     soft.visible_glossy = True
-    lm = varied_lawn("lawn_x18", (-1.05, 1.05, -0.55, 0.55)); tame_bounce(lm)
+    lm = varied_lawn("lawn_x18", (-0.01, 0.01, -0.01, 0.01)); tame_bounce(lm)   # QA r2: no khaki worn band under the table (read as carpet at f430-495)
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
     tz = garden_table()
     tro = trojak(neutral=True); tro.location = (0, 0, tz + 0.100); tro.data.materials[0] = powder_coat_macro()
@@ -427,6 +427,7 @@ def shot_X18():
     neighbourhood(trees=[(-7.5, 7.0, 1.2), (6.5, 8.0, 1.3), (11.0, 2.0, 1.1), (-11.0, -1.0, 1.2), (2.0, 20.0, 1.2)], houses=[(14.0, 16.0, 200.0)])
     lawn_blades_v(-2.5, 3.5, -3.5, 2.6, 1300.0, 181, (-0.01, 0.01, -0.01, 0.01), daisies=1.0)
     lawn_blades_v(-1.6, 2.2, -2.4, -0.6, 2600.0, 182, (-0.01, 0.01, -0.01, 0.01), daisies=0.8)   # QA r1: denser in front of the table
+    lawn_blades_v(-1.1, 1.4, -1.35, 0.35, 26000.0, 183, (-0.01, 0.01, -0.01, 0.01), daisies=0.0)  # QA r2: dense real lawn under/in front of the table (seen f425-495)
     S.frame_start, S.frame_end = 1, X18_END
     t = tz
     # glint sweep (review r1): a soft strip light slides past the logo face f1-60, seen only in reflections
