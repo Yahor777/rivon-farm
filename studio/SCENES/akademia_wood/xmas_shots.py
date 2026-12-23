@@ -524,7 +524,10 @@ def shot_X08():
                   trees=[(-14.5, -6.0, 1.3), (-15.0, 6.0, 1.2), (-14.0, 16.0, 1.4), (2.0, 27.0, 1.3), (-6.0, 28.0, 1.2), (16.0, 20.0, 1.3),
                          (17.0, -4.0, 1.2), (15.0, -14.0, 1.3), (-8.0, -16.0, 1.1)],
                   houses=[(-24.0, 8.0, -90.0), (-4.0, 38.0, 180.0)])
-    # review r2: no far_belt (read as smooth hills) - the two rings of scanned trees close the skyline                   # r2: only low underbrush - scanned trees (below) carry the skyline, no smooth "hills"
+    # review r2: no far_belt (read as smooth hills) - the two rings of scanned trees close the skyline
+    # control r2: the open field above the back/right fences -> tall leafy screen hedges just behind them (scanned sprigs)
+    sprig_hedge("x08_bg_back", (-30.0, 27.5), (30.0, 27.5), height=3.4, depth=1.4, density=60, seed=861)
+    sprig_hedge("x08_bg_right", (17.5, -24.0), (17.5, 27.0), height=3.4, depth=1.4, density=60, seed=862)                   # r2: only low underbrush - scanned trees (below) carry the skyline, no smooth "hills"
     sprig_hedge("x08_hedge_l", (-7.5, -10.0), (-7.5, 6.0), height=1.8, depth=0.85, density=120, seed=81)
     flw = [plain("x08_fl_a", srgb(238, 232, 220), rough=0.7), plain("x08_fl_b", srgb(226, 196, 210), rough=0.7)]
     for k, (x, y) in enumerate(((-3.6, 0.0), (-3.4, 3.0), (3.4, -2.2))):        # review r2: no hydrangea under the logo
