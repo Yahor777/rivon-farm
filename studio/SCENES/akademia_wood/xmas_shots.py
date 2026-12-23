@@ -582,12 +582,12 @@ X16_LIFT, X16_JOIN = 1.15, 0.80
 X16_T = dict(troj=(-25, 60), ends=(55, 115), join=(105, 170), drop=(165, 235), troj_scr=(236, 262),
              mocow=(228, 285), side_scr=(286, 310), raft0=282, raft_dur=58, raft_step=2.0, up_scr=(360, 384))
 X16_WP = [
-    (1,   (4.00, -5.40, 4.05), (2.35, -3.25, 3.62), 38.0),     # hook: Trojak 3D C2 already sliding onto the floating beam end
-    (60,  (4.10, -5.90, 4.15), (2.10, -3.00, 3.55), 34.0),     #   end beam A slides into the socket
-    (150, (5.00, -8.90, 4.70), (-0.30, 0.10, 2.90), 25.0),      # pull back: halves close, the whole kit in frame
-    (240, (4.80, -9.10, 4.20), (-0.40, 0.20, 1.90), 26.0),      # frame lands
-    (340, (4.55, -9.15, 3.95), (-0.40, 0.25, 1.30), 26.0),      # hangers + rafter wave
-    (450, (4.35, -9.10, 3.80), (-0.40, 0.30, 0.95), 26.0),      # high 3/4 hero over the finished frame, soft stop
+    (1,   (3.55, -4.45, 4.02), (2.40, -3.15, 3.66), 42.0),     # hook (preview r1: closer): Trojak 3D C2 already sliding onto the floating beam end
+    (60,  (3.75, -4.85, 4.10), (2.20, -3.00, 3.60), 36.0),     #   end beam A slides into the socket
+    (150, (5.00, -8.90, 4.70), (-0.30, 0.10, 2.90), 25.0),     # pull back: halves close, the whole kit in frame
+    (240, (4.50, -8.40, 4.10), (-0.40, 0.20, 1.80), 27.0),     # frame lands (preview r1: closer)
+    (340, (4.30, -8.60, 3.90), (-0.40, 0.25, 0.20), 27.0),     # hangers + rafter wave
+    (450, (4.20, -8.70, 3.80), (-0.40, 0.30, -1.05), 27.0),     # high 3/4 hero, soft stop; terrace corner well above the logo
 ]
 
 
@@ -681,7 +681,7 @@ def x16_footings():
 
 
 def shot_X16():
-    day_sun(4.8, 27.0, 200.0, sky_strength=0.14, col=(255, 228, 196))                     # late morning, sun from the front-left of the hero camera
+    day_sun(4.8, 27.0, 76.0, sky_strength=0.14, col=(255, 228, 196))                     # late morning, sun from the front-left of the hero camera
     lm = varied_lawn("lawn_x16", (-2.6, 2.6, -3.9, 3.9)); tame_bounce(lm)
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
     styled_pergola(0.44)
