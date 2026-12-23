@@ -26,9 +26,9 @@ const Fonts: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
 const Label: React.FC<{ dur: number }> = ({ dur }) => {
   const f = useCurrentFrame();
-  const o = Math.min(k(f, [0, 22], [0, 1], true), k(f, [dur - 16, dur], [1, 0], true));   // QA r1: perceived in 14-18 f / out 8-10 f
+  const o = Math.min(k(f, [0, 30], [0, 1], true), k(f, [dur - 16, dur], [1, 0], true));   // QA r2: perceived in 11 f at 22 -> 30 (14-18 f)
   return (
-    <div style={{ position: "absolute", top: 300, left: 100, opacity: o, translate: `0px ${k(f, [0, 22], [16, 0])}px`, filter: `blur(${(1 - o) * 6}px)` }}>
+    <div style={{ position: "absolute", top: 300, left: 100, opacity: o, translate: `0px ${k(f, [0, 30], [16, 0])}px`, filter: `blur(${(1 - o) * 6}px)` }}>
       <div style={{ fontFamily: FONT, fontWeight: 700, fontSize: 64, letterSpacing: "-0.025em", color: "white", textShadow: SHADOW }}>Trojak 3D</div>
     </div>
   );

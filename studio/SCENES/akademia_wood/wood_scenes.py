@@ -1728,7 +1728,7 @@ def slabs_mat(name="slabs"):
     return pbr(name, "large_floor_tiles_02", scale=1.8, tint=srgb(255, 246, 232), val=1.75, sat=0.55, bump=0.35)
 
 
-def render_mat(name):
+def render_mat(name, tint=(240, 235, 226)):
     """Fine white render with a real, low-contrast plaster texture (Poly Haven white_plaster_02 luminance, +-8 %)."""
     m, T = new_mat(name); b = T.b
     tc = T.n("ShaderNodeTexCoord"); mp = T.n("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (1 / 1.2,) * 3
@@ -1738,21 +1738,22 @@ def render_mat(name):
     v = T.maprange(bw.outputs[0], 0.15, 0.40, 0.90, 1.06)
     big = T.noise(tc.outputs["Object"], 0.6, 3.0, 0.6)
     v = T.math("MULTIPLY", v, T.maprange(big.outputs["Fac"], 0.35, 0.65, 0.96, 1.03))
-    col = T.mix(1.0, srgb(240, 235, 226), T.comb(v, v, v), "MULTIPLY")
+    col = T.mix(1.0, srgb(*tint), T.comb(v, v, v), "MULTIPLY")
     T.l(col, b.inputs["Base Color"]); b.inputs["Roughness"].default_value = 0.92; b.inputs["Specular IOR Level"].default_value = 0.3
     bp = T.n("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.6; bp.inputs["Distance"].default_value = 0.003
     T.l(bw.outputs[0], bp.inputs["Height"]); T.l(bp.outputs[0], b.inputs["Normal"])
     return m
 
 
-def polish_house(name, cx, cy, rot_deg, W=12.0, D=9.0, H=5.8, pitch=35.0, openings=None, door=None, downpipes=(), furnish=False):
+def polish_house(name, cx, cy, rot_deg, W=12.0, D=9.0, H=5.8, pitch=35.0, openings=None, door=None, downpipes=(), furnish=False,
+                 tint=(240, 235, 226), lit=0.0):
     """Modern Polish single-family house (2 storeys, light render, anthracite gable roof with overhang, gutter and
     downpipe, recessed anthracite PVC windows with aluminium sills, glass with reflections, curtains and interiors,
     large HS terrace door). Built in local coords: front facade at y = -D/2 facing -Y; then rotated/placed."""
     root = bpy.data.objects.new(name, None); FL.link(root, COL)
     def P(o):
         o.parent = root; return o
-    render = render_mat(name + "_render")
+    render = render_mat(name + "_render", tint)
     plinth = plain(name + "_plinth", srgb(92, 90, 88), rough=0.8, noise_bump=0.5, col_var=0.15, noise_scale=30)
     anth = plain(name + "_anth", srgb(52, 54, 58), rough=0.4, spec=0.5)
     alu = plain(name + "_alu", srgb(80, 82, 86), rough=0.3, metal=0.8)
@@ -1760,6 +1761,9 @@ def polish_house(name, cx, cy, rot_deg, W=12.0, D=9.0, H=5.8, pitch=35.0, openin
     glass = window_glass_mat()
     curtain = plain(name + "_curtain", srgb(196, 184, 166), rough=0.9, col_var=0.3, noise_scale=6)
     room = plain(name + "_room", srgb(150, 146, 140), rough=0.9, col_var=0.25, noise_scale=1.5)
+    if lit:                                                        # evening: warm lamp-lit rooms behind the glass
+        room = plain(name + "_room", srgb(150, 146, 140), rough=0.9, emis=(srgb(255, 196, 132), lit))
+        curtain = plain(name + "_curtain", srgb(196, 184, 166), rough=0.9, emis=(srgb(255, 206, 150), lit * 0.45))
     openings = openings or []
     walls = FL.box(name + "_walls", (W, D, H), (0, 0, H / 2), render, COL, bevel=0); P(walls)
     cut = []
