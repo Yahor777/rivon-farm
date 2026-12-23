@@ -739,3 +739,153 @@ def shot_X16():
 
 XLIN = globals().get("XLIN", set())
 XSHOTS["X16"] = shot_X16; XEXPO["X16"] = 0.1; XBAKED.add("X16")
+
+
+# ======================================================================================================================
+# X06 = RVN-0006 «Pergola od zera» (Motion / timelapse, no voice, natural sounds): from four concrete footings in an empty
+# lawn to the finished pergola - part after part, while the sun sweeps across the sky (shadows turn: the timelapse cue).
+# Same validated assembly directions as X16 (Trojak along the beam, end beams along X, R-half join, hangers/rafters from
+# above, screws along their axes) but SEQUENTIAL and quick, plus Stopa and posts arriving first. Eye-level slider move
+# from the front-left (X16: high 3/4 from the front-right). New garden: no terrace (pergola on the lawn over footings),
+# brick-red two-storey house behind, apple-tree ring, low box hedge, gravel path, wooden garden chairs at the end.
+X06_END = 450
+X06_T = dict(stopa0=-4, stopa_step=6, stopa_dur=10, anch=(30, 52), post0=50, post_step=9, post_dur=16,
+             troj=(98, 128), ends=(124, 152), join=(148, 176), drop=(172, 204), troj_scr=(205, 226),
+             mocow0=218, mocow_step=1.6, mocow_dur=14, side_scr=(262, 286), raft0=282, raft_step=5.0, raft_dur=18,
+             up_scr=(346, 372))
+X06_LIFT, X06_JOIN = 0.55, 0.80
+X06_WP = [
+    (1,   (-2.55, -4.05, 0.50), (-1.70, -2.95, 0.12), 35.0),    # hook: low close on footing C1, Stopa C1 already falling into frame
+    (45,  (-2.90, -4.60, 0.90), (-1.50, -2.60, 0.50), 30.0),    #   Stopa C2-C4 land behind, rise as the first post drops
+    (120, (-5.00, -6.90, 2.40), (0.00, 0.00, 1.10), 26.0),     # pull back to the slider start
+    (450, (-4.40, -7.60, 3.30), (0.40, 0.50, 0.30), 25.0),     # slow timelapse slide + rise: the rafter grid reads at the end, soft stop
+]
+
+
+def x06_offsets(f):
+    """-> {id: (dx, dy, dz, visible)}"""
+    T = X06_T; e = _x16_e; out = {}
+    for k in range(4):
+        a = T["stopa0"] + T["stopa_step"] * k
+        out[f"STOPA_C{k+1}"] = (0.0, 0.0, 0.9 * (1 - e(f, (a, a + T["stopa_dur"]))), f >= a)
+        a = T["post0"] + T["post_step"] * k
+        out[f"POST_C{k+1}"] = (0.0, 0.0, 2.2 * (1 - e(f, (a, a + T["post_dur"]))), f >= a)
+    lift = X06_LIFT * (1 - e(f, T["drop"])); join = X06_JOIN * (1 - e(f, T["join"]))
+    troj = 1 - e(f, T["troj"]); ends = 1 - e(f, T["ends"])
+    R = {"BEAM_LONG_R", "TROJAK_C2", "TROJAK_C3", "BEAM_END_A", "BEAM_END_B"}
+    show = f >= T["troj"][0] - 6
+    for pid in ("BEAM_LONG_L", "BEAM_LONG_R", "BEAM_END_A", "BEAM_END_B", "TROJAK_C1", "TROJAK_C2", "TROJAK_C3", "TROJAK_C4"):
+        d = [join if pid in R else 0.0, 0.0, lift]
+        if pid.startswith("TROJAK"):
+            sy = 1.0 if pid in ("TROJAK_C1", "TROJAK_C2") else -1.0
+            d[1] -= sy * 0.45 * troj
+        if pid.startswith("BEAM_END"):
+            d[0] -= 0.45 * ends
+        # the frame parts come down from above into their (lifted) start pose just before they move
+        app = 1.6 * (1 - e(f, (T["troj"][0] - 6, T["troj"][0] + 6)))
+        out[pid] = (d[0], d[1], d[2] + app, show)
+    for i in range(11):
+        for j, s in enumerate(("L", "R")):
+            a = T["mocow0"] + T["mocow_step"] * (2 * i + j)
+            out[f"MOCOW_{s}_{i}"] = (0.0, 0.0, 0.7 * (1 - e(f, (a, a + T["mocow_dur"]))), f >= a)
+        a = T["raft0"] + T["raft_step"] * i
+        out[f"RAFTER_{i}"] = (0.0, 0.0, 1.4 * (1 - e(f, (a, a + T["raft_dur"]))), f >= a)
+    return out
+
+
+def _x06_screw_window(L):
+    T = X06_T; g = {"anch": [], "troj": [], "side": [], "up": []}
+    for i, fd in enumerate(L["fasteners"]):
+        p = fd["part"]
+        k = "anch" if p.startswith("STOPA") else ("troj" if p.startswith("TROJAK") else ("up" if fd["axis_to_timber"][2] > 0.5 else "side"))
+        g[k].append(i)
+    win = {}
+    for k, ab in (("anch", T["anch"]), ("troj", T["troj_scr"]), ("side", T["side_scr"]), ("up", T["up_scr"])):
+        a, b = ab; ids = sorted(g[k]); dur = 6
+        for j, i in enumerate(ids):
+            s = a + dur + (b - a - dur) * (j / max(1, len(ids) - 1))
+            win[i] = (s - dur, s, fd_axis(L, i))
+    return win
+
+
+def x06_animate(f0, f1):
+    L = FL.load_json("layout.json"); objs = {}; meshes = {}
+    for p in L["parts"]:
+        o = bpy.data.objects[f"INST_{p['id']}"]; objs[p["id"]] = o; meshes[p["id"]] = list(o.children)
+    for t in L["timber"]:
+        o = bpy.data.objects[t["id"]]; objs[t["id"]] = o; meshes[t["id"]] = [o]
+    M0 = {k: o.matrix_world.copy() for k, o in objs.items()}
+    swin = _x06_screw_window(L)
+    scr = {i: bpy.data.objects[f"SCREW_{i:03d}"] for i in swin}
+    S0 = {i: o.matrix_world.copy() for i, o in scr.items()}
+    keyed = set()
+    for f in range(f0, f1 + 1):
+        off = x06_offsets(f)
+        for k, (dx, dy, dz, vis) in off.items():
+            o = objs[k]; o.matrix_world = Matrix.Translation(Vector((dx, dy, dz))) @ M0[k]
+            o.keyframe_insert("location", frame=f)
+            for m in meshes[k]:
+                m.hide_render = not vis; m.keyframe_insert("hide_render", frame=f)
+                m.hide_viewport = not vis; m.keyframe_insert("hide_viewport", frame=f)
+                keyed.add(m.name)
+        for i, o in scr.items():
+            a, s, ax = swin[i]; vis = f >= a
+            u = max(0.0, min(1.0, (f - a) / float(s - a)))
+            ins = 0.16 * (1 - u) ** 2.4 if vis else 0.16
+            o.matrix_world = Matrix.Translation(-ax * ins) @ S0[i]
+            o.keyframe_insert("location", frame=f)
+            o.hide_render = not vis; o.keyframe_insert("hide_render", frame=f)
+            o.hide_viewport = not vis; o.keyframe_insert("hide_viewport", frame=f)
+    return [o.name for o in objs.values()] + [o.name for o in scr.values()]
+
+
+def shot_X06():
+    sn = day_sun(4.6, 32.0, 205.0, sky_strength=0.14, col=(255, 230, 200))
+    for f, az in ((1, 205.0), (X06_END, 300.0)):                      # timelapse: the sun sweeps ~95 deg in 15 s
+        d = Vector((math.cos(math.radians(az)) * math.cos(math.radians(32.0)), math.sin(math.radians(az)) * math.cos(math.radians(32.0)), math.sin(math.radians(32.0))))
+        sn.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler(); sn.keyframe_insert("rotation_euler", frame=f)
+    lm = varied_lawn("lawn_x06", (-0.4, 0.4, -0.4, 0.4)); tame_bounce(lm)
+    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
+    styled_pergola(0.29)
+    con = pbr("footing_x06", "concrete_floor_worn_001", scale=0.6, tint=srgb(206, 202, 194), val=2.2, sat=0.5, bump=0.8)
+    for k, (x, y) in enumerate(((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95))):
+        rbox(f"x06_foot{k}", (0.42, 0.42, 0.30), (x, y, -0.148), con, bevel=0.012)
+    # gravel stepping path from the house to the pergola + low clipped box hedge along it
+    gravel = pbr("gravel_x06", "gravel_concrete", scale=1.2, tint=srgb(220, 214, 204), val=1.05, sat=0.8, bump=1.2)
+    rbox("x06_path", (1.1, 9.0, 0.05), (0.0, 8.0, -0.045), gravel, bevel=0.01)
+    sprig_hedge("x06_box_l", (-0.85, 3.9), (-0.85, 12.0), height=0.55, depth=0.45, density=140, seed=611)
+    sprig_hedge("x06_box_r", (0.85, 3.9), (0.85, 12.0), height=0.55, depth=0.45, density=140, seed=612)
+    polish_house("x06_house", -1.0, 17.0, 180.0 + 4.0, W=12.0, D=9.0, H=5.8, pitch=38.0,
+                 openings=[(-3.6, 0.9, 1.4, 1.4), (3.6, 0.9, 1.4, 1.4), (-3.6, 3.3, 1.3, 1.3), (0.0, 3.3, 1.3, 1.3), (3.6, 3.3, 1.3, 1.3)],
+                 door=(0.0, 0.02, 1.1, 2.2), furnish=True, tint=(150, 96, 74))           # brick-red render (X13 white, X08 graphite, X16 sand)
+    neighbourhood(fences=[((14.0, -16.0), (14.0, 24.0))], trees=[], houses=[])
+    sprig_hedge("x06_bg_left", (-15.0, -20.0), (-15.0, 26.0), height=3.2, depth=1.2, density=70, seed=613)
+    sprig_hedge("x06_bg_back", (-30.0, 27.0), (30.0, 27.0), height=4.5, depth=1.5, density=60, seed=614)
+    try:
+        tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
+        for k, (x, y, sc) in enumerate(((-8.0, 4.0, 1.05), (-9.5, 11.0, 1.15), (8.5, 6.0, 1.1), (9.5, -4.5, 1.0))):     # apple trees in the lawn
+            instance(tr, (x, y, -0.12), rot=(0, 0, k * 1.9 + 0.3), scale=sc)
+        rr = np.random.default_rng(606)
+        for k in range(58):
+            ring2 = k >= 28
+            a_ = 2 * math.pi * ((k - 28 if ring2 else k) + rr.uniform(-0.35, 0.35)) / (30 if ring2 else 28)
+            r_ = rr.uniform(30.0, 38.0) if ring2 else rr.uniform(21.0, 27.0)
+            px, py = r_ * math.cos(a_), r_ * math.sin(a_)
+            if math.hypot(px + 1.0, py - 17.0) < 9.0:
+                continue
+            instance(tr, (px, py, -0.12), rot=(0, 0, rr.uniform(0, 6.28)), scale=rr.uniform(1.2, 1.9))
+    except Exception as e:
+        print("WARN trees X06", e)
+    T_ = (-0.25, 0.25, -0.25, 0.25)
+    lawn_blades_v(-9.0, 6.0, -12.0, -3.4, 2600.0, 601, T_, daisies=0.6)
+    lawn_blades_v(-9.0, 7.0, -3.4, 4.0, 2000.0, 602, T_, daisies=0.3)
+    lawn_blades_v(-9.0, 9.0, 4.0, 14.0, 900.0, 603, T_)
+    gf = area("x06_fill", (-6.0, -8.0, 3.5), (0.0, 0.0, 1.3), 110, 3.0, srgb(236, 240, 248)); gf.visible_glossy = False
+    S.frame_start, S.frame_end = 1, X06_END
+    a_ = max(1, A.start - 2); b_ = min(X06_END, A.end + 2)
+    XLIN.update(x06_animate(a_, b_))
+    baked_camera(flight_path(X06_WP, X06_END, floor=0.15, sigma=8.0, ease_out=40, mono=True), fstop=8.0)
+    S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.4
+
+
+XSHOTS["X06"] = shot_X06; XEXPO["X06"] = 0.1; XBAKED.add("X06")
