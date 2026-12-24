@@ -81,8 +81,7 @@ def main():
     f0 = T["troj"][1] - 1
     x = hpf(lp(S("impact_metal_medium_001"), 5000), 180); put(x, f0, -7); put(attack(x, -10), f0, 0)
     put(hpf(lp(S("impact_wood_medium_001"), 2600), 120), f0, -14)
-    for k, d in enumerate((1, 2, 3)):
-        put(hpf(S("impact_plate_light_00%d" % k), 300), f0 + d, -21, pan=(0.3, -0.2, 0.15)[k])
+    put(hpf(S("impact_plate_light_000"), 300), f0 + 1, -22, pan=-0.3)          # Trojak C4 seats off-frame (control r1 K5)
     # end beam A butts against the long beam's inner face inside the C1 sleeve (wood on wood), the R half meets
     w1 = hpf(lp(S("impact_wood_heavy_002"), 2600), 110); put(w1, T["join"][1] - 1, -6); put(attack(w1, -9), T["join"][1] - 1, 0)
     put(hpf(S("impact_plate_light_003"), 400), T["join"][1], -15)

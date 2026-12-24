@@ -71,7 +71,7 @@ Słup, dwie belki, Trojak 3D – narożnik pergoli zimą
 ```
 Opis:
 ```
-Jeden narożnik pergoli w zimowym ogrodzie. Łącznik Trojak 3D przesuwa się wzdłuż długiej belki i siada na jej końcu, w drugie gniazdo wsuwa się belka poprzeczna i opiera się o bok długiej, a potem rama opuszcza się i górny koniec drewnianego słupa chowa się w dolnym gnieździe łącznika. Na łączniku widać logo RIVON. Na koniec kamera odjeżdża: słup w łączniku Stopa na betonowym fundamencie, rama bez krokwi, a w tle ciemny, obity pionowymi deskami dom w stylu nowoczesnej stodoły, iglaki, bezlistne drzewa i żywopłot w niskim zimowym słońcu. Słychać wiatr w gałęziach, dalekie wrony i szuranie stali po drewnie.
+Jeden narożnik pergoli w zimowym ogrodzie. Łącznik Trojak 3D przesuwa się wzdłuż długiej belki i siada na jej końcu, w drugie gniazdo wsuwa się belka poprzeczna i opiera się o bok długiej, a potem rama opuszcza się i górny koniec drewnianego słupa chowa się w dolnym gnieździe łącznika. Na łączniku widać logo RIVON. Na koniec kamera odjeżdża: słup w łączniku Stopa na betonowym fundamencie, rama bez krokwi, a w tle ciemny dom w stylu nowoczesnej stodoły, iglaki, bezlistne drzewa i żywopłot w niskim zimowym słońcu. Słychać wiatr w gałęziach, dalekie wrony i szuranie stali po drewnie.
 
 To animacja, a nie instrukcja: w rzeczywistości ani łącznik, ani belki nie ruszają się same.
 

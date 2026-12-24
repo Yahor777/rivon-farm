@@ -1142,7 +1142,7 @@ def x02_stodola(name, cx, cy, rot_deg):
 X02_SHOTS = [
     [(1,  (-2.55, -3.80, 3.65), (-1.70, -3.08, 3.13), 45.0), (75,  (-2.42, -3.66, 3.56), (-1.70, -3.00, 3.12), 50.0)],     # 3/4 from above-left: Trojak slides along the beam onto its end
     [(76, (-0.80, -4.25, 3.45), (-1.56, -2.95, 3.28), 34.0), (165, (-0.95, -4.10, 3.40), (-1.60, -2.95, 3.27), 37.0)],     # front-right, a little above: logo face at an angle, end beam slides in toward the node
-    [(166, (-2.70, -4.55, 1.70), (-1.70, -2.95, 2.66), 35.0), (270, (-2.62, -4.42, 1.75), (-1.70, -2.95, 2.60), 36.0)],   # pre-final r1 P2.3: firs into the lower frame    # low, looking up: frame comes down onto the post
+    [(166, (-2.95, -4.55, 1.70), (-1.70, -2.95, 2.66), 35.0), (270, (-2.87, -4.42, 1.75), (-1.70, -2.95, 2.60), 36.0)],   # pre-final r1 P2.3: firs into the lower frame    # low, looking up: frame comes down onto the post
     [(271, (-2.20, -3.70, 3.02), (-1.65, -2.90, 2.45), 34.0), (360, (-4.60, -5.30, 3.05), (-1.50, -2.70, 1.50), 29.0),
      (450, (-7.02, -6.68, 3.00), (-1.34, -2.47, 0.90), 26.0)],                                                              # one monotone pull-back to the left side: C1 corner, C2/C3 behind, C4 out of frame
 ]
@@ -1157,6 +1157,12 @@ def shot_X02():
     lm.node_tree.links.new(src, hs.inputs["Color"]); lm.node_tree.links.new(hs.outputs["Color"], b_.inputs["Base Color"])
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
     styled_pergola(0.52)
+    pcm = powder_coat_macro()                                    # control r1 K3: macro RAL 9005 on the Trojak (no dust blotches on the top face at 45-50 mm)
+    for k in range(1, 5):
+        for c in bpy.data.objects[f"INST_TROJAK_C{k}"].children_recursive:
+            if c.type == "MESH":
+                for i in range(len(c.data.materials)):
+                    c.data.materials[i] = pcm
     con = pbr("footing_x02", "concrete_floor_worn_001", scale=0.6, tint=srgb(204, 200, 192), val=2.2, sat=0.5, bump=0.8)
     for k, (x, y) in enumerate(((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95))):
         rbox(f"x02_foot{k}", (0.42, 0.42, 0.30), (x, y, -0.150), con, bevel=0.012)
@@ -1178,7 +1184,7 @@ def shot_X02():
             instance(fir, (px, py, -0.1), rot=(0, 0, rr.uniform(0, 6.28)), scale=rr.uniform(1.0, 1.45))
         tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
         x02_bare_trees(tr, [(3.8, 7.0, 1.15, 2.6), (8.5, 2.0, 1.05, 0.4), (-7.5, 6.5, 1.15, 2.1), (9.5, -6.5, 0.95, 4.0), (-4.0, 15.0, 1.2, 1.2),
-                            (20.0, 12.0, 1.1, 5.1), (-13.0, -2.0, 1.0, 3.3)])
+                            (17.0, 15.0, 1.1, 5.1), (-13.0, -2.0, 1.0, 3.3)])
     except Exception as e:
         print("WARN trees X02", e)
     T_ = (90.0, 90.4, -90.4, -90.0)
