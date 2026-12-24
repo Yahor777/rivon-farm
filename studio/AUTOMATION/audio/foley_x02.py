@@ -19,7 +19,7 @@ from ambience_bed import load as load_loop
 from foley_x06 import bp, load_ogg, smooth_v
 import sfx_wood
 
-T = dict(troj=(-15, 60), ends=(10, 70), join=(84, 150), drop=(176, 250), cuts=(76, 166, 271))
+T = dict(troj=(-15, 60), join=(64, 146), drop=(176, 250), cuts=(76, 166, 271))     # = X02_T in xmas_shots.py (pre-final r1)
 
 
 def main():
@@ -41,10 +41,10 @@ def main():
     bed += birds * (1 - (1 - 10 ** (-14 / 20)) * dip)[:, None]
     # friction: steel sleeve over planed wood (Trojak, macro: close and clear), wood into the steel socket (end beam)
     noise = rng.standard_normal(n)
-    v1 = smooth_v(t, *T["troj"]); v2 = smooth_v(t, *T["join"]); v0 = smooth_v(t, *T["ends"]) * 0.35
+    v1 = smooth_v(t, *T["troj"]); v2 = smooth_v(t, *T["join"])
     grain = 1 + 0.35 * np.sin(2 * np.pi * 9 * t + 1.3) + 0.15 * np.sin(2 * np.pi * 23 * t)
     s1 = (bp(noise, 900, 4200) * 0.55 + bp(noise, 250, 700) * 0.35) * v1 * grain
-    s2 = (bp(noise, 180, 1400) * 0.9) * (v2 + v0) * grain
+    s2 = (bp(noise, 180, 1400) * 0.9) * v2 * grain
     sl = s1 + s2
     sl = sl / (np.sqrt(np.mean(sl[(v1 + v2) > 0.3] ** 2)) + 1e-9) * 10 ** (o.slide_db / 20)
     bed += np.stack([sl, np.roll(sl, 14)], 1)
@@ -83,7 +83,6 @@ def main():
     put(hpf(lp(S("impact_wood_medium_001"), 2600), 120), f0, -14)
     for k, d in enumerate((1, 2, 3)):
         put(hpf(S("impact_plate_light_00%d" % k), 300), f0 + d, -21, pan=(0.3, -0.2, 0.15)[k])
-    put(lp(S("impact_wood_medium_003"), 3000), T["ends"][1] - 1, -22, pan=0.35)          # end beams into the C2/C3 sockets, off-frame
     # end beam A butts against the long beam's inner face inside the C1 sleeve (wood on wood), the R half meets
     w1 = hpf(lp(S("impact_wood_heavy_002"), 2600), 110); put(w1, T["join"][1] - 1, -6); put(attack(w1, -9), T["join"][1] - 1, 0)
     put(hpf(S("impact_plate_light_003"), 400), T["join"][1], -15)
