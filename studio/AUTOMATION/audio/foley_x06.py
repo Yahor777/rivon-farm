@@ -138,7 +138,7 @@ def main():
     for i in range(11):
         fr = T["raft0"] + T["raft_step"] * i + T["raft_dur"] - 1
         x = hpf(lp(S("impact_wood_medium_00%d" % (i % 5)), 3200), 120)
-        put(x, fr, -9 + 0.25 * i, pan=-0.6 + 0.12 * i)      # pre-final r1: the frame seating (f204) stays the loudest hit
+        put(x, fr, -8.5 - 0.3 * i, pan=0.12 * (1 if i % 2 else -1))      # control r2: cutaway looks along the pergola - the wave recedes (quieter, centred); f204 stays the loudest hit
     put(attack(x, -12), T["raft0"] + T["raft_step"] * 10 + T["raft_dur"] - 1, 0)
     a_, b_ = T["up_scr"]
     for k in range(12):
