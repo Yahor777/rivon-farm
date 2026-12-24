@@ -40,7 +40,7 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("--moodist", required=True); a.add_argument("--sfx", required=True); a.add_argument("--out", required=True)
     a.add_argument("--dur", type=float, default=15.0)
-    a.add_argument("--slide-db", type=float, default=-31.0); a.add_argument("--whoosh-db", type=float, default=-24.0)
+    a.add_argument("--slide-db", type=float, default=-31.0); a.add_argument("--whoosh-db", type=float, default=-21.0)
     a.add_argument("--amb-plr", type=float, default=9.0)
     o = a.parse_args()
     rng = np.random.default_rng(16)
@@ -92,7 +92,7 @@ def main():
 
     # Trojak arrives on the beam ends (4 soft steel taps, slightly spread), end beams bottom out in the sockets
     for k, fr in enumerate((T["troj"][1] - 3, T["troj"][1] - 1, T["troj"][1], T["troj"][1] + 2)):
-        put(hpf(S("impact_plate_light_00%d" % (k % 4)), 300), fr, -20, pan=(-0.3, 0.3, -0.15, 0.15)[k])
+        put(hpf(S("impact_plate_light_00%d" % (k % 4)), 300), fr, -13, pan=(-0.3, 0.3, -0.15, 0.15)[k])
     put(lp(S("impact_wood_medium_002"), 3000), T["ends"][1] - 1, -14)
     # halves meet
     w1 = hpf(lp(S("impact_wood_heavy_002"), 2600), 110); put(w1, T["join"][1] - 1, -9); put(attack(w1, -10), T["join"][1] - 1, 0)
@@ -106,7 +106,7 @@ def main():
         put(hpf(S("impact_metal_light_00%d" % (k % 5)), 600), a_ + 8 + k * (b_ - a_ - 8) / 9, -24 + rng.uniform(-2, 1), pan=rng.uniform(-0.4, 0.4))
     # 22 hangers seat together (a short cluster of plate taps)
     for k in range(6):
-        put(hpf(S("impact_plate_light_00%d" % (k % 5)), 300), T["mocow"][1] - 2 + k * 0.7, -15 - k, pan=rng.uniform(-0.5, 0.5))
+        put(hpf(S("impact_plate_light_00%d" % (k % 5)), 300), T["mocow"][1] - 2 + k * 0.7, -9 - k, pan=rng.uniform(-0.5, 0.5))
     a_, b_ = T["side_scr"]
     for k in range(12):
         put(hpf(S("impact_metal_light_00%d" % (k % 5)), 600), a_ + 8 + k * (b_ - a_ - 8) / 11, -26 + rng.uniform(-2, 1), pan=rng.uniform(-0.4, 0.4))
@@ -114,7 +114,7 @@ def main():
     for i in range(11):
         fr = T["raft0"] + T["raft_step"] * i + T["raft_dur"] - 1
         x = hpf(lp(S("impact_wood_medium_00%d" % (i % 5)), 3200), 120)
-        put(x, fr, -12 + 0.25 * i, pan=-0.6 + 0.12 * i)
+        put(x, fr, -6 + 0.25 * i, pan=-0.6 + 0.12 * i)
     put(attack(x, -12), T["raft0"] + T["raft_step"] * 10 + T["raft_dur"] - 1, 0)
     a_, b_ = T["up_scr"]
     for k in range(12):

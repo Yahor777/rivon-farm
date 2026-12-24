@@ -758,7 +758,7 @@ X06_WP = [
     (1,   (-2.55, -4.05, 0.50), (-1.70, -2.95, 0.12), 35.0),    # hook: low close on footing C1, Stopa C1 already falling into frame
     (45,  (-2.90, -4.60, 0.90), (-1.50, -2.60, 0.50), 30.0),    #   Stopa C2-C4 land behind, rise as the first post drops
     (120, (-5.00, -6.90, 2.40), (0.00, 0.00, 1.10), 26.0),     # pull back to the slider start
-    (450, (-4.40, -7.60, 3.30), (0.40, 0.50, 0.30), 25.0),     # slow timelapse slide + rise: the rafter grid reads at the end, soft stop
+    (450, (-5.20, -8.40, 3.40), (0.20, 0.30, 0.40), 24.0),     # slow timelapse slide + rise: the rafter grid reads at the end, soft stop
 ]
 
 
