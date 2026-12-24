@@ -790,7 +790,7 @@ def x06_offsets(f):
             a = T["mocow0"] + T["mocow_step"] * (2 * i + j)
             out[f"MOCOW_{s}_{i}"] = (0.0, 0.0, 0.7 * (1 - e(f, (a, a + T["mocow_dur"]))), f >= a)
         a = T["raft0"] + T["raft_step"] * i
-        out[f"RAFTER_{i}"] = (0.0, 0.0, (2.30 + 0.12 * i) * (1 - e(f, (a, a + T["raft_dur"]))), f >= a)   # control r3: start above the cutaway frame (camera z 3.9)
+        out[f"RAFTER_{i}"] = (0.0, 0.0, (2.60 + 0.16 * i) * (1 - e(f, (a, a + T["raft_dur"]))), f >= a)   # control r3: start above the cutaway frame (camera z 3.9)
     return out
 
 
