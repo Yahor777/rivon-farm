@@ -22,3 +22,5 @@ texture gravel_floor_02 2k
 model grass_medium_01 1k
 model grass_medium_02 1k
 texture large_floor_tiles_02 2k
+texture dark_wooden_planks 2k
+model fir_sapling_medium 1k

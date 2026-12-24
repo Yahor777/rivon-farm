@@ -754,11 +754,11 @@ X06_T = dict(stopa0=-2, stopa_step=6, stopa_dur=12, anch=(18, 38), post0=36, pos
              mocow0=218, mocow_step=1.6, mocow_dur=14, side_scr=(262, 286), raft0=282, raft_step=5.0, raft_dur=18,
              up_scr=(346, 372))
 X06_LIFT, X06_JOIN = 0.55, 0.80
+X06_CUTS = (280, 352)
 X06_WP = [     # pre-final r1 (review_preview.md, p1.json): whole assembly incl. Trojak C2 + join inside x 95-935; rear posts never behind front ones
     (1,   (-2.20, -4.30, 0.50), (-1.70, -2.95, 0.12), 35.0),    # hook: low close on footing C1, Stopa C1 just above it
     (45,  (-2.50, -5.00, 0.90), (-1.40, -2.50, 0.50), 30.0),    #   Stopa C2-C4 land behind, rise as the first post drops
-    (110, (-4.70, -9.90, 1.85), (0.60, -1.00, 1.60), 23.5),    # final QA r1 P2: lower + further left at f110, so the second half moves (crane up)
-    (300, (-3.35, -9.00, 2.95), (0.40, -0.60, 1.70), 26.0),    #   final QA r1 P2: lean in ~1.3 m during the Mocowanie / rafter wave (C1-C3 >= 158 px, C2 x <= 938)
+    (110, (-3.90, -10.30, 2.30), (0.80, -1.20, 1.95), 23.5),    # wider and further left: the right half (C2 with the join) in frame from f110 (control r2: P2 lean-in reverted - turn at f113-118)
     (450, (-3.10, -10.40, 3.60), (0.75, -0.20, 0.05), 29.0),    # slow slide right + rise: finished pergola, chairs, all four posts
 ]
 
@@ -1003,7 +1003,7 @@ def shot_X06():
     lawn_blades_v(9.0, 13.8, 4.0, 14.0, 500.0, 605, T_)
     # control r1 (A): two low shrubs in the lower right of the end frame (not in the logo zone, 2.6 m+ off the camera path)
     # final QA r1 D1: denser sprigs, the smooth core is not seen by the camera / in reflections, moved below the descriptor
-    sprig_ball("x06_shrub_a", (-0.80, -7.20, 0.22), 0.45, density=420, flowers=None, seed=631, squash=0.75)
+    sprig_ball("x06_shrub_a", (-0.70, -7.45, 0.20), 0.42, density=420, flowers=None, seed=631, squash=0.75)
     sprig_ball("x06_shrub_b", (-1.30, -7.75, 0.18), 0.35, density=420, flowers=None, seed=632, squash=0.75)
     for nm in ("x06_shrub_a", "x06_shrub_b"):
         co = bpy.data.objects.get(nm)
@@ -1014,8 +1014,182 @@ def shot_X06():
     a_ = max(1, A.start - 2); b_ = min(X06_END, A.end + 2)
     XLIN.update(x06_animate(a_, b_))
     XLIN.update(x06_furniture_animate(x06_furniture(), a_, b_))
-    baked_camera(flight_path(X06_WP, X06_END, floor=0.10, sigma=14.0, ease_out=40, mono=True), fstop=8.0)
+    wide = flight_path(X06_WP, X06_END, floor=0.10, sigma=14.0, ease_out=40, mono=True)       # = final r1 camera (validated)
+    # final QA r2: one cutaway inside the frame for the rafter wave (f280-351): from above the front end beam, looking along
+    # the pergola - Mocowanie belek 2 on both inner faces, rafters drop in one after another away from the camera; back to the
+    # unchanged wide shot at f352 for the screws, the chairs and the logo
+    cut = hermite_path([(280, (-0.90, -4.60, 3.90), (0.00, 0.20, 2.30), 26.0), (351, (-0.76, -4.28, 3.80), (0.02, 0.30, 2.32), 27.0)], 351)
+    baked_camera(wide[:279] + cut[279:351] + wide[351:], fstop=8.0, cuts=X06_CUTS)
     S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.4
 
 
-XSHOTS["X06"] = shot_X06; XEXPO["X06"] = 0.1; XBAKED.add("X06")
+XSHOTS["X06"] = shot_X06; XEXPO["X06"] = 0.1; XBAKED.add("X06"); XCUTS["X06"] = X06_CUTS
+
+
+# ======================================================================================================================
+# X02 = RVN-0002 «Słup, dwie belki, Trojak 3D» (Motion, no voice): ONE corner (C1) close up - Trojak 3D slides along the
+# long beam onto its end (macro), the end beam slides into the second sleeve against the long beam's inner face (3/4 from
+# above, logo face), the assembled frame comes down and the post top enters the lower sleeve (low camera looking up),
+# then one monotone pull-back to the whole corner (post on Stopa on a concrete footing) in a winter garden.
+# Same validated directions as X16 (Trojak along the beam, end beams along X, R-half join along X, frame drops onto the
+# posts) - re-timed for one corner; no hangers / rafters in this film (a bare frame), no screw close-ups: the Trojak screws
+# sit on the inner faces / undersides and are switched on at the cut to the pull-back (camera outside and above them).
+# New garden (not X13/X18/X08/X16/X06): low winter midday sun, dormant khaki lawn, bare deciduous trees, firs and pines,
+# a dark vertical-board «stodoła» house, a clipped evergreen hedge.
+X02_END = 450
+X02_LIFT, X02_JOIN = 0.60, 0.80
+X02_T = dict(troj=(-15, 60), ends=(10, 70), join=(84, 150), drop=(176, 250), scr_on=271)
+X02_CUTS = (76, 166, 271)
+
+
+def x02_offsets(f):
+    T = X02_T; e = _x16_e; out = {}
+    lift = X02_LIFT * (1 - e(f, T["drop"])); join = X02_JOIN * (1 - e(f, T["join"]))
+    troj = 1 - e(f, T["troj"]); ends = 1 - e(f, T["ends"])
+    R = {"BEAM_LONG_R", "TROJAK_C2", "TROJAK_C3", "BEAM_END_A", "BEAM_END_B"}
+    for pid in ("BEAM_LONG_L", "BEAM_LONG_R", "BEAM_END_A", "BEAM_END_B", "TROJAK_C1", "TROJAK_C2", "TROJAK_C3", "TROJAK_C4"):
+        d = [join if pid in R else 0.0, 0.0, lift]
+        if pid.startswith("TROJAK"):
+            sy = 1.0 if pid in ("TROJAK_C1", "TROJAK_C2") else -1.0      # engine: C1/C2 slide +Y, C3/C4 -Y (onto the beam ends)
+            d[1] -= sy * 0.45 * troj
+        if pid.startswith("BEAM_END"):
+            d[0] -= 0.45 * ends                                          # X16 review r1: 0.45 (0.60 touched the C1/C4 sleeve)
+        out[pid] = tuple(d)
+    return out
+
+
+def x02_animate(f0, f1):
+    L = FL.load_json("layout.json"); objs = {}
+    for p in L["parts"]:
+        objs[p["id"]] = bpy.data.objects[f"INST_{p['id']}"]
+    for t in L["timber"]:
+        objs[t["id"]] = bpy.data.objects[t["id"]]
+    # bare frame: no hangers, no rafters (and none of their screws)
+    for k, o in objs.items():
+        if k.startswith("MOCOW") or k.startswith("RAFTER"):
+            for m in [o] + list(o.children_recursive):
+                m.hide_render = True; m.hide_viewport = True
+    trs = []
+    for i, fd in enumerate(L["fasteners"]):
+        o = bpy.data.objects.get(f"SCREW_{i:03d}")
+        if o is None:
+            continue
+        p = fd["part"]
+        if p.startswith("MOCOW"):
+            o.hide_render = True; o.hide_viewport = True
+        elif p.startswith("TROJAK"):
+            trs.append(o)
+    M0 = {k: o.matrix_world.copy() for k, o in objs.items()}
+    moving = []
+    for f in range(f0, f1 + 1):
+        off = x02_offsets(f)
+        for k, d in off.items():
+            o = objs[k]; o.matrix_world = Matrix.Translation(Vector(d)) @ M0[k]
+            o.keyframe_insert("location", frame=f)
+        for o in trs:                           # switched on at the cut to the pull-back (inner faces / undersides: not seen)
+            vis = f >= X02_T["scr_on"]
+            o.hide_render = not vis; o.keyframe_insert("hide_render", frame=f)
+            o.hide_viewport = not vis; o.keyframe_insert("hide_viewport", frame=f)
+    return [objs[k].name for k in x02_offsets(1)]
+
+
+def x02_bare_trees(tr, spots):
+    """Winter deciduous trees: copies of island_tree_02 with the leaf faces removed (trunk + branches only)."""
+    import bmesh
+    done = {}
+    for o in [c for c in tr.children_recursive if c.type == "MESH"]:
+        me = o.data
+        if me.name in done:
+            continue
+        li = [i for i, m in enumerate(me.materials) if m and "leaves" in m.name.lower()]
+        nm = me.copy(); nm.name = me.name + "_bare"
+        bm = bmesh.new(); bm.from_mesh(nm)
+        bmesh.ops.delete(bm, geom=[f_ for f_ in bm.faces if f_.material_index in li], context="FACES")
+        bm.to_mesh(nm); bm.free(); done[me.name] = nm
+    out = []
+    for k, (x, y, sc, rz) in enumerate(spots):
+        r = instance(tr, (x, y, -0.12), rot=(0, 0, rz), scale=sc)
+        for c in r.children_recursive:
+            if c.type == "MESH" and c.data.name in done:
+                c.data = done[c.data.name]
+        out.append(r)
+    return out
+
+
+def x02_stodola(name, cx, cy, rot_deg):
+    """Dark vertical-board barn house («stodoła»): steep gable, big glazing, boards run vertically on the facade."""
+    polish_house(name, cx, cy, rot_deg, W=10.0, D=8.0, H=3.4, pitch=48.0,
+                 openings=[(-2.6, 0.5, 2.4, 2.0), (2.8, 0.9, 1.2, 1.4), (0.0, 4.2, 1.6, 1.3)],
+                 door=(-0.1, 0.02, 1.0, 2.2), furnish=True, tint=(70, 64, 58))
+    planks = pbr(name + "_planks", "dark_wooden_planks", scale=1.6, tint=srgb(120, 112, 104), val=0.9, sat=0.6, bump=0.8, rot_y=90.0)
+    for o in bpy.data.objects:
+        if o.name.startswith(name) and o.type == "MESH":
+            for i, m in enumerate(o.data.materials):
+                if m and m.name == name + "_render":
+                    o.data.materials[i] = planks
+
+
+X02_SHOTS = [
+    [(1,  (-2.55, -3.80, 3.65), (-1.70, -3.08, 3.13), 45.0), (75,  (-2.42, -3.66, 3.56), (-1.70, -3.00, 3.12), 50.0)],     # 3/4 from above-left: Trojak slides along the beam onto its end
+    [(76, (-0.80, -4.25, 3.45), (-1.62, -2.95, 3.28), 42.0), (165, (-0.95, -4.10, 3.40), (-1.66, -2.95, 3.27), 46.0)],     # front-right, a little above: logo face at an angle, end beam slides in toward the node
+    [(166, (-2.70, -4.55, 1.30), (-1.70, -2.95, 2.70), 35.0), (270, (-2.62, -4.42, 1.36), (-1.70, -2.95, 2.62), 36.0)],    # low, looking up: frame comes down onto the post
+    [(271, (-2.20, -3.70, 3.02), (-1.65, -2.90, 2.45), 34.0), (360, (-4.60, -5.30, 3.05), (-1.50, -2.70, 1.50), 29.0),
+     (450, (-7.02, -6.68, 3.00), (-1.34, -2.47, 0.90), 26.0)],                                                              # one monotone pull-back to the left side: C1 corner, C2/C3 behind, C4 out of frame
+]
+
+
+def shot_X02():
+    day_sun(4.4, 15.0, 248.0, sky_strength=0.12, col=(255, 214, 172))     # low winter sun from the front-left of the cameras
+    lm = varied_lawn("lawn_x02", (90.0, 90.4, -90.4, -90.0)); tame_bounce(lm)
+    hs = lm.node_tree.nodes.new("ShaderNodeHueSaturation"); b_ = lm.node_tree.nodes["Principled BSDF"]
+    src = b_.inputs["Base Color"].links[0].from_socket
+    hs.inputs["Saturation"].default_value = 0.62; hs.inputs["Hue"].default_value = 0.47; hs.inputs["Value"].default_value = 0.92   # dormant winter lawn
+    lm.node_tree.links.new(src, hs.inputs["Color"]); lm.node_tree.links.new(hs.outputs["Color"], b_.inputs["Base Color"])
+    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
+    styled_pergola(0.52)
+    con = pbr("footing_x02", "concrete_floor_worn_001", scale=0.6, tint=srgb(204, 200, 192), val=2.2, sat=0.5, bump=0.8)
+    for k, (x, y) in enumerate(((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95))):
+        rbox(f"x02_foot{k}", (0.42, 0.42, 0.30), (x, y, -0.150), con, bevel=0.012)
+    x02_stodola("x02_house", 14.0, 4.0, -63.0)          # facade toward the end view
+    sprig_hedge("x02_hedge_b", (-14.0, 9.5), (2.0, 9.5), height=1.7, depth=0.8, density=120, seed=2021)
+    sprig_hedge("x02_bg_back", (-30.0, 26.0), (30.0, 26.0), height=4.0, depth=1.5, density=60, seed=2022)
+    sprig_hedge("x02_bg_right", (15.5, -22.0), (15.5, 24.0), height=3.2, depth=1.2, density=70, seed=2023)
+    neighbourhood(fences=[((-12.0, -14.0), (-12.0, 9.0))], trees=[], houses=[])
+    try:
+        fir = import_ph_model("fir_sapling_medium", loc=(0, 0, -200))      # 3 young firs (7-9 m) per instance
+        rr = np.random.default_rng(202)
+        for k in range(16):
+            a_ = 2 * math.pi * (k + rr.uniform(-0.3, 0.3)) / 16; r_ = rr.uniform(24.0, 32.0)
+            px, py = r_ * math.cos(a_), r_ * math.sin(a_)
+            if py < -6.0 and px < 6.0:
+                continue                                               # behind the cameras
+            if math.hypot(px - 26.0, py - 10.0) < 9.0:
+                continue                                               # not right behind the house roof in the end view
+            instance(fir, (px, py, -0.1), rot=(0, 0, rr.uniform(0, 6.28)), scale=rr.uniform(1.0, 1.45))
+        tr = import_ph_model("island_tree_02", loc=(0, 0, -100))
+        x02_bare_trees(tr, [(3.8, 7.0, 1.15, 2.6), (8.5, 2.0, 1.05, 0.4), (-7.5, 6.5, 1.15, 2.1), (11.0, -3.5, 0.95, 4.0), (-4.0, 15.0, 1.2, 1.2),
+                            (14.0, 9.0, 1.1, 5.1), (-13.0, -2.0, 1.0, 3.3)])
+    except Exception as e:
+        print("WARN trees X02", e)
+    T_ = (90.0, 90.4, -90.4, -90.0)
+    for k, (x0, x1, y0, y1, dn) in enumerate(((-7.0, 5.0, -10.0, -3.4, 2400.0), (-7.0, 7.0, -3.4, 4.0, 1800.0), (-9.0, 11.0, 4.0, 9.4, 900.0))):
+        bl = lawn_blades_v(x0, x1, y0, y1, dn, 2001 + k, T_, daisies=0.0)
+        for m in bl.data.materials:                                    # dormant blades: duller, a touch of straw
+            bb = m.node_tree.nodes["Principled BSDF"]; c = bb.inputs["Base Color"].default_value
+            g = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+            bb.inputs["Base Color"].default_value = (g + 0.62 * (c[0] - g) + 0.012, g + 0.62 * (c[1] - g), g + 0.62 * (c[2] - g) - 0.004, 1.0)
+    gf = area("x02_fill", (-6.0, -8.0, 3.5), (0.0, 0.0, 1.5), 110, 3.0, srgb(232, 238, 248)); gf.visible_glossy = False
+    S.frame_start, S.frame_end = 1, X02_END
+    a_ = max(1, A.start - 2); b_ = min(X02_END, A.end + 2)
+    XLIN.update(x02_animate(a_, b_))
+    sh = X02_SHOTS
+    path = (hermite_path(sh[0], 75) + hermite_path(sh[1], 165)[75:] + hermite_path(sh[2], 270)[165:]
+            + flight_path(sh[3], X02_END, floor=0.12, sigma=10.0, ease_out=40, mono=True)[270:])
+    baked_camera(path, fstop=2.8, cuts=X02_CUTS)
+    cam = S.camera
+    for f, fs in ((1, 2.8), (75, 2.8), (76, 4.0), (165, 4.0), (166, 2.8), (270, 2.8), (271, 4.0), (360, 6.3), (450, 8.0)):
+        cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
+    S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.35
+
+
+XSHOTS["X02"] = shot_X02; XEXPO["X02"] = 0.15; XBAKED.add("X02"); XCUTS["X02"] = X02_CUTS
