@@ -754,11 +754,11 @@ X06_T = dict(stopa0=-4, stopa_step=6, stopa_dur=10, anch=(30, 52), post0=50, pos
              mocow0=218, mocow_step=1.6, mocow_dur=14, side_scr=(262, 286), raft0=282, raft_step=5.0, raft_dur=18,
              up_scr=(346, 372))
 X06_LIFT, X06_JOIN = 0.55, 0.80
-X06_WP = [
-    (1,   (-2.55, -4.05, 0.50), (-1.70, -2.95, 0.12), 35.0),    # hook: low close on footing C1, Stopa C1 already falling into frame
-    (45,  (-2.90, -4.60, 0.90), (-1.50, -2.60, 0.50), 30.0),    #   Stopa C2-C4 land behind, rise as the first post drops
-    (120, (-5.00, -6.90, 2.40), (0.00, 0.00, 1.10), 26.0),     # pull back to the slider start
-    (450, (-5.20, -8.40, 3.40), (0.20, 0.30, 0.40), 24.0),     # slow timelapse slide + rise: the rafter grid reads at the end, soft stop
+X06_WP = [     # 24.12: the camera stays on ONE side of the C1-C3 diagonal (no rear post hidden behind a front one: min 103 px apart)
+    (1,   (-2.20, -4.30, 0.50), (-1.70, -2.95, 0.12), 35.0),    # hook: low close on footing C1, Stopa C1 already falling into frame
+    (45,  (-2.50, -5.00, 0.90), (-1.40, -2.50, 0.50), 30.0),    #   Stopa C2-C4 land behind, rise as the first post drops
+    (120, (-3.40, -7.60, 2.30), (0.10, 0.00, 1.00), 26.0),     # pull back to the slider start
+    (450, (-2.50, -9.50, 3.20), (1.00, 0.50, 0.00), 28.0),     # slow timelapse slide right + rise: all four posts, the rafter grid and the chairs read, x 100-920
 ]
 
 
@@ -839,6 +839,54 @@ def x06_animate(f0, f1):
     return [o.name for o in objs.values()] + [o.name for o in scr.values()]
 
 
+X06_FURN = 370        # 24.12: two slatted larch garden chairs + a low side table settle under the finished pergola (timelapse end)
+
+
+def x06_furniture():
+    """-> list of (object, arrival frame). Props only (no RIVON parts). Every board has its fibres along its long axis
+    (wood() runs the grain along object Z: horizontal boards are built Z-long and tipped over)."""
+    lar = wood("larch_chair_x06", OAK, seed=0.47, rough_side=0.6, heart_r=0.0, checks=False, end_dust=False)
+    out = []
+    def part(nm, size, loc, rot, cx, cy, yaw, fa):
+        c, s_ = math.cos(yaw), math.sin(yaw)
+        wx, wy = cx + c * loc[0] - s_ * loc[1], cy + s_ * loc[0] + c * loc[1]
+        o = rbox(nm, size, (wx, wy, loc[2]), lar, bevel=0.004, rot=(rot[0], rot[1], rot[2] + yaw)); out.append((o, fa))
+    def chair(nm, cx, cy, yaw, fa):
+        H = math.pi / 2
+        for sx in (-1, 1):
+            part(f"{nm}_fleg{sx}", (0.045, 0.045, 0.64), (sx * 0.27, -0.24, 0.32), (0, 0, 0), cx, cy, yaw, fa)     # front legs carry the arms
+            part(f"{nm}_rleg{sx}", (0.045, 0.045, 0.86), (sx * 0.27, 0.24, 0.43), (0, 0, 0), cx, cy, yaw, fa)      # rear legs carry the back
+            part(f"{nm}_arm{sx}", (0.07, 0.025, 0.60), (sx * 0.27, -0.01, 0.6525), (H, 0, 0), cx, cy, yaw, fa)
+            part(f"{nm}_rail{sx}", (0.05, 0.025, 0.50), (sx * 0.27, 0.0, 0.40), (H, 0, 0), cx, cy, yaw, fa)
+        for k in range(5):
+            part(f"{nm}_seat{k}", (0.085, 0.022, 0.52), (-0.22 + k * 0.11, 0.0, 0.424), (H, 0, 0), cx, cy, yaw, fa)
+        for k in range(3):
+            part(f"{nm}_back{k}", (0.075, 0.022, 0.50), (0.0, 0.245, 0.56 + k * 0.10), (0, H, 0), cx, cy, yaw, fa)
+    chair("x06_chair_a", 0.05, 0.15, math.radians(59.5), X06_FURN)      # side by side across the table, both read in profile from the end camera
+    chair("x06_chair_b", 1.15, -0.55, math.radians(-120.5), X06_FURN + 5)
+    ft = X06_FURN + 9; tx, ty = 0.60, -0.20
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            part(f"x06_tbl_leg{sx}{sy}", (0.04, 0.04, 0.42), (sx * 0.21, sy * 0.21, 0.21), (0, 0, 0), tx, ty, 0.3, ft)
+    for sy in (-1, 1):                                                           # battens under the top boards
+        part(f"x06_tbl_bat{sy}", (0.04, 0.04, 0.50), (0.0, sy * 0.21, 0.40), (0, math.pi / 2, 0), tx, ty, 0.3, ft)
+    for k in range(5):
+        part(f"x06_tbl_top{k}", (0.09, 0.022, 0.52), (-0.21 + k * 0.105, 0.0, 0.431), (math.pi / 2, 0, 0), tx, ty, 0.3, ft)
+    return out
+
+
+def x06_furniture_animate(items, f0, f1, drop=0.55, dur=12):
+    e = _x16_e; names = []
+    for o, fa in items:
+        z0 = o.location.z
+        for f in range(f0, f1 + 1):
+            o.location.z = z0 + drop * (1 - e(f, (fa, fa + dur))); o.keyframe_insert("location", frame=f)
+            vis = f >= fa; o.hide_render = not vis; o.keyframe_insert("hide_render", frame=f)
+            o.hide_viewport = not vis; o.keyframe_insert("hide_viewport", frame=f)
+        names.append(o.name)
+    return names
+
+
 def shot_X06():
     sn = day_sun(4.6, 32.0, 205.0, sky_strength=0.14, col=(255, 230, 200))
     for f, az in ((1, 205.0), (X06_END, 300.0)):                      # timelapse: the sun sweeps ~95 deg in 15 s
@@ -884,6 +932,7 @@ def shot_X06():
     S.frame_start, S.frame_end = 1, X06_END
     a_ = max(1, A.start - 2); b_ = min(X06_END, A.end + 2)
     XLIN.update(x06_animate(a_, b_))
+    XLIN.update(x06_furniture_animate(x06_furniture(), a_, b_))
     baked_camera(flight_path(X06_WP, X06_END, floor=0.15, sigma=8.0, ease_out=40, mono=True), fstop=8.0)
     S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.4
 
