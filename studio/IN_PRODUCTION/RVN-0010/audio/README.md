@@ -5,3 +5,4 @@
 - Фон: `ambience_bed.py --no-birds --crickets-db -22 --wind-db -27 --seed 10 --dur 17.5` (Moodist crickets + wind-in-trees).
 - Микс: `build_mix.py --voice voice_v1s2_v2s2.wav --voice-delay 0.40 --signature S1(−4 dB) --sig-at 15.67 --dur 17.5 --sfx bed.wav --sfx-db -5.0 --tp -2.0` → `mix.wav`: ebur128 −14,0 LUFS, пик −2,0 dBFS; фон без голоса (13,6–15,5 с) −19,6 LUFS.
 - Звук на слух не оценивался (только измерения и транскрипция).
+- 24.12 23:40 (pre-final r1 P1-4): в голос вставлено 0,30 с тишины на стыке «czarno. | A kolacja» (переход через ноль, voice 10,97 с) → пауза ≈0,5 с; субтитр 5 теперь 11,68–13,62. Новый `mix.wav`: −14,0 LUFS, пик −2,0.

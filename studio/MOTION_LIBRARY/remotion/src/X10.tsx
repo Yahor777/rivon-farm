@@ -8,7 +8,7 @@ import "@fontsource/manrope/600.css";
 import "@fontsource/manrope/latin-ext-600.css";
 
 export const X10_TOTAL = 525;
-// voice v1_s2 + v2_s2 (VoxCPM2 v3), starts 0.40 s; word times from faster-whisper (large-v3-turbo) on the mastered voice
+// voice v1_s2 + v2_s2 (VoxCPM2 v3), +0.30 s pause before «A kolacja» (pre-final r1 P1-4), starts 0.40 s; word times from faster-whisper (large-v3-turbo) on the mastered voice
 export const X10_CFG = {
   logo: 465,
   captions: [
@@ -16,7 +16,7 @@ export const X10_CFG = {
     { text: "Nad nim drewniane krokwie,", start: 3.58, end: 5.14 },
     { text: "a w narożnikach\nłączniki Trojak 3D.", start: 5.30, end: 7.42 },
     { text: "Stal ocynkowana ogniowo,\nmalowana proszkowo na czarno.", start: 7.78, end: 11.28 },
-    { text: "A kolacja przeciąga się\ndo późna.", start: 11.38, end: 13.32 },
+    { text: "A kolacja przeciąga się\ndo późna.", start: 11.68, end: 13.62 },
   ],
 };
 const FADE = Easing.bezier(0.45, 0, 0.2, 1);
@@ -38,7 +38,7 @@ const Caption: React.FC<{ text: string; dur: number }> = ({ text, dur }) => {
   const o = Math.min(k(f, [0, 6], [0, 1]), k(f, [dur - 9, dur], [1, 0]));
   return (
     <>
-      <div style={{ position: "absolute", left: 60, top: 1200, width: 960, height: 240, opacity: o * 0.85, background: "radial-gradient(ellipse 50% 50% at 50% 50%, rgba(11,12,13,.40), rgba(11,12,13,0) 100%)" }} />
+      <div style={{ position: "absolute", left: 60, top: 1200, width: 960, height: 240, opacity: o * 0.85, background: "radial-gradient(ellipse 50% 50% at 50% 50%, rgba(11,12,13,.56), rgba(11,12,13,0) 100%)" }} />
       <div style={{ position: "absolute", top: 1258, left: 100, width: 880, textAlign: "center", fontFamily: FONT, fontWeight: 600, fontSize: 44, lineHeight: 1.25,
         color: "white", whiteSpace: "pre-line", letterSpacing: "-0.01em", textShadow: "0 2px 16px rgba(0,0,0,.55), 0 0 2px rgba(0,0,0,.35)", opacity: o,
         translate: `0px ${k(f, [0, 8], [10, 0])}px`, filter: `blur(${(1 - Math.min(1, k(f, [0, 6], [0, 1]))) * 6}px)` }}>

@@ -1224,16 +1224,16 @@ X10_END = 525
 X10_WP = [
     (1,   (0.00, -1.62, 1.14), (0.00, 1.30, 0.86), 32.0),       # hook: over the near end of the laid table, bulbs switch on
     (80,  (-0.18, -2.25, 1.42), (-0.20, 1.10, 1.70), 30.0),     #   tilt up to the garlands under the rafters
-    (140, (-0.62, -3.15, 1.80), (-1.35, -1.40, 2.40), 34.0),    # out under the front end beam: Mocowanie belek 2 on the inner face of beam L
-    (205, (-2.30, -4.10, 2.15), (-1.70, -2.98, 2.36), 42.0),    # full f200: less empty sky above the Trojak    # arc left in front of C1: Trojak 3D (logo face) against the lit rafters
-    (250, (-2.40, -4.16, 1.75), (-1.70, -2.97, 1.90), 42.0),
-    (310, (-2.50, -4.26, 0.55), (-1.70, -2.97, 0.12), 38.0),    # down the post: Stopa on its footing, lit deck/table behind
-    (345, (-2.45, -4.55, 0.62), (-1.55, -2.60, 0.30), 36.0),
+    (140, (-0.62, -3.15, 1.80), (-1.15, -1.40, 2.40), 34.0),    # out under the front end beam: Mocowanie belek 2 on the inner face of beam L
+    (205, (-2.28, -4.09, 2.15), (-1.70, -2.98, 2.36), 42.0),    # full f200: less empty sky above the Trojak    # arc left in front of C1: Trojak 3D (logo face) against the lit rafters
+    (250, (-2.44, -4.20, 1.72), (-1.70, -2.97, 1.86), 42.0),
+    (310, (-2.54, -4.36, 0.85), (-1.70, -2.95, 0.36), 38.0),    # pre-final r1 P0-1/P0-5: no bounce, Stopa above the caption zone    # down the post: Stopa on its footing, lit deck/table behind
+    (350, (-2.56, -4.90, 0.55), (-1.55, -2.55, 0.05), 36.0),
     (430, (-1.45, -6.00, 1.20), (-0.40, 0.00, 0.95), 31.0),     # diagonal pull-back onto the table axis
-    (500, (-0.04, -7.15, 1.84), (0.00, 0.60, 1.26), 30.0),      # hero: the whole lit pergola, house door at the end of the table
-    (525, (0.00, -7.20, 1.85), (0.00, 0.60, 1.25), 30.0),
+    (500, (-0.04, -7.15, 1.84), (0.00, 0.60, 1.60), 30.0),      # P1-3: deck edge >= 80 px above the descriptor      # hero: the whole lit pergola, house door at the end of the table
+    (525, (0.00, -7.20, 1.85), (0.00, 0.60, 1.60), 30.0),
 ]
-X10_BULB = dict(on=(4, 12), strength=26.0, watt=4.0)
+X10_BULB = dict(on=(4, 12), strength=17.0, watt=4.0)
 
 
 def lathe(name, prof, loc, mat, seg=40, smooth=True):
@@ -1335,7 +1335,7 @@ def x10_garlands():
             p_.co = (q[0], q[1], q[2], 1.0)
         cu.materials.append(cord); ob = bpy.data.objects.new(nm, cu); FL.link(ob, COL); return ob
     k = 0; rng = np.random.default_rng(1010)
-    for si, x in enumerate((-1.15, -0.40, 0.40, 1.15)):     # full f500: a string at x = 0 stacked its bulbs on the camera axis
+    for si, x in enumerate((-1.15, -0.58, 0.58, 1.15)):     # full f500: a string at x = 0 stacked its bulbs on the camera axis
         pts = []
         # wrap around RAFTER_0 (45 x 95 section, y -2.4225..-2.3775, z 2.502..2.597)
         y0 = ry[0]
@@ -1367,7 +1367,6 @@ def x10_garlands():
         wire(f"x10_string_{si}", pts)
     # feed: from the right string's end along the top of RAFTER_10 is avoided (Mocowanie at the rafter end) - the cable
     # drops from the wrap at x = +0.95 down the deck side of RAFTER_10 to the deck and runs off under the far end
-    wire("x10_feed", [(1.155, ry[10] - 0.028, 2.50), (1.16, ry[10] - 0.03, 1.2), (1.165, ry[10] - 0.03, 0.06), (1.18, ry[10] + 0.2, 0.048), (1.2, 2.79, 0.048)])
     return k
 
 
@@ -1429,7 +1428,7 @@ def x10_lantern(nm, p, scale=1.0, light=1.2):
     lathe(nm + "_glass", [(0.060 * s, 0.018 * s), (0.060 * s, 0.170 * s), (0.057 * s, 0.170 * s), (0.057 * s, 0.020 * s)], (x, y, z), table_glass_mat(), seg=40)
     lathe(nm + "_ring", [(0.064 * s, 0.168 * s), (0.064 * s, 0.180 * s), (0.055 * s, 0.180 * s), (0.055 * s, 0.168 * s), (0.064 * s, 0.168 * s)], (x, y, z), wd, seg=40)
     FL.cyl(nm + "_candle", 0.026 * s, 0.075 * s, (x, y, z + 0.018 * s + 0.0375 * s), wax, COL, seg=28)
-    fl = FL.sphere(nm + "_flame", 0.0055 * s, (x, y, z + 0.018 * s + 0.075 * s + 0.013 * s), emission(nm + "_flm", srgb(255, 170, 80), 30.0), COL, seg=12, scale=(1, 1, 2.3))
+    fl = FL.sphere(nm + "_flame", 0.0055 * s, (x, y, z + 0.018 * s + 0.075 * s + 0.013 * s), emission(nm + "_flm", srgb(255, 170, 80), 16.0), COL, seg=12, scale=(1, 1, 2.3))
     fl.visible_diffuse = False; fl.visible_shadow = False
     L = bpy.data.lights.new(nm + "_pt", "POINT"); L.energy = light; L.color = srgb(255, 168, 86); L.shadow_soft_size = 0.008
     lo = bpy.data.objects.new(nm + "_pt", L); lo.location = (x, y, z + 0.018 * s + 0.075 * s + 0.016 * s); FL.link(lo, COL)
@@ -1449,14 +1448,14 @@ def x10_deck():
         beam(f"x10_rimx_{sx}", Y1 - Y0, (sx * (X1 - rim / 2), 0.0, -0.008), dk, rot=(math.radians(90), 0, 0), w=rim, h=0.106, r=0.002)
     for sy in (-1, 1):
         beam(f"x10_rimy_{sy}", X1 - X0 - 2 * rim, (0.0, sy * (Y1 - rim / 2), -0.008), dk, rot=(0, math.radians(90), 0), w=rim, h=0.106, r=0.002)
-    gr = pbr("x10_gravel", "gravel_floor_02", scale=1.4, tint=srgb(210, 204, 194), val=1.4, sat=0.4, bump=0.7)
-    rbox("x10_gravel", (4.6, 7.4, 0.05), (0.0, 0.0, -0.040), gr, bevel=0.01)
+    gr = pbr("x10_gravel", "gravel_floor_02", scale=0.8, tint=srgb(200, 196, 188), val=1.0, sat=0.4, bump=1.6)     # P1-5: visible stones, darker than the footings
+    rbox("x10_gravel", (4.6, 7.4, 0.05), (0.0, 0.0, -0.075), gr, bevel=0.01)     # top -0.05: footings show 5 cm of concrete side (full f310: read as a dark plate)
     edge = pbr("x10_edge", "concrete_floor_worn_001", scale=0.7, tint=srgb(200, 196, 188), val=1.4, sat=0.4, bump=0.5)
     for sx in (-1, 1):
         rbox(f"x10_edgex_{sx}", (0.06, 7.46, 0.08), (sx * 2.33, 0.0, -0.045), edge, bevel=0.006)
     for sy in (-1, 1):
         rbox(f"x10_edgey_{sy}", (4.60, 0.06, 0.08), (0.0, sy * 3.73, -0.045), edge, bevel=0.006)
-    con = pbr("x10_footing", "concrete_floor_worn_001", scale=0.6, tint=srgb(206, 202, 194), val=2.3, sat=0.5, bump=0.8)
+    con = pbr("x10_footing", "concrete_floor_worn_001", scale=0.6, tint=srgb(214, 210, 202), val=3.2, sat=0.45, bump=0.8)
     for k, (x, y) in enumerate(((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95))):
         rbox(f"x10_foot{k}", (0.40, 0.40, 0.30), (x, y, -0.150), con, bevel=0.012)
 
@@ -1470,7 +1469,7 @@ def shot_X10():
     x10_table()
     nb = x10_garlands()
     print("X10 bulbs", nb)
-    polish_house("x10_house", 0.0, 21.0, 0.0, W=11.0, D=9.0, H=5.6, pitch=32.0,
+    polish_house("x10_house", 0.0, 21.0, 0.0, W=11.0, D=9.0, H=5.2, pitch=15.0,     # P0-2: ridge below the sight line over the front beam
                  openings=[(-3.4, 3.30, 1.3, 1.40), (3.4, 3.30, 1.3, 1.40), (-3.6, 0.85, 1.4, 1.45)],
                  door=(0.0, 0.02, 3.0, 2.30), furnish=True, tint=(196, 192, 186), lit=2.2)
     sc_m = plain("x10_sconce", srgb(226, 222, 214), rough=0.5); sc_g = emission("x10_sconce_g", srgb(255, 186, 116), 14.0)
@@ -1482,8 +1481,8 @@ def shot_X10():
             Ls = bpy.data.lights.new(f"x10_scl_{sx}{dz}", "SPOT"); Ls.energy = 22; Ls.color = srgb(255, 186, 116); Ls.spot_size = math.radians(110); Ls.spot_blend = 0.8; Ls.shadow_soft_size = 0.03
             lo_ = bpy.data.objects.new(f"x10_scl_{sx}{dz}", Ls); lo_.location = (xx, yy - 0.08, zz); FL.link(lo_, COL)
             lo_.rotation_euler = (math.pi if dz > 0 else 0.0, 0, 0)
-    x10_lantern("x10_glan_c1", (-1.22, -3.32, -0.015), scale=1.6, light=5.0)    # gravel lantern at the front-left corner (warm on Stopa C1)
-    x10_lantern("x10_glan_c3", (2.05, 3.35, -0.015), scale=1.6, light=2.2)
+    x10_lantern("x10_glan_c1", (-0.98, -3.32, -0.05), scale=1.6, light=5.0)    # gravel lantern at the front-left corner (warm on Stopa C1)
+    x10_lantern("x10_glan_c3", (2.05, 3.35, -0.05), scale=1.6, light=2.2)
     sprig_hedge("x10_hedge_l", (-5.4, -12.0), (-5.4, 9.5), height=2.6, depth=1.0, density=110, seed=1001)
     sprig_hedge("x10_hedge_r", (5.6, -12.0), (5.6, 9.5), height=2.6, depth=1.0, density=110, seed=1002)
     sprig_hedge("x10_bg_back", (-30.0, 28.0), (30.0, 28.0), height=4.2, depth=1.5, density=55, seed=1003)
@@ -1495,8 +1494,8 @@ def shot_X10():
         for k, (x, y, r) in enumerate(((-3.05, -1.55, 0.46), (2.85, -2.6, 0.42), (-2.9, 2.2, 0.50), (3.0, 3.2, 0.44), (-4.4, 6.8, 0.62), (4.5, 7.5, 0.6))):
             sprig_ball(f"x10_shrub_{k}", (x, y, 0.06), r, density=170, flowers=None, seed=1020 + k)     # PH shrub_02 left a stray child at the table (ray-cast f1)
         tr = import_ph_model("island_tree_02", loc=(0, 0, -150))
-        for k, (x, y, sc) in enumerate(((-8.8, 4.0, 1.30), (-9.6, 15.5, 1.20), (9.4, 16.5, 1.25), (8.8, 2.5, 1.10))):
-            instance(tr, (x, y, -0.07), rot=(0, 0, 0.9 + 1.7 * k), scale=sc)
+        for k, (x, y, sc) in enumerate(((-8.8, 4.0, 1.30), (-9.6, 15.5, 1.20), (9.4, 16.5, 1.25), (8.8, 2.5, 1.10), (-4.5, 31.0, 1.9), (3.5, 33.0, 2.0), (9.0, 30.5, 1.7))):
+            instance(tr, (x, y, -0.07), rot=(0, 0, 0.9 + 1.7 * k), scale=sc)          # P0-2: crowns behind the house, not a ring
     except Exception as e:
         print("WARN plants X10", e)
     T_ = (90.0, 90.4, -90.4, -90.0)
@@ -1505,8 +1504,10 @@ def shot_X10():
     lawn_blades_v(2.36, 5.2, -3.75, 9.0, 1000.0, 1013, T_)
     lawn_blades_v(-2.36, 2.36, 3.76, 9.0, 1000.0, 1014, T_)
     gf = area("x10_fill", (-1.5, -8.0, 4.0), (0.0, 0.0, 1.2), 14, 4.0, srgb(150, 170, 230)); gf.visible_glossy = False
+    area("x10_troj_key", (-1.00, -4.38, 2.82), (-1.72, -3.00, 2.45), 14, 0.8, srgb(255, 196, 140))      # P1-1: hidden warm key, mirror rule: face + logo read on Trojak C1
+    pf = area("x10_post_fill", (-2.9, -3.1, 1.3), (-1.75, -2.95, 1.6), 4, 0.6, srgb(255, 200, 150)); pf.visible_glossy = False   # -X face of post C1 vs the sleeve
     S.frame_start, S.frame_end = 1, X10_END
-    baked_camera(flight_path(X10_WP, X10_END, floor=0.12, sigma=10.0, ease_out=34, mono=True), fstop=2.8)
+    baked_camera(flight_path(X10_WP, X10_END, floor=0.12, sigma=10.0, ease_out=24, mono=True), fstop=2.8)
     cam = S.camera
     for f, fs in ((1, 2.8), (80, 3.2), (205, 4.0), (330, 4.0), (440, 5.0), (525, 5.6)):
         cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
@@ -1514,3 +1515,4 @@ def shot_X10():
 
 
 XSHOTS["X10"] = shot_X10; XEXPO["X10"] = 0.2; XBAKED.add("X10")
+XCYC = globals().get("XCYC", {}); XCYC["X10"] = dict(transparent_max_bounces=16, transmission_bounces=8, max_bounces=12, sample_clamp_indirect=4.0)   # P0-3: glass read black at 4 transparent bounces

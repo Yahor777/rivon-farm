@@ -2697,6 +2697,8 @@ S.cycles.transparent_max_bounces = 4; S.cycles.volume_bounces = 0
 S.cycles.caustics_reflective = False; S.cycles.caustics_refractive = False
 S.cycles.sample_clamp_indirect = 6.0; S.cycles.blur_glossy = 0.8
 S.render.use_persistent_data = True
+for _k, _v in globals().get("XCYC", {}).get(A.shot, {}).items():      # per-shot Cycles overrides (xmas_shots XCYC)
+    setattr(S.cycles, _k, _v)
 S.render.fps = 30
 S.render.resolution_x, S.render.resolution_y = A.w, A.h
 S.view_settings.view_transform = "AgX"
