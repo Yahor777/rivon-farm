@@ -16,7 +16,7 @@ export const X10_CFG = {
     { text: "Nad nim drewniane krokwie,", start: 3.58, end: 5.14 },
     { text: "a w narożnikach\nłączniki Trojak 3D.", start: 5.30, end: 7.42 },
     { text: "Stal ocynkowana ogniowo,\nmalowana proszkowo na czarno.", start: 7.78, end: 11.28 },
-    { text: "A kolacja przeciąga się\ndo późna.", start: 11.68, end: 13.62 },
+    { text: "A kolacja przeciąga się\ndo późna.", start: 11.54, end: 13.62 },
   ],
 };
 const FADE = Easing.bezier(0.45, 0, 0.2, 1);

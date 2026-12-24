@@ -1,6 +1,6 @@
 # Серия xmas — рабочее состояние для следующих запусков (обновляет каждый запуск)
 
-## Счёт: READY 5/14 (на 24.12 ~18:00 Варшава, конец запуска 13:41)
+## Счёт: READY 5/14 (на 24.12 ~23:30 Варшава, вечерний запуск 20:41; RVN-0010 на ферме)
 
 | Слот | ID | Название | Стадия | Где | Что дальше |
 |---|---|---|---|---|---|
@@ -9,7 +9,7 @@
 | ✅ | RVN-0016 | Rama pergoli składa się w powietrzu (Motion, 450 f) | **READY 90** | `READY/RVN-0016`, ветка `ready/RVN-0016` | на ноутбук не доставлен |
 | ✅ | RVN-0006 | Pergola od zera (Motion/таймлапс, 450 f) | **READY 91** (финал r1 86 → D1–D3 + врезка волны стропил; финал r2 91) | `READY/RVN-0006`, ветка `ready/RVN-0006` | на ноутбук не доставлен |
 | ✅ | RVN-0002 | Słup, dwie belki, Trojak 3D (Motion, 450 f) | **READY 90** (финал r1 89 REVIEW → звук D1: удар упора f146 −2 dB, притушки подложки; r2 90) | `READY/RVN-0002`, ветка `ready/RVN-0002` | на ноутбук не доставлен; «dalekie wrony» из поста убрано (не проверяемо на слух) |
-| 3 | RVN-0010 | Pergola na rodzinne kolacje (Projects, голос, 525 f) | SCRIPT (+ SCRIPT_APPROVED, polish_edit, voice_jobs_draft.json) | `IN_PRODUCTION/RVN-0010/` | голос VoxCPM2 (2 блока × 3 seed), сцена X10 в `xmas_shots.py` (вечер, гирлянды на krokwiach, стол без еды, настил, дом с освещённой дверью; без елей и без кольца island_tree), доски, превью, pre-final |
+| 3 | RVN-0010 | Pergola na rodzinne kolacje (Projects, голос, 525 f) | **FINAL_RENDER** (pre-final r1 NO-GO 76 → правки P0/P1 → ферма `studio/RVN-0010-X10`, 35 частей, старт 24.12 22:57) | `IN_PRODUCTION/RVN-0010/` (audio/mix.wav готов, package/post.md+sources.md, review_prefinal_r1.md) | следующий запуск: `AUTOMATION/assemble_x10.sh /home/claude/x10final` (нужен `studio-out/RVN-0010-X10`) → финальный QA (рецензент) → READY. Голос записан, перезаписывать не нужно |
 | — | RVN-0013 | Gdzie są łączniki w gotowej pergoli? | **REWORK** (79 → 82 → 87) | `IN_PRODUCTION/RVN-0013/qa_report_r3.md` | резерв |
 | 4+ | RVN-0003 / RVN-0022 (крыши), RVN-0012, RVN-0020/0004/NEW/0007 | | IDEA | | к 04.01 нужно ещё 9 (25.12–03.01, 10 дней): держать 2 ролика в работе одновременно; второй сейчас — следующий Motion без повторения сборки рамы (сборка рамы уже в 0006/0016/0002/0008 — рецензент снимает баллы за повтор хореографии) |
 
