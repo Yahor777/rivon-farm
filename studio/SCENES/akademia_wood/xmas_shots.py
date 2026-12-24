@@ -757,7 +757,8 @@ X06_LIFT, X06_JOIN = 0.55, 0.80
 X06_WP = [     # pre-final r1 (review_preview.md, p1.json): whole assembly incl. Trojak C2 + join inside x 95-935; rear posts never behind front ones
     (1,   (-2.20, -4.30, 0.50), (-1.70, -2.95, 0.12), 35.0),    # hook: low close on footing C1, Stopa C1 just above it
     (45,  (-2.50, -5.00, 0.90), (-1.40, -2.50, 0.50), 30.0),    #   Stopa C2-C4 land behind, rise as the first post drops
-    (110, (-3.90, -10.30, 2.30), (0.80, -1.20, 1.95), 23.5),    # wider and further left: the right half (C2 with the join) in frame from f110
+    (110, (-4.70, -9.90, 1.85), (0.60, -1.00, 1.60), 23.5),    # final QA r1 P2: lower + further left at f110, so the second half moves (crane up)
+    (300, (-3.35, -9.00, 2.95), (0.40, -0.60, 1.70), 26.0),    #   final QA r1 P2: lean in ~1.3 m during the Mocowanie / rafter wave (C1-C3 >= 158 px, C2 x <= 938)
     (450, (-3.10, -10.40, 3.60), (0.75, -0.20, 0.05), 29.0),    # slow slide right + rise: finished pergola, chairs, all four posts
 ]
 
@@ -940,7 +941,7 @@ def x06_wall_texture(m):
         return
     src = b.inputs["Base Color"].links[0].from_socket
     tc = N.new("ShaderNodeTexCoord"); cur = src
-    for sc, lo, hi in ((2.5, 0.94, 1.06), (0.8, 0.97, 1.03)):
+    for sc, lo, hi in ((2.5, 0.88, 1.12), (0.8, 0.94, 1.06), (6.0, 0.96, 1.04)):   # final QA r1 D2: sigma >= 3
         nz = N.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = sc; nz.inputs["Detail"].default_value = 3.0
         Lk(tc.outputs["Object"], nz.inputs["Vector"])
         mr = N.new("ShaderNodeMapRange"); mr.inputs["From Min"].default_value = 0.35; mr.inputs["From Max"].default_value = 0.65
@@ -998,9 +999,16 @@ def shot_X06():
     lawn_blades_v(-9.0, 6.0, -12.0, -3.4, 2600.0, 601, T_, daisies=0.6)
     lawn_blades_v(-9.0, 7.0, -3.4, 4.0, 2000.0, 602, T_, daisies=0.3)
     lawn_blades_v(-9.0, 9.0, 4.0, 14.0, 900.0, 603, T_)
+    lawn_blades_v(7.0, 13.8, -3.4, 4.0, 700.0, 604, T_)      # final QA r1 D3: no smooth pale plane right of the blades up to the fence
+    lawn_blades_v(9.0, 13.8, 4.0, 14.0, 500.0, 605, T_)
     # control r1 (A): two low shrubs in the lower right of the end frame (not in the logo zone, 2.6 m+ off the camera path)
-    sprig_ball("x06_shrub_a", (-0.25, -7.00, 0.22), 0.45, density=150, flowers=None, seed=631, squash=0.75)
-    sprig_ball("x06_shrub_b", (0.35, -6.55, 0.18), 0.35, density=150, flowers=None, seed=632, squash=0.75)
+    # final QA r1 D1: denser sprigs, the smooth core is not seen by the camera / in reflections, moved below the descriptor
+    sprig_ball("x06_shrub_a", (-0.80, -7.20, 0.22), 0.45, density=420, flowers=None, seed=631, squash=0.75)
+    sprig_ball("x06_shrub_b", (-1.30, -7.75, 0.18), 0.35, density=420, flowers=None, seed=632, squash=0.75)
+    for nm in ("x06_shrub_a", "x06_shrub_b"):
+        co = bpy.data.objects.get(nm)
+        if co is not None:
+            co.visible_camera = False; co.visible_glossy = False
     gf = area("x06_fill", (-6.0, -8.0, 3.5), (0.0, 0.0, 1.3), 110, 3.0, srgb(236, 240, 248)); gf.visible_glossy = False
     S.frame_start, S.frame_end = 1, X06_END
     a_ = max(1, A.start - 2); b_ = min(X06_END, A.end + 2)
