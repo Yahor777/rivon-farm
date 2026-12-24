@@ -930,6 +930,26 @@ def x06_furniture_animate(items, f0, f1, drop=0.55, dur=12):
     return names
 
 
+def x06_wall_texture(m):
+    """Base Color x two Object-space noises (2.5 -> 0.94-1.06, 0.8 -> 0.97-1.03): the wall stops reading as flat plastic."""
+    if m is None:
+        return
+    nt = m.node_tree; N = nt.nodes; Lk = nt.links.new
+    b = next((n for n in N if n.type == "BSDF_PRINCIPLED"), None)
+    if b is None or not b.inputs["Base Color"].links:
+        return
+    src = b.inputs["Base Color"].links[0].from_socket
+    tc = N.new("ShaderNodeTexCoord"); cur = src
+    for sc, lo, hi in ((2.5, 0.94, 1.06), (0.8, 0.97, 1.03)):
+        nz = N.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = sc; nz.inputs["Detail"].default_value = 3.0
+        Lk(tc.outputs["Object"], nz.inputs["Vector"])
+        mr = N.new("ShaderNodeMapRange"); mr.inputs["From Min"].default_value = 0.35; mr.inputs["From Max"].default_value = 0.65
+        mr.inputs["To Min"].default_value = lo; mr.inputs["To Max"].default_value = hi; Lk(nz.outputs["Fac"], mr.inputs["Value"])
+        mx = N.new("ShaderNodeMix"); mx.data_type = "RGBA"; mx.blend_type = "MULTIPLY"; mx.inputs[0].default_value = 1.0
+        Lk(cur, mx.inputs[6]); Lk(mr.outputs[0], mx.inputs[7]); cur = mx.outputs[2]
+    Lk(cur, b.inputs["Base Color"])
+
+
 def shot_X06():
     sn = day_sun(4.6, 32.0, 205.0, sky_strength=0.14, col=(255, 230, 200))
     sky = [n for n in S.world.node_tree.nodes if n.type == "TEX_SKY"]
@@ -955,6 +975,7 @@ def shot_X06():
                   W=12.0, D=9.0, H=5.8, pitch=38.0,
                  openings=[(-3.6, 0.9, 1.4, 1.4), (3.6, 0.9, 1.4, 1.4), (-3.6, 3.3, 1.3, 1.3), (0.0, 3.3, 1.3, 1.3), (3.6, 3.3, 1.3, 1.3)],
                  door=(0.0, 0.02, 1.1, 2.2), furnish=True, tint=(150, 102, 86))           # brick-red render (X13 white, X08 graphite, X16 sand)
+    x06_wall_texture(bpy.data.materials.get("x06_house_render"))      # control r1 (B): mid-scale render variation, X06 only
     neighbourhood(fences=[((14.0, -16.0), (14.0, 24.0))], trees=[], houses=[])
     sprig_hedge("x06_bg_left", (-15.0, -20.0), (-15.0, 26.0), height=3.2, depth=1.2, density=70, seed=613)
     sprig_hedge("x06_bg_back", (-30.0, 27.0), (30.0, 27.0), height=4.5, depth=1.5, density=60, seed=614)
@@ -977,6 +998,9 @@ def shot_X06():
     lawn_blades_v(-9.0, 6.0, -12.0, -3.4, 2600.0, 601, T_, daisies=0.6)
     lawn_blades_v(-9.0, 7.0, -3.4, 4.0, 2000.0, 602, T_, daisies=0.3)
     lawn_blades_v(-9.0, 9.0, 4.0, 14.0, 900.0, 603, T_)
+    # control r1 (A): two low shrubs in the lower right of the end frame (not in the logo zone, 2.6 m+ off the camera path)
+    sprig_ball("x06_shrub_a", (-0.25, -7.00, 0.22), 0.45, density=150, flowers=None, seed=631, squash=0.75)
+    sprig_ball("x06_shrub_b", (0.35, -6.55, 0.18), 0.35, density=150, flowers=None, seed=632, squash=0.75)
     gf = area("x06_fill", (-6.0, -8.0, 3.5), (0.0, 0.0, 1.3), 110, 3.0, srgb(236, 240, 248)); gf.visible_glossy = False
     S.frame_start, S.frame_end = 1, X06_END
     a_ = max(1, A.start - 2); b_ = min(X06_END, A.end + 2)

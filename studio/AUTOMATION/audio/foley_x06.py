@@ -98,7 +98,7 @@ def main():
     for k in range(4):
         fr = T["stopa0"] + T["stopa_step"] * k + T["stopa_dur"] - 1
         x = hpf(lp(S("impact_metal_medium_00%d" % (k % 5)), 5000), 150)
-        put(x, fr, -8 - 1.5 * k, pan=(-0.2, 0.25, 0.1, -0.1)[k])
+        put(x, fr, -8 - 1.5 * k - (6 if k in (1, 3) else 0), pan=(-0.2, 0.25, 0.1, -0.1)[k])      # C2/C4 land off-frame: -6 dB
         if k == 0:
             put(attack(x, -9), fr, 0)
     a_, b_ = T["anch"]
@@ -108,7 +108,7 @@ def main():
     for k in range(4):
         fr = T["post0"] + T["post_step"] * k + T["post_dur"] - 1
         x = hpf(lp(S("impact_wood_heavy_00%d" % ((k + 2) % 5)), 2800), 110)
-        put(x, fr, -7 - k, pan=(-0.25, 0.25, 0.15, -0.15)[k])
+        put(x, fr, -7 - k - (6 if k == 1 else 0), pan=(-0.25, 0.25, 0.15, -0.15)[k])      # post C2 lands off-frame: -6 dB
         put(hpf(S("impact_plate_light_00%d" % (k % 5)), 400), fr, -16 - k, pan=(-0.25, 0.25, 0.15, -0.15)[k])
     # Stopa side screws into the posts (after the posts are seated)
     a_, b_ = T["post_scr"]
