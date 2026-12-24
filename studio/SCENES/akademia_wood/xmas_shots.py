@@ -758,7 +758,7 @@ X06_WP = [     # 24.12: the camera stays on ONE side of the C1-C3 diagonal (no r
     (1,   (-2.20, -4.30, 0.50), (-1.70, -2.95, 0.12), 35.0),    # hook: low close on footing C1, Stopa C1 already falling into frame
     (45,  (-2.50, -5.00, 0.90), (-1.40, -2.50, 0.50), 30.0),    #   Stopa C2-C4 land behind, rise as the first post drops
     (120, (-3.40, -7.60, 2.30), (0.10, 0.00, 1.00), 26.0),     # pull back to the slider start
-    (450, (-2.50, -9.50, 3.20), (1.00, 0.50, 0.00), 28.0),     # slow timelapse slide right + rise: all four posts, the rafter grid and the chairs read, x 100-920
+    (450, (-2.50, -9.50, 3.20), (1.00, 0.50, -0.50), 28.0),     # slow timelapse slide right + rise: all four posts, the rafter grid and the chairs read, x 100-920
 ]
 
 
