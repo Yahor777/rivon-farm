@@ -28,13 +28,16 @@ def main():
     a.add_argument("--moodist", required=True); a.add_argument("--dur", type=float, required=True); a.add_argument("--out", required=True)
     a.add_argument("--whoosh", action="append", default=[]); a.add_argument("--seed", type=int, default=13)
     a.add_argument("--birds-db", type=float, default=-20); a.add_argument("--wind-db", type=float, default=-26); a.add_argument("--whoosh-db", type=float, default=-18)
+    a.add_argument("--crickets-db", type=float, default=None, help="evening: Moodist crickets (RVN-0010)"); a.add_argument("--no-birds", action="store_true")
     o = a.parse_args()
     rng = np.random.default_rng(o.seed)
     n = int(o.dur * SR)
     snd = os.path.join(o.moodist, "public", "sounds")
     birds = load(os.path.join(snd, "animals", "birds.mp3"), o.dur, rng.uniform(5, 40), o.seed)
     wind = load(os.path.join(snd, "nature", "wind-in-trees.mp3"), o.dur, rng.uniform(5, 30), o.seed)
-    bed = birds * 10 ** (o.birds_db / 20) + wind * 10 ** (o.wind_db / 20)
+    bed = (0 if o.no_birds else birds * 10 ** (o.birds_db / 20)) + wind * 10 ** (o.wind_db / 20)
+    if o.crickets_db is not None:
+        bed = bed + load(os.path.join(snd, "animals", "crickets.mp3"), o.dur, rng.uniform(3, 30), o.seed) * 10 ** (o.crickets_db / 20)
     import sfx_wood
     w = np.zeros(n)
     for spec in o.whoosh:

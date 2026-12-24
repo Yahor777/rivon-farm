@@ -1225,15 +1225,15 @@ X10_WP = [
     (1,   (0.00, -1.62, 1.14), (0.00, 1.30, 0.86), 32.0),       # hook: over the near end of the laid table, bulbs switch on
     (80,  (-0.18, -2.25, 1.42), (-0.20, 1.10, 1.70), 30.0),     #   tilt up to the garlands under the rafters
     (140, (-0.62, -3.15, 1.80), (-1.35, -1.40, 2.40), 34.0),    # out under the front end beam: Mocowanie belek 2 on the inner face of beam L
-    (205, (-2.30, -4.10, 2.15), (-1.70, -2.98, 2.50), 42.0),    # arc left in front of C1: Trojak 3D (logo face) against the lit rafters
-    (250, (-2.40, -4.16, 1.75), (-1.70, -2.97, 2.00), 42.0),
+    (205, (-2.30, -4.10, 2.15), (-1.70, -2.98, 2.36), 42.0),    # full f200: less empty sky above the Trojak    # arc left in front of C1: Trojak 3D (logo face) against the lit rafters
+    (250, (-2.40, -4.16, 1.75), (-1.70, -2.97, 1.90), 42.0),
     (310, (-2.50, -4.26, 0.55), (-1.70, -2.97, 0.12), 38.0),    # down the post: Stopa on its footing, lit deck/table behind
     (345, (-2.45, -4.55, 0.62), (-1.55, -2.60, 0.30), 36.0),
     (430, (-1.45, -6.00, 1.20), (-0.40, 0.00, 0.95), 31.0),     # diagonal pull-back onto the table axis
     (500, (-0.04, -7.15, 1.84), (0.00, 0.60, 1.26), 30.0),      # hero: the whole lit pergola, house door at the end of the table
     (525, (0.00, -7.20, 1.85), (0.00, 0.60, 1.25), 30.0),
 ]
-X10_BULB = dict(on=(4, 12), strength=26.0, watt=5.0)
+X10_BULB = dict(on=(4, 12), strength=26.0, watt=4.0)
 
 
 def lathe(name, prof, loc, mat, seg=40, smooth=True):
@@ -1262,10 +1262,10 @@ def table_glass_mat():
         return m
     m = bpy.data.materials.new("x10_glass"); m.use_nodes = True
     nt = m.node_tree; N = nt.nodes; N.clear()
-    out = N.new("ShaderNodeOutputMaterial"); tr = N.new("ShaderNodeBsdfTransparent"); tr.inputs[0].default_value = (0.94, 0.96, 0.95, 1)
+    out = N.new("ShaderNodeOutputMaterial"); tr = N.new("ShaderNodeBsdfTransparent"); tr.inputs[0].default_value = (0.98, 0.99, 0.985, 1)
     gl = N.new("ShaderNodeBsdfGlossy"); gl.inputs["Roughness"].default_value = 0.02
-    lw = N.new("ShaderNodeLayerWeight"); lw.inputs["Blend"].default_value = 0.18
-    mr = N.new("ShaderNodeMapRange"); mr.inputs[3].default_value = 0.10; mr.inputs[4].default_value = 0.9
+    lw = N.new("ShaderNodeLayerWeight"); lw.inputs["Blend"].default_value = 0.12
+    mr = N.new("ShaderNodeMapRange"); mr.inputs[3].default_value = 0.03; mr.inputs[4].default_value = 0.45   # full f1: glasses read as dark goblets -> more clear pass
     nt.links.new(lw.outputs["Fresnel"], mr.inputs[0])
     mx = N.new("ShaderNodeMixShader")
     nt.links.new(mr.outputs[0], mx.inputs[0]); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(gl.outputs[0], mx.inputs[2])
@@ -1335,7 +1335,7 @@ def x10_garlands():
             p_.co = (q[0], q[1], q[2], 1.0)
         cu.materials.append(cord); ob = bpy.data.objects.new(nm, cu); FL.link(ob, COL); return ob
     k = 0; rng = np.random.default_rng(1010)
-    for si, x in enumerate((-0.95, 0.0, 0.95)):
+    for si, x in enumerate((-1.15, -0.40, 0.40, 1.15)):     # full f500: a string at x = 0 stacked its bulbs on the camera axis
         pts = []
         # wrap around RAFTER_0 (45 x 95 section, y -2.4225..-2.3775, z 2.502..2.597)
         y0 = ry[0]
@@ -1367,7 +1367,7 @@ def x10_garlands():
         wire(f"x10_string_{si}", pts)
     # feed: from the right string's end along the top of RAFTER_10 is avoided (Mocowanie at the rafter end) - the cable
     # drops from the wrap at x = +0.95 down the deck side of RAFTER_10 to the deck and runs off under the far end
-    wire("x10_feed", [(0.955, ry[10] - 0.028, 2.50), (0.96, ry[10] - 0.03, 1.2), (0.965, ry[10] - 0.03, 0.06), (0.98, ry[10] + 0.2, 0.048), (1.0, 2.79, 0.048)])
+    wire("x10_feed", [(1.155, ry[10] - 0.028, 2.50), (1.16, ry[10] - 0.03, 1.2), (1.165, ry[10] - 0.03, 0.06), (1.18, ry[10] + 0.2, 0.048), (1.2, 2.79, 0.048)])
     return k
 
 
@@ -1470,29 +1470,30 @@ def shot_X10():
     x10_table()
     nb = x10_garlands()
     print("X10 bulbs", nb)
-    polish_house("x10_house", 0.0, 17.0, 0.0, W=11.0, D=9.0, H=5.6, pitch=32.0,
+    polish_house("x10_house", 0.0, 21.0, 0.0, W=11.0, D=9.0, H=5.6, pitch=32.0,
                  openings=[(-3.4, 3.30, 1.3, 1.40), (3.4, 3.30, 1.3, 1.40), (-3.6, 0.85, 1.4, 1.45)],
                  door=(0.0, 0.02, 3.0, 2.30), furnish=True, tint=(196, 192, 186), lit=2.2)
     sc_m = plain("x10_sconce", srgb(226, 222, 214), rough=0.5); sc_g = emission("x10_sconce_g", srgb(255, 186, 116), 14.0)
     for sx in (-1, 1):                                       # two warm wall lights beside the HS door: light pools on the render
-        xx, yy = sx * 2.05, 17.0 - 4.5 - 0.06
+        xx, yy = sx * 2.05, 21.0 - 4.5 - 0.06
         rbox(f"x10_sconce_{sx}", (0.12, 0.10, 0.22), (xx, yy, 2.45), sc_m, bevel=0.01)
         g_ = rbox(f"x10_sconce_g{sx}", (0.09, 0.02, 0.16), (xx, yy - 0.05, 2.45), sc_g, bevel=0.004); g_.visible_diffuse = False
         for zz, dz in ((2.33, -1), (2.57, 1)):
             Ls = bpy.data.lights.new(f"x10_scl_{sx}{dz}", "SPOT"); Ls.energy = 22; Ls.color = srgb(255, 186, 116); Ls.spot_size = math.radians(110); Ls.spot_blend = 0.8; Ls.shadow_soft_size = 0.03
             lo_ = bpy.data.objects.new(f"x10_scl_{sx}{dz}", Ls); lo_.location = (xx, yy - 0.08, zz); FL.link(lo_, COL)
             lo_.rotation_euler = (math.pi if dz > 0 else 0.0, 0, 0)
-    x10_lantern("x10_glan_c1", (-1.22, -3.32, -0.015), scale=1.6, light=2.2)    # gravel lantern at the front-left corner (warm on Stopa C1)
+    x10_lantern("x10_glan_c1", (-1.22, -3.32, -0.015), scale=1.6, light=5.0)    # gravel lantern at the front-left corner (warm on Stopa C1)
     x10_lantern("x10_glan_c3", (2.05, 3.35, -0.015), scale=1.6, light=2.2)
     sprig_hedge("x10_hedge_l", (-5.4, -12.0), (-5.4, 9.5), height=2.6, depth=1.0, density=110, seed=1001)
     sprig_hedge("x10_hedge_r", (5.6, -12.0), (5.6, 9.5), height=2.6, depth=1.0, density=110, seed=1002)
-    sprig_hedge("x10_bg_back", (-30.0, 24.0), (30.0, 24.0), height=4.2, depth=1.5, density=55, seed=1003)
+    sprig_hedge("x10_bg_back", (-30.0, 28.0), (30.0, 28.0), height=4.2, depth=1.5, density=55, seed=1003)
+    sprig_hedge("x10_hedge_bl", (-5.4, 10.0), (-1.7, 10.0), height=1.5, depth=0.8, density=120, seed=1006)     # garden room: low hedge with a gap on the axis
+    sprig_hedge("x10_hedge_br", (1.7, 10.0), (5.6, 10.0), height=1.5, depth=0.8, density=120, seed=1007)
     sprig_hedge("x10_bg_l", (-16.0, -14.0), (-16.0, 24.0), height=3.8, depth=1.4, density=55, seed=1004)
     sprig_hedge("x10_bg_r", (16.0, -14.0), (16.0, 24.0), height=3.8, depth=1.4, density=55, seed=1005)
     try:
-        for k, (pid, x, y, sc, rz) in enumerate((("shrub_02", -2.75, -3.05, 1.0, 0.4), ("shrub_04", 2.85, -2.6, 1.05, 2.1), ("shrub_02", -2.9, 2.2, 1.1, 1.3),
-                                               ("shrub_04", 3.0, 3.2, 0.95, 4.0), ("shrub_02", -4.4, 6.8, 1.3, 2.7), ("shrub_04", 4.5, 7.5, 1.25, 5.2))):
-            instance(import_ph_model(pid, loc=(0, 0, -100 - k)), (x, y, -0.06), rot=(0, 0, rz), scale=sc)
+        for k, (x, y, r) in enumerate(((-3.05, -1.55, 0.46), (2.85, -2.6, 0.42), (-2.9, 2.2, 0.50), (3.0, 3.2, 0.44), (-4.4, 6.8, 0.62), (4.5, 7.5, 0.6))):
+            sprig_ball(f"x10_shrub_{k}", (x, y, 0.06), r, density=170, flowers=None, seed=1020 + k)     # PH shrub_02 left a stray child at the table (ray-cast f1)
         tr = import_ph_model("island_tree_02", loc=(0, 0, -150))
         for k, (x, y, sc) in enumerate(((-8.8, 4.0, 1.30), (-9.6, 15.5, 1.20), (9.4, 16.5, 1.25), (8.8, 2.5, 1.10))):
             instance(tr, (x, y, -0.07), rot=(0, 0, 0.9 + 1.7 * k), scale=sc)
