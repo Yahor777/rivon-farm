@@ -749,16 +749,16 @@ XSHOTS["X16"] = shot_X16; XEXPO["X16"] = 0.1; XBAKED.add("X16")
 # from the front-left (X16: high 3/4 from the front-right). New garden: no terrace (pergola on the lawn over footings),
 # brick-red two-storey house behind, apple-tree ring, low box hedge, gravel path, wooden garden chairs at the end.
 X06_END = 450
-X06_T = dict(stopa0=-6, stopa_step=6, stopa_dur=14, anch=(30, 52), post0=50, post_step=9, post_dur=16,
+X06_T = dict(stopa0=-2, stopa_step=6, stopa_dur=12, anch=(18, 38), post0=36, post_step=9, post_dur=16, post_scr=(80, 96),   # pre-final r1: Stopa side screws AFTER the posts
              troj=(98, 128), ends=(124, 152), join=(148, 176), drop=(172, 204), troj_scr=(205, 226),
              mocow0=218, mocow_step=1.6, mocow_dur=14, side_scr=(262, 286), raft0=282, raft_step=5.0, raft_dur=18,
              up_scr=(346, 372))
 X06_LIFT, X06_JOIN = 0.55, 0.80
-X06_WP = [     # 24.12: the camera stays on ONE side of the C1-C3 diagonal (no rear post hidden behind a front one: min 103 px apart)
-    (1,   (-2.20, -4.30, 0.50), (-1.70, -2.95, 0.12), 35.0),    # hook: low close on footing C1, Stopa C1 already falling into frame
+X06_WP = [     # pre-final r1 (review_preview.md, p1.json): whole assembly incl. Trojak C2 + join inside x 95-935; rear posts never behind front ones
+    (1,   (-2.20, -4.30, 0.50), (-1.70, -2.95, 0.12), 35.0),    # hook: low close on footing C1, Stopa C1 just above it
     (45,  (-2.50, -5.00, 0.90), (-1.40, -2.50, 0.50), 30.0),    #   Stopa C2-C4 land behind, rise as the first post drops
-    (120, (-3.40, -7.60, 2.30), (0.10, 0.00, 1.00), 26.0),     # pull back to the slider start
-    (450, (-2.50, -9.50, 3.20), (1.00, 0.50, -0.50), 28.0),     # slow timelapse slide right + rise: all four posts, the rafter grid and the chairs read, x 100-920
+    (110, (-3.90, -10.30, 2.30), (0.80, -1.20, 1.95), 23.5),    # wider and further left: the right half (C2 with the join) in frame from f110
+    (450, (-3.10, -10.40, 3.60), (0.75, -0.20, 0.05), 29.0),    # slow slide right + rise: finished pergola, chairs, all four posts
 ]
 
 
@@ -767,7 +767,7 @@ def x06_offsets(f):
     T = X06_T; e = _x16_e; out = {}
     for k in range(4):
         a = T["stopa0"] + T["stopa_step"] * k
-        out[f"STOPA_C{k+1}"] = (0.0, 0.0, 0.9 * (1 - e(f, (a, a + T["stopa_dur"]))), f >= a)
+        out[f"STOPA_C{k+1}"] = (0.0, 0.0, 0.30 * (1 - e(f, (a, a + T["stopa_dur"]))), f >= a)      # pre-final r1: short drop (no 50 px smear in the hook)
         a = T["post0"] + T["post_step"] * k
         out[f"POST_C{k+1}"] = (0.0, 0.0, 2.2 * (1 - e(f, (a, a + T["post_dur"]))), f >= a)
     lift = X06_LIFT * (1 - e(f, T["drop"])); join = X06_JOIN * (1 - e(f, T["join"]))
@@ -794,18 +794,45 @@ def x06_offsets(f):
 
 
 def _x06_screw_window(L):
-    T = X06_T; g = {"anch": [], "troj": [], "side": [], "up": []}
+    T = X06_T; g = {"anch": [], "post": [], "troj": [], "side": [], "up": []}
     for i, fd in enumerate(L["fasteners"]):
         p = fd["part"]
-        k = "anch" if p.startswith("STOPA") else ("troj" if p.startswith("TROJAK") else ("up" if fd["axis_to_timber"][2] > 0.5 else "side"))
+        k = (("anch" if fd.get("kind") == "anchor" else "post") if p.startswith("STOPA")
+             else ("troj" if p.startswith("TROJAK") else ("up" if fd["axis_to_timber"][2] > 0.5 else "side")))
         g[k].append(i)
     win = {}
-    for k, ab in (("anch", T["anch"]), ("troj", T["troj_scr"]), ("side", T["side_scr"]), ("up", T["up_scr"])):
+    for k, ab in (("anch", T["anch"]), ("post", T["post_scr"]), ("troj", T["troj_scr"]), ("side", T["side_scr"]), ("up", T["up_scr"])):
         a, b = ab; ids = sorted(g[k]); dur = 6
         for j, i in enumerate(ids):
             s = a + dur + (b - a - dur) * (j / max(1, len(ids) - 1))
             win[i] = (s - dur, s, fd_axis(L, i))
     return win
+
+
+X06_FADE = 6          # pre-final r1: parts fade in over 6 frames instead of popping in (object colour alpha -> shader)
+_X06_ALPHA_MATS = set()
+
+
+def x06_alpha_material(o):
+    """Wrap every material of o: Mix(Transparent, original) by Object Info Alpha. Alpha 1 = unchanged look."""
+    for sl in o.material_slots:
+        m = sl.material
+        if m is None or m.name in _X06_ALPHA_MATS or not m.use_nodes:
+            continue
+        nt = m.node_tree; N = nt.nodes
+        outs = [n for n in N if n.type == "OUTPUT_MATERIAL" and n.is_active_output] or [n for n in N if n.type == "OUTPUT_MATERIAL"]
+        if not outs or not outs[0].inputs["Surface"].links:
+            continue
+        out = outs[0]; src = out.inputs["Surface"].links[0].from_socket
+        oi = N.new("ShaderNodeObjectInfo"); tr = N.new("ShaderNodeBsdfTransparent"); mx = N.new("ShaderNodeMixShader")
+        nt.links.new(oi.outputs["Alpha"], mx.inputs[0]); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(src, mx.inputs[2])
+        nt.links.new(mx.outputs[0], out.inputs["Surface"])
+        _X06_ALPHA_MATS.add(m.name)
+
+
+def x06_key_alpha(o, f, a0, fade=True):
+    al = 1.0 if not fade else max(0.0, min(1.0, (f - a0 + 1) / float(X06_FADE)))
+    o.color = (1.0, 1.0, 1.0, al); o.keyframe_insert("color", frame=f)
 
 
 def x06_animate(f0, f1):
@@ -819,6 +846,17 @@ def x06_animate(f0, f1):
     scr = {i: bpy.data.objects[f"SCREW_{i:03d}"] for i in swin}
     S0 = {i: o.matrix_world.copy() for i, o in scr.items()}
     keyed = set()
+    first = {}                                                     # first visible frame of every part (analytic: independent of f0)
+    for f in range(-20, X06_END + 1):
+        for k, v in x06_offsets(f).items():
+            if v[3] and k not in first:
+                first[k] = f
+    nofade = {"STOPA_C1", "POST_C1"}                               # C1 Stopa is the hook (seen from f1), post C1 enters from above the frame
+    for k in first:
+        for m in meshes[k]:
+            x06_alpha_material(m)
+    for i in swin:
+        x06_alpha_material(scr[i])
     for f in range(f0, f1 + 1):
         off = x06_offsets(f)
         for k, (dx, dy, dz, vis) in off.items():
@@ -827,6 +865,7 @@ def x06_animate(f0, f1):
             for m in meshes[k]:
                 m.hide_render = not vis; m.keyframe_insert("hide_render", frame=f)
                 m.hide_viewport = not vis; m.keyframe_insert("hide_viewport", frame=f)
+                x06_key_alpha(m, f, first[k], fade=k not in nofade)
                 keyed.add(m.name)
         for i, o in scr.items():
             a, s, ax = swin[i]; vis = f >= a
@@ -836,6 +875,7 @@ def x06_animate(f0, f1):
             o.keyframe_insert("location", frame=f)
             o.hide_render = not vis; o.keyframe_insert("hide_render", frame=f)
             o.hide_viewport = not vis; o.keyframe_insert("hide_viewport", frame=f)
+            x06_key_alpha(o, f, int(math.ceil(a)))
     return [o.name for o in objs.values()] + [o.name for o in scr.values()]
 
 
@@ -850,7 +890,7 @@ def x06_furniture():
     def part(nm, size, loc, rot, cx, cy, yaw, fa):
         c, s_ = math.cos(yaw), math.sin(yaw)
         wx, wy = cx + c * loc[0] - s_ * loc[1], cy + s_ * loc[0] + c * loc[1]
-        o = rbox(nm, size, (wx, wy, loc[2]), lar, bevel=0.004, rot=(rot[0], rot[1], rot[2] + yaw)); out.append((o, fa))
+        o = rbox(nm, size, (wx, wy, loc[2] - 0.05), lar, bevel=0.004, rot=(rot[0], rot[1], rot[2] + yaw)); out.append((o, fa))   # feet in the grass
     def chair(nm, cx, cy, yaw, fa):
         H = math.pi / 2
         for sx in (-1, 1):
@@ -858,8 +898,10 @@ def x06_furniture():
             part(f"{nm}_rleg{sx}", (0.045, 0.045, 0.86), (sx * 0.27, 0.24, 0.43), (0, 0, 0), cx, cy, yaw, fa)      # rear legs carry the back
             part(f"{nm}_arm{sx}", (0.07, 0.025, 0.60), (sx * 0.27, -0.01, 0.6525), (H, 0, 0), cx, cy, yaw, fa)
             part(f"{nm}_rail{sx}", (0.05, 0.025, 0.50), (sx * 0.27, 0.0, 0.40), (H, 0, 0), cx, cy, yaw, fa)
+        for sy in (-1, 1):                                                       # cross rails under the seat-board ends
+            part(f"{nm}_xrail{sy}", (0.025, 0.05, 0.50), (0.0, sy * 0.235, 0.40), (0, H, 0), cx, cy, yaw, fa)
         for k in range(5):
-            part(f"{nm}_seat{k}", (0.085, 0.022, 0.52), (-0.22 + k * 0.11, 0.0, 0.424), (H, 0, 0), cx, cy, yaw, fa)
+            part(f"{nm}_seat{k}", (0.085, 0.022, 0.52), (-0.20 + k * 0.10, 0.0, 0.424), (H, 0, 0), cx, cy, yaw, fa)
         for k in range(3):
             part(f"{nm}_back{k}", (0.075, 0.022, 0.50), (0.0, 0.245, 0.56 + k * 0.10), (0, H, 0), cx, cy, yaw, fa)
     chair("x06_chair_a", 0.05, 0.15, math.radians(59.5), X06_FURN)      # side by side across the table, both read in profile from the end camera
@@ -878,26 +920,32 @@ def x06_furniture():
 def x06_furniture_animate(items, f0, f1, drop=0.55, dur=12):
     e = _x16_e; names = []
     for o, fa in items:
-        z0 = o.location.z
+        z0 = o.location.z; x06_alpha_material(o)
         for f in range(f0, f1 + 1):
             o.location.z = z0 + drop * (1 - e(f, (fa, fa + dur))); o.keyframe_insert("location", frame=f)
             vis = f >= fa; o.hide_render = not vis; o.keyframe_insert("hide_render", frame=f)
             o.hide_viewport = not vis; o.keyframe_insert("hide_viewport", frame=f)
+            x06_key_alpha(o, f, fa)
         names.append(o.name)
     return names
 
 
 def shot_X06():
     sn = day_sun(4.6, 32.0, 205.0, sky_strength=0.14, col=(255, 230, 200))
-    for f, az in ((1, 205.0), (X06_END, 300.0)):                      # timelapse: the sun sweeps ~95 deg in 15 s
-        d = Vector((math.cos(math.radians(az)) * math.cos(math.radians(32.0)), math.sin(math.radians(az)) * math.cos(math.radians(32.0)), math.sin(math.radians(32.0))))
+    sky = [n for n in S.world.node_tree.nodes if n.type == "TEX_SKY"]
+    for f, az, el, col in ((1, 205.0, 32.0, (255, 232, 206)), (X06_END, 300.0, 24.0, (255, 214, 174))):   # timelapse: sun sweeps ~95 deg, sinks 8 deg, warms
+        d = Vector((math.cos(math.radians(az)) * math.cos(math.radians(el)), math.sin(math.radians(az)) * math.cos(math.radians(el)), math.sin(math.radians(el))))
         sn.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler(); sn.keyframe_insert("rotation_euler", frame=f)
+        sn.data.color = srgb(*col); sn.data.keyframe_insert("color", frame=f)
+        for n in sky:
+            n.sun_rotation = math.radians(az - 90); n.keyframe_insert("sun_rotation", frame=f)
+            n.sun_elevation = math.radians(el); n.keyframe_insert("sun_elevation", frame=f)
     lm = varied_lawn("lawn_x06", (90.0, 90.4, -90.4, -90.0)); tame_bounce(lm)      # 24.12: no terrace - the worn-band rect is parked far off-camera (was a pale square at the origin)
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
     styled_pergola(0.29)
     con = pbr("footing_x06", "concrete_floor_worn_001", scale=0.6, tint=srgb(206, 202, 194), val=2.2, sat=0.5, bump=0.8)
     for k, (x, y) in enumerate(((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95))):
-        rbox(f"x06_foot{k}", (0.42, 0.42, 0.30), (x, y, -0.148), con, bevel=0.012)
+        rbox(f"x06_foot{k}", (0.42, 0.42, 0.30), (x, y, -0.150), con, bevel=0.012)
     # gravel stepping path from the house to the pergola + low clipped box hedge along it
     gravel = pbr("gravel_x06", "gravel_concrete", scale=1.2, tint=srgb(220, 214, 204), val=1.05, sat=0.8, bump=1.2)
     rbox("x06_path", (1.1, 9.0, 0.05), (0.0, 8.0, -0.045), gravel, bevel=0.01)
@@ -906,7 +954,7 @@ def shot_X06():
     polish_house("x06_house", -1.0, 17.0, 4.0,                                  # 24.12: front facade (windows, door) faces the path and the pergola (was 184: blank back wall)
                   W=12.0, D=9.0, H=5.8, pitch=38.0,
                  openings=[(-3.6, 0.9, 1.4, 1.4), (3.6, 0.9, 1.4, 1.4), (-3.6, 3.3, 1.3, 1.3), (0.0, 3.3, 1.3, 1.3), (3.6, 3.3, 1.3, 1.3)],
-                 door=(0.0, 0.02, 1.1, 2.2), furnish=True, tint=(150, 96, 74))           # brick-red render (X13 white, X08 graphite, X16 sand)
+                 door=(0.0, 0.02, 1.1, 2.2), furnish=True, tint=(150, 102, 86))           # brick-red render (X13 white, X08 graphite, X16 sand)
     neighbourhood(fences=[((14.0, -16.0), (14.0, 24.0))], trees=[], houses=[])
     sprig_hedge("x06_bg_left", (-15.0, -20.0), (-15.0, 26.0), height=3.2, depth=1.2, density=70, seed=613)
     sprig_hedge("x06_bg_back", (-30.0, 27.0), (30.0, 27.0), height=4.5, depth=1.5, density=60, seed=614)
@@ -934,7 +982,7 @@ def shot_X06():
     a_ = max(1, A.start - 2); b_ = min(X06_END, A.end + 2)
     XLIN.update(x06_animate(a_, b_))
     XLIN.update(x06_furniture_animate(x06_furniture(), a_, b_))
-    baked_camera(flight_path(X06_WP, X06_END, floor=0.15, sigma=8.0, ease_out=40, mono=True), fstop=8.0)
+    baked_camera(flight_path(X06_WP, X06_END, floor=0.10, sigma=14.0, ease_out=40, mono=True), fstop=8.0)
     S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.4
 
 

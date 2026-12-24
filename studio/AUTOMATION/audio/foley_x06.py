@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ambience_bed import load as load_loop
 import sfx_wood
 
-T = dict(stopa0=-6, stopa_step=6, stopa_dur=14, anch=(30, 52), post0=50, post_step=9, post_dur=16,
+T = dict(stopa0=-2, stopa_step=6, stopa_dur=12, anch=(18, 38), post0=36, post_step=9, post_dur=16, post_scr=(80, 96),
          troj=(98, 128), ends=(124, 152), join=(148, 176), drop=(172, 204), troj_scr=(205, 226),
          mocow0=218, mocow_step=1.6, mocow_dur=14, side_scr=(262, 286), raft0=282, raft_step=5.0, raft_dur=18,
          up_scr=(346, 372), furn=(382, 387, 391))
@@ -110,6 +110,10 @@ def main():
         x = hpf(lp(S("impact_wood_heavy_00%d" % ((k + 2) % 5)), 2800), 110)
         put(x, fr, -7 - k, pan=(-0.25, 0.25, 0.15, -0.15)[k])
         put(hpf(S("impact_plate_light_00%d" % (k % 5)), 400), fr, -16 - k, pan=(-0.25, 0.25, 0.15, -0.15)[k])
+    # Stopa side screws into the posts (after the posts are seated)
+    a_, b_ = T["post_scr"]
+    for k in range(8):
+        put(hpf(S("impact_metal_light_00%d" % ((k + 2) % 5)), 600), a_ + 4 + k * (b_ - a_ - 4) / 7, -22 + rng.uniform(-2, 1), pan=rng.uniform(-0.4, 0.4))
     # Trojak arrives on the beam ends, end beams bottom out in the sockets
     for k, fr in enumerate((T["troj"][1] - 3, T["troj"][1] - 1, T["troj"][1], T["troj"][1] + 2)):
         put(hpf(S("impact_plate_light_00%d" % (k % 4)), 300), fr, -13, pan=(-0.3, 0.3, -0.15, 0.15)[k])
@@ -134,7 +138,7 @@ def main():
     for i in range(11):
         fr = T["raft0"] + T["raft_step"] * i + T["raft_dur"] - 1
         x = hpf(lp(S("impact_wood_medium_00%d" % (i % 5)), 3200), 120)
-        put(x, fr, -6 + 0.25 * i, pan=-0.6 + 0.12 * i)
+        put(x, fr, -9 + 0.25 * i, pan=-0.6 + 0.12 * i)      # pre-final r1: the frame seating (f204) stays the loudest hit
     put(attack(x, -12), T["raft0"] + T["raft_step"] * 10 + T["raft_dur"] - 1, 0)
     a_, b_ = T["up_scr"]
     for k in range(12):

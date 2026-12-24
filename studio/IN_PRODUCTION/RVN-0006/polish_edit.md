@@ -31,7 +31,7 @@ Przed publikacją: w filmie nie ma głosu, więc dopisku „Głos: AI” nie daj
 ```
 Ta pergola zaczyna się od pustego trawnika.
 
-Na początku w trawie widać tylko betonowe fundamenty. Siadają na nich łączniki Stopa, a w nie wchodzą drewniane słupy. Potem rama: łączniki Trojak 3D wjeżdżają na końce belek, belki poprzeczne trafiają w gniazda, dwie połowy się łączą i cała rama kładzie się na słupach. Na wewnętrzne strony belek opadają łączniki Mocowanie belek 2, a w nie kolejno krokwie. Na koniec pod pergolą stają dwa drewniane fotele i niski stolik. Przez cały ten czas słońce wędruje po niebie, a cienie przesuwają się po trawie.
+Na początku w trawie są betonowe fundamenty. Siadają na nich łączniki Stopa, a w nie wchodzą drewniane słupy. Potem rama: łączniki Trojak 3D wjeżdżają na końce belek, belki poprzeczne trafiają w gniazda, dwie połowy się łączą i cała rama kładzie się na słupach. Na wewnętrzne strony belek opadają łączniki Mocowanie belek 2, a w nie kolejno krokwie. Na koniec pod pergolą stają dwa drewniane fotele i niski stolik. Przez cały ten czas cienie wędrują po trawie razem ze słońcem.
 
 To animacja. W prawdziwym ogrodzie części nie spadają z nieba na swoje miejsca i tak się pergoli nie buduje.
 
@@ -70,7 +70,7 @@ Pergola od zera – timelapse 3D
 ```
 Opis:
 ```
-Na początku pusty trawnik i betonowe fundamenty. Siadają na nich łączniki Stopa, w nie wchodzą drewniane słupy, a nad nimi powstaje rama: łączniki Trojak 3D wjeżdżają na końce belek, belki poprzeczne trafiają w gniazda, dwie połowy się łączą i rama kładzie się na słupach. Potem na wewnętrzne strony belek opadają łączniki Mocowanie belek 2, a w nie kolejno krokwie. Na koniec pod pergolą stają dwa drewniane fotele i niski stolik. Słońce przez cały czas wędruje po niebie, a cienie przesuwają się po trawie. W tle piętrowy dom z tynkiem w kolorze cegły, żwirowa ścieżka obsadzona niskim bukszpanem, drzewa i drewniany płot.
+Na początku pusty trawnik i betonowe fundamenty. Siadają na nich łączniki Stopa, w nie wchodzą drewniane słupy, a nad nimi powstaje rama: łączniki Trojak 3D wjeżdżają na końce belek, belki poprzeczne trafiają w gniazda, dwie połowy się łączą i rama kładzie się na słupach. Potem na wewnętrzne strony belek opadają łączniki Mocowanie belek 2, a w nie kolejno krokwie. Na koniec pod pergolą stają dwa drewniane fotele i niski stolik. Cienie przez cały czas wędrują po trawie razem ze słońcem. W tle piętrowy dom z tynkiem w kolorze cegły, żwirowa ścieżka obsadzona niskim bukszpanem, drzewa i drewniany płot.
 
 To animacja. W prawdziwym ogrodzie części nie spadają z nieba na swoje miejsca i tak się pergoli nie buduje.
 
@@ -137,3 +137,6 @@ Okładka: cover.jpg — kadr z gotową pergolą, fotelami i stolikiem tuż przed
 4. **Mocowanie belek 2** садятся на кадрах 218–286, когда камера уже на общем плане (26 мм) — детали мелкие. Если на 1080×1920 не читаются, оставить их в тексте можно (они в кадре), но для обложки они не годятся.
 5. **Фундаменты**: на вопросы в комментариях про основание под Stopa, шурупы/анкеры, сроки — отвечает владелец. Если владелец сочтёт «betonowe fundamenty» советом по основанию — заменить на «fundamenty» (смысл кадра не меняется).
 6. **«Timelapse»** в заголовке YT и хэштеге — стилистическое обозначение; рядом во всех текстах «To animacja» и «wizualizacja 3D», поэтому не читается как ускоренная съёмка реальной стройки.
+
+## Правка 24.12 (pre-final r1, review_preview.md п. 8)
+- IG и YT: «słońce wędruje po niebie» → «cienie wędrują po trawie razem ze słońcem» (солнца в кадре нет; теперь солнце ещё и опускается 32° → 24° и теплеет — тени удлиняются, текст это не опровергает); «widać tylko betonowe fundamenty» → «są betonowe fundamenty» (на f1 над фундаментом уже Stopa).
