@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ambience_bed import load as load_loop
 import sfx_wood
 
-T = dict(stopa0=-4, stopa_step=6, stopa_dur=10, anch=(30, 52), post0=50, post_step=9, post_dur=16,
+T = dict(stopa0=-6, stopa_step=6, stopa_dur=14, anch=(30, 52), post0=50, post_step=9, post_dur=16,
          troj=(98, 128), ends=(124, 152), join=(148, 176), drop=(172, 204), troj_scr=(205, 226),
          mocow0=218, mocow_step=1.6, mocow_dur=14, side_scr=(262, 286), raft0=282, raft_step=5.0, raft_dur=18,
          up_scr=(346, 372), furn=(382, 387, 391))

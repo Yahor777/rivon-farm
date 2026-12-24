@@ -749,7 +749,7 @@ XSHOTS["X16"] = shot_X16; XEXPO["X16"] = 0.1; XBAKED.add("X16")
 # from the front-left (X16: high 3/4 from the front-right). New garden: no terrace (pergola on the lawn over footings),
 # brick-red two-storey house behind, apple-tree ring, low box hedge, gravel path, wooden garden chairs at the end.
 X06_END = 450
-X06_T = dict(stopa0=-4, stopa_step=6, stopa_dur=10, anch=(30, 52), post0=50, post_step=9, post_dur=16,
+X06_T = dict(stopa0=-6, stopa_step=6, stopa_dur=14, anch=(30, 52), post0=50, post_step=9, post_dur=16,
              troj=(98, 128), ends=(124, 152), join=(148, 176), drop=(172, 204), troj_scr=(205, 226),
              mocow0=218, mocow_step=1.6, mocow_dur=14, side_scr=(262, 286), raft0=282, raft_step=5.0, raft_dur=18,
              up_scr=(346, 372))
@@ -892,7 +892,7 @@ def shot_X06():
     for f, az in ((1, 205.0), (X06_END, 300.0)):                      # timelapse: the sun sweeps ~95 deg in 15 s
         d = Vector((math.cos(math.radians(az)) * math.cos(math.radians(32.0)), math.sin(math.radians(az)) * math.cos(math.radians(32.0)), math.sin(math.radians(32.0))))
         sn.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler(); sn.keyframe_insert("rotation_euler", frame=f)
-    lm = varied_lawn("lawn_x06", (-0.4, 0.4, -0.4, 0.4)); tame_bounce(lm)
+    lm = varied_lawn("lawn_x06", (90.0, 90.4, -90.4, -90.0)); tame_bounce(lm)      # 24.12: no terrace - the worn-band rect is parked far off-camera (was a pale square at the origin)
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
     styled_pergola(0.29)
     con = pbr("footing_x06", "concrete_floor_worn_001", scale=0.6, tint=srgb(206, 202, 194), val=2.2, sat=0.5, bump=0.8)
@@ -903,7 +903,8 @@ def shot_X06():
     rbox("x06_path", (1.1, 9.0, 0.05), (0.0, 8.0, -0.045), gravel, bevel=0.01)
     sprig_hedge("x06_box_l", (-0.85, 3.9), (-0.85, 12.0), height=0.55, depth=0.45, density=140, seed=611)
     sprig_hedge("x06_box_r", (0.85, 3.9), (0.85, 12.0), height=0.55, depth=0.45, density=140, seed=612)
-    polish_house("x06_house", -1.0, 17.0, 180.0 + 4.0, W=12.0, D=9.0, H=5.8, pitch=38.0,
+    polish_house("x06_house", -1.0, 17.0, 4.0,                                  # 24.12: front facade (windows, door) faces the path and the pergola (was 184: blank back wall)
+                  W=12.0, D=9.0, H=5.8, pitch=38.0,
                  openings=[(-3.6, 0.9, 1.4, 1.4), (3.6, 0.9, 1.4, 1.4), (-3.6, 3.3, 1.3, 1.3), (0.0, 3.3, 1.3, 1.3), (3.6, 3.3, 1.3, 1.3)],
                  door=(0.0, 0.02, 1.1, 2.2), furnish=True, tint=(150, 96, 74))           # brick-red render (X13 white, X08 graphite, X16 sand)
     neighbourhood(fences=[((14.0, -16.0), (14.0, 24.0))], trees=[], houses=[])
@@ -924,7 +925,7 @@ def shot_X06():
             instance(tr, (px, py, -0.12), rot=(0, 0, rr.uniform(0, 6.28)), scale=rr.uniform(1.2, 1.9))
     except Exception as e:
         print("WARN trees X06", e)
-    T_ = (-0.25, 0.25, -0.25, 0.25)
+    T_ = (90.0, 90.4, -90.4, -90.0)
     lawn_blades_v(-9.0, 6.0, -12.0, -3.4, 2600.0, 601, T_, daisies=0.6)
     lawn_blades_v(-9.0, 7.0, -3.4, 4.0, 2000.0, 602, T_, daisies=0.3)
     lawn_blades_v(-9.0, 9.0, 4.0, 14.0, 900.0, 603, T_)
