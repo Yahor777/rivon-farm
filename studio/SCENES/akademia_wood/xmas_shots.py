@@ -790,7 +790,7 @@ def x06_offsets(f):
             a = T["mocow0"] + T["mocow_step"] * (2 * i + j)
             out[f"MOCOW_{s}_{i}"] = (0.0, 0.0, 0.7 * (1 - e(f, (a, a + T["mocow_dur"]))), f >= a)
         a = T["raft0"] + T["raft_step"] * i
-        out[f"RAFTER_{i}"] = (0.0, 0.0, 1.4 * (1 - e(f, (a, a + T["raft_dur"]))), f >= a)
+        out[f"RAFTER_{i}"] = (0.0, 0.0, (2.30 + 0.12 * i) * (1 - e(f, (a, a + T["raft_dur"]))), f >= a)   # control r3: start above the cutaway frame (camera z 3.9)
     return out
 
 
@@ -1018,7 +1018,7 @@ def shot_X06():
     # final QA r2: one cutaway inside the frame for the rafter wave (f280-351): from above the front end beam, looking along
     # the pergola - Mocowanie belek 2 on both inner faces, rafters drop in one after another away from the camera; back to the
     # unchanged wide shot at f352 for the screws, the chairs and the logo
-    cut = hermite_path([(280, (-0.90, -4.60, 3.90), (0.00, 0.20, 2.30), 26.0), (351, (-0.76, -4.28, 3.80), (0.02, 0.30, 2.32), 27.0)], 351)
+    cut = hermite_path([(280, (-1.00, -4.60, 3.90), (-0.05, 0.20, 2.30), 26.0), (351, (-0.86, -4.28, 3.80), (-0.03, 0.30, 2.32), 27.0)], 351)
     baked_camera(wide[:279] + cut[279:351] + wide[351:], fstop=8.0, cuts=X06_CUTS)
     S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.4
 
