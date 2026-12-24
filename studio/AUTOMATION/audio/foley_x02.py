@@ -56,7 +56,10 @@ def main():
     from scipy.ndimage import maximum_filter1d, uniform_filter1d
     bed = sosfilt(butter(2, 35, "high", fs=SR, output="sos"), bed, axis=0)
     hush = np.clip(1 - np.abs(t - (seat - 0.16)) / 0.30, 0, 1); hush = 0.5 - 0.5 * np.cos(np.pi * np.clip(hush * 1.8, 0, 1))
-    bed *= (1 - (1 - 10 ** (-6 / 20)) * hush)[:, None]
+    bed *= (1 - (1 - 10 ** (-10 / 20)) * hush)[:, None]                 # final QA r1 D1: deeper hush before THE hit (-6 -> -10 dB)
+    tb = (T["join"][1] - 1) / FPS                                        # and a -5 dB dip (0.25 s) under the end-beam butt hit
+    h2 = np.clip(1 - np.abs(t - (tb - 0.04)) / 0.25, 0, 1); h2 = 0.5 - 0.5 * np.cos(np.pi * np.clip(h2 * 1.8, 0, 1))
+    bed *= (1 - (1 - 10 ** (-5 / 20)) * h2)[:, None]
     env = maximum_filter1d(np.abs(bed).max(1), int(0.006 * SR))
     thr = np.sqrt(np.mean(bed[int(1 * SR):] ** 2)) * 10 ** (o.amb_plr / 20)
     g = np.minimum(1.0, thr / (env + 1e-12)); g = -maximum_filter1d(-g, int(0.012 * SR)); g = uniform_filter1d(g, int(0.010 * SR))
@@ -83,14 +86,14 @@ def main():
     put(hpf(lp(S("impact_wood_medium_001"), 2600), 120), f0, -14)
     put(hpf(S("impact_plate_light_000"), 300), f0 + 1, -22, pan=-0.3)          # Trojak C4 seats off-frame (control r1 K5)
     # end beam A butts against the long beam's inner face inside the C1 sleeve (wood on wood), the R half meets
-    w1 = hpf(lp(S("impact_wood_heavy_002"), 2600), 110); put(w1, T["join"][1] - 1, -6); put(attack(w1, -9), T["join"][1] - 1, 0)
+    w1 = hpf(lp(S("impact_wood_heavy_002"), 2600), 110); put(w1, T["join"][1] - 1, -2); put(attack(w1, -6), T["join"][1] - 1, 0)      # final QA r1 D1: the butt hit reads over the bed
     put(hpf(S("impact_plate_light_003"), 400), T["join"][1], -15)
     # the frame comes down: post top into the lower sleeve - THE hit (wood + a short steel ring), 3 corners off-frame
     w2 = hpf(lp(S("impact_wood_heavy_001"), 2500), 100)
     put(w2, T["drop"][1] - 1, -2.0); put(attack(w2, -4), T["drop"][1] - 1, 0)
     mh = S("impact_metal_heavy_002")[: int(0.35 * SR)]; put(mh * np.linspace(1, 0, len(mh)), T["drop"][1] - 1, -17)
     for k, d in enumerate((1, 1, 2)):
-        put(hpf(lp(S("impact_wood_heavy_00%d" % (k + 3)), 2200), 110), T["drop"][1] - 1 + d, -16, pan=(0.35, -0.3, 0.2)[k])
+        put(hpf(lp(S("impact_wood_heavy_00%d" % ((k + 3) % 5)), 2200), 110), T["drop"][1] - 1 + d, -16, pan=(0.35, -0.3, 0.2)[k])
     fade = np.ones(n); k = int(0.12 * SR); fade[:k] = np.linspace(0, 1, k); fade[-int(0.6 * SR):] = np.linspace(1, 0, int(0.6 * SR))
     bed *= fade[:, None]
     sc = max(np.abs(bed).max(), np.abs(hit).max()) / 0.8

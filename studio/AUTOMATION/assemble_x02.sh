@@ -7,7 +7,7 @@ mkdir -p $W && cd $R && git fetch -q --depth 1 origin studio-out/$BR && git arch
 cd $R/studio/AUTOMATION/audio
 python3 foley_x02.py --moodist /home/claude/moodist --sfx $R/videos/weekly/sfx --out $W/bed.wav --dur 15.0
 # static-gain stem mix (RVN-0008/0018 lesson): bed normalised + limited alone, impacts and S1 added after at fixed peaks
-python3 mix_stems.py --bed $W/bed_bed.wav --hit $W/bed_hit.wav --signature ../../AUDIO_LIBRARY/signature/S1_stal_i_drewno.wav --sig-at 13.24 --dur 15.0 --tp -2.0 --hit-peak -2.4 --out $W/mix.wav
+python3 mix_stems.py --bed $W/bed_bed.wav --hit $W/bed_hit.wav --signature ../../AUDIO_LIBRARY/signature/S1_stal_i_drewno.wav --sig-at 13.24 --dur 15.0 --tp -2.0 --hit-peak -3.0 --sig-peak -4.5 --out $W/mix.wav
 mkdir -p $RM/public/rvn0002 $RM/public/rvn0016 $RM/public/rvn0008 $RM/public/rvn0018 $RM/public/rvn0001 $RM/public/rvn0013
 [ -f $RM/public/rvn0001/timing.json ] || echo '{"cuts":{"A":0,"B":1,"C":2,"D":3,"E":4,"F":5,"G":6},"voice_end":8,"captions":[]}' > $RM/public/rvn0001/timing.json
 [ -f $RM/public/rvn0001/tags_F.json ] || echo '{"press":[[0,0]],"dip":[[0,0]]}' > $RM/public/rvn0001/tags_F.json
