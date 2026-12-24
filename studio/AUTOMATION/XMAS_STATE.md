@@ -1,17 +1,26 @@
 # Серия xmas — рабочее состояние для следующих запусков (обновляет каждый запуск)
 
-## Счёт: READY 3/14 (на 24.12 ~10:40 Варшава, запуск 06:41)
+## Счёт: READY 3/14 (на 24.12 ~16:00 Варшава, запуск 13:41; обновляется в конце запуска)
 
 | Слот | ID | Название | Стадия | Где | Что дальше |
 |---|---|---|---|---|---|
 | ✅ | RVN-0018 | Drewno i stal z bliska (Motion/ASMR, 495 f) | **READY 90** | `READY/RVN-0018`, ветка `ready/RVN-0018` | на ноутбук не доставлен (облако без доступа) |
 | ✅ | RVN-0008 | Od łącznika do całej pergoli (Motion, 420 f) | **READY 90** | `READY/RVN-0008`, ветка `ready/RVN-0008` | на ноутбук не доставлен |
-| ✅ | RVN-0016 | Rama pergoli składa się w powietrzu (Motion, 450 f) | **READY 90** (финальный QA r1 90; звук r2: вторичные удары +6–7 dB, вжухи −21 — тоже 90, взята r2) | `READY/RVN-0016`, ветка `ready/RVN-0016` (mp4 = `/home/claude/x16r2` сборка) | на ноутбук не доставлен |
-| 1 | RVN-0006 | Pergola od zera (Motion/таймлапс, 450 f) | **FINAL_RENDER** (pre-final r1 NO-GO 67 → правки 1–9,11,12 → контроль r1: условный GO, прогноз 88–90 после A/B → A/B сделаны, доски `x06b7` ок) | ферма `studio/RVN-0006-X06` → `studio-out/RVN-0006-X06` (старт 24.12 10:10 Варшава, ≈3 ч) | `AUTOMATION/assemble_x06.sh /home/claude/x06final RVN-0006-X06` → `qa_check.py` → независимый финальный QA r1 (критерии — `IN_PRODUCTION/RVN-0006/review_preview.md`, разделы «Контроль после правок» и «Контроль r1»: шурупы Stopa только f80–96, fade 6 кадров у всех деталей кроме Stopa C1/столба C1, C2 в кадре x ≤ 940, Stopa ≥ 80 px над знаком, кусты справа внизу, газон f450 ≈ 53 %) → READY. Пост — `IN_PRODUCTION/RVN-0006/polish_edit.md` («Pergola od zera»; обложка — кадр ≈ 385–390 из shot.mp4) |
-| 2 | RVN-0002 | Słup, dwie belki, Trojak 3D (Motion, 450 f) | STORYBOARD (сценарий v2 + SCRIPT_APPROVED 24.12) | `IN_PRODUCTION/RVN-0002/script.md` (раздел v2) | сцена X02 в `xmas_shots.py` (угол C1 + столб + Stopa, новое окружение: поздний полдень, голые деревья, «stodoła»), доски, превью, pre-final ревью, финал |
+| ✅ | RVN-0016 | Rama pergoli składa się w powietrzu (Motion, 450 f) | **READY 90** | `READY/RVN-0016`, ветка `ready/RVN-0016` | на ноутбук не доставлен |
+| 1 | RVN-0006 | Pergola od zera (Motion/таймлапс, 450 f) | **FINAL_RENDER r2** (финал r1 = 86 REVIEW → D1–D3 + врезка волны стропил f280–351, склейки XCUTS (280, 352); контроль r3: прогноз 91) | ферма `studio/RVN-0006-X06F2` → `studio-out/RVN-0006-X06F2` | `AUTOMATION/assemble_x06.sh /home/claude/x06final2 RVN-0006-X06F2` → `qa_check.py` → финальный QA r2 (критерии: `IN_PRODUCTION/RVN-0006/qa_report_final_r1.md`, разделы «Контроль r2/r3»: стропила во врезке входят из-за верхнего края, кусты без ядра, зазор куста до дескриптора ≥ 40 px, газон f450 ≤ 55 %, стена σ ≥ 3, f204 — пик стема удара) → READY. Пост — `IN_PRODUCTION/RVN-0006/polish_edit.md` (во врезке видно, что стропила «падают сверху» — текст поста это уже описывает). Обложка — f394 из shot.mp4 |
+| 2 | RVN-0002 | Słup, dwie belki, Trojak 3D (Motion, 450 f) | **FINAL_RENDER** (pre-final r1 NO-GO 76 → P0–P2; контроль r1: условный GO после K1 — сделано, прогноз 88–90) | ферма `studio/RVN-0002-X02` → `studio-out/RVN-0002-X02` | `AUTOMATION/assemble_x02.sh /home/claude/x02final RVN-0002-X02` (Remotion `RVN0002`, src/X02.tsx, логотип f392, S1 13.24) → `qa_check.py` → финальный QA (критерии: `IN_PRODUCTION/RVN-0002/review_preview.md`, «Контроль r1») → READY. Пост — `IN_PRODUCTION/RVN-0002/polish_edit.md` v2; обложка f380–390 |
+| 3 | RVN-0010 | Pergola na rodzinne kolacje (Projects, голос, 525 f) | SCRIPT (+ SCRIPT_APPROVED, polish_edit, voice_jobs_draft.json) | `IN_PRODUCTION/RVN-0010/` | голос VoxCPM2 (2 блока × 3 seed), сцена X10 в `xmas_shots.py` (вечер, гирлянды на krokwiach, стол без еды, настил, дом с освещённой дверью; без елей и без кольца island_tree), доски, превью, pre-final |
 | — | RVN-0013 | Gdzie są łączniki w gotowej pergoli? | **REWORK** (79 → 82 → 87) | `IN_PRODUCTION/RVN-0013/qa_report_r3.md` | резерв |
-| 3 | RVN-0003 / RVN-0022 | крыши | ждут | нужны односкатные крыши на деталях dach | STL: `videos/rivon_film/cad_roof/` |
-| 4+ | RVN-0012, RVN-0010/0020/0004/NEW/0007 | Motion one-shot; Projects/Detail с голосом | IDEA | голос VoxCPM2 (README) | при темпе 1 Motion/день до 04.01 не хватит — с 25.12 вести параллельно один ролик с голосом |
+| 4+ | RVN-0003 / RVN-0022 (крыши), RVN-0012, RVN-0020/0004/NEW/0007 | | IDEA | | к 04.01 нужно 14: после 0006 и 0002 остаётся 9 — держать 2 ролика в работе одновременно |
+
+Уроки 24.12 (дневной запуск 13:41):
+- Pre-final рецензент не принимает «наезд-откат» внутри flight_path: точка ближе соседних → разворот в предыдущей точке (поворот вектора скорости 29°/кадр = рывок). Чтобы оживить статичную вторую половину — монтажная врезка (cutaway) через `baked_camera(wide[:a-1] + cut[a-1:b-1] + wide[b-1:], cuts=(a, b))` + `XCUTS`, широкий план остаётся тем же (уже проверенным).
+- Во врезке сверху детали, падающие «с неба», должны стартовать выше верхнего края кадра (стропила X06: высота падения 2.6 + 0.16·i), иначе появляются полупрозрачной полосой посреди кадра.
+- Poly Haven `fir_tree_01` / `pine_tree_01` — 0,5–1 ГБ меш → OOM в Blender. Ели: `fir_sapling_medium` (74 МБ, 3 деревца 7–9 м на импорт). Голые деревья: `x02_bare_trees` (island_tree_02 без граней материала leaves).
+- `polish_house`: проём с z + h > H вылезает сквозь скат крыши (окно на крыше). Проёмы только ниже карниза.
+- Макро Trojak 45–50 мм: обычный `powder_coat(neutral=2)` даёт светлые «пылинки» на верхней грани → в макро `powder_coat_macro()` на все Trojak.
+- Голос VoxCPM2 в этом контейнере: torch 2.16 не имеет `torch.jit.script` → ставить `torch==2.7.1 torchaudio==2.7.1` (index cpu), `torchcodec<0.6`; с ним процесс vx_gen.py убит OOM при загрузке модели (24.12, 1 попытка, рядом ничего не работало) — разобраться (mmap safetensors / swap), голос RVN-0010 ещё не записан.
+- Ферма держит 2 финальных рендера одновременно (40 задач) — второй не ждёт первого.
 
 Уроки 24.12 (утренний запуск, RVN-0006):
 - `frames.py`: ПЕРВЫЙ кадр в списке = `--start`; анимация ключуется только в окне start−2…end+2 → для досок всегда начинать список с кадра 1 (`1,60,…,450`), иначе все кадры показывают финальную позу.
