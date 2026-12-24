@@ -1,18 +1,27 @@
 # Серия xmas — рабочее состояние для следующих запусков (обновляет каждый запуск)
 
-## Счёт: READY 2/14 (на 23.12 23:15 Варшава, запуск 20:41)
+## Счёт: READY 3/14 (на 24.12 ~10:40 Варшава, запуск 06:41)
 
 | Слот | ID | Название | Стадия | Где | Что дальше |
 |---|---|---|---|---|---|
 | ✅ | RVN-0018 | Drewno i stal z bliska (Motion/ASMR, 495 f) | **READY 90** | `READY/RVN-0018`, ветка `ready/RVN-0018` | на ноутбук не доставлен (облако без доступа) |
-| ✅ | RVN-0008 | Od łącznika do całej pergoli (Motion, 420 f) | **READY 90** (финальный QA 85 → 89 → 90: звук по дорожкам `mix_stems.py` вместо build_mix — loudnorm ушёл в динамический режим; S1 `--sig-at 12.24`; логотип −16 px; правки поста) | `READY/RVN-0008`, ветка `ready/RVN-0008` | на ноутбук не доставлен |
-| 1 | RVN-0016 | Rama pergoli składa się w powietrzu (Motion, 450 f) | **FINAL_RENDER** (pre-final NO-GO 78 → правки → контроль GO, прогноз 90–91) | ферма `studio/RVN-0016-X16` → `studio-out/RVN-0016-X16` (старт 23:06 Варшава, ≈3 ч) | `AUTOMATION/assemble_x16.sh /home/claude/x16final RVN-0016-X16` → `qa_check.py` → независимый финальный QA r1 (пункты `IN_PRODUCTION/RVN-0016/review_preview.md`, оба раздела; контроль: на f1 за рукавом Trojak газон/гравий, на f450 видны все 4 Stopa, кромка террасы ≥ 80 px над знаком) → READY. Пост — `IN_PRODUCTION/RVN-0016/polish_edit.md` («Rama pergoli składa się w powietrzu») |
-| 2 | RVN-0006 | Pergola od zera (Motion/таймлапс, 450 f) | STORYBOARD (сцена X06 v1, доски 360×640) | `xmas_shots.py` X06, `IN_PRODUCTION/RVN-0006/script.md` (раздел «Статус v1» — что не готово) | поправить финальную позу (пергола срезана справа на f450), foley_x06/X06.tsx/assemble_x06/polish_edit по образцу X16 → превью на ферме (после X16 финала — ферма занята до ≈02:00) → pre-final ревью → финал |
-| — | RVN-0013 | Gdzie są łączniki w gotowej pergoli? | **REWORK** (79 → 82 → 87) | `IN_PRODUCTION/RVN-0013/qa_report_r3.md` | резерв, брать только при простое |
-| 3 | RVN-0003 | Jeden system, cztery konstrukcje | ждёт | нужны односкатные крыши на деталях dach | STL: `videos/rivon_film/cad_roof/` |
-| 4 | RVN-0022 | навес для машины, односкатная крыша | ждёт | то же | |
-| 5+ | RVN-0012/0002 | сборка (Motion) | IDEA | движок сборки теперь есть: `x16_offsets/x16_animate` (синхронно) и `x06_offsets/x06_animate` (последовательно, со Stopa и столбами) | новые окружение, свет, камера; не повторять X16/X06 |
-| — | RVN-0010/0020/0004/NEW/0007 | Projects/Detail с голосом | IDEA | голос VoxCPM2 (README) | |
+| ✅ | RVN-0008 | Od łącznika do całej pergoli (Motion, 420 f) | **READY 90** | `READY/RVN-0008`, ветка `ready/RVN-0008` | на ноутбук не доставлен |
+| ✅ | RVN-0016 | Rama pergoli składa się w powietrzu (Motion, 450 f) | **READY 90** (финальный QA r1 90; звук r2: вторичные удары +6–7 dB, вжухи −21 — тоже 90, взята r2) | `READY/RVN-0016`, ветка `ready/RVN-0016` (mp4 = `/home/claude/x16r2` сборка) | на ноутбук не доставлен |
+| 1 | RVN-0006 | Pergola od zera (Motion/таймлапс, 450 f) | **FINAL_RENDER** (pre-final r1 NO-GO 67 → правки 1–9,11,12 → контроль r1: условный GO, прогноз 88–90 после A/B → A/B сделаны, доски `x06b7` ок) | ферма `studio/RVN-0006-X06` → `studio-out/RVN-0006-X06` (старт 24.12 10:10 Варшава, ≈3 ч) | `AUTOMATION/assemble_x06.sh /home/claude/x06final RVN-0006-X06` → `qa_check.py` → независимый финальный QA r1 (критерии — `IN_PRODUCTION/RVN-0006/review_preview.md`, разделы «Контроль после правок» и «Контроль r1»: шурупы Stopa только f80–96, fade 6 кадров у всех деталей кроме Stopa C1/столба C1, C2 в кадре x ≤ 940, Stopa ≥ 80 px над знаком, кусты справа внизу, газон f450 ≈ 53 %) → READY. Пост — `IN_PRODUCTION/RVN-0006/polish_edit.md` («Pergola od zera»; обложка — кадр ≈ 385–390 из shot.mp4) |
+| 2 | RVN-0002 | Słup, dwie belki, Trojak 3D (Motion, 450 f) | STORYBOARD (сценарий v2 + SCRIPT_APPROVED 24.12) | `IN_PRODUCTION/RVN-0002/script.md` (раздел v2) | сцена X02 в `xmas_shots.py` (угол C1 + столб + Stopa, новое окружение: поздний полдень, голые деревья, «stodoła»), доски, превью, pre-final ревью, финал |
+| — | RVN-0013 | Gdzie są łączniki w gotowej pergoli? | **REWORK** (79 → 82 → 87) | `IN_PRODUCTION/RVN-0013/qa_report_r3.md` | резерв |
+| 3 | RVN-0003 / RVN-0022 | крыши | ждут | нужны односкатные крыши на деталях dach | STL: `videos/rivon_film/cad_roof/` |
+| 4+ | RVN-0012, RVN-0010/0020/0004/NEW/0007 | Motion one-shot; Projects/Detail с голосом | IDEA | голос VoxCPM2 (README) | при темпе 1 Motion/день до 04.01 не хватит — с 25.12 вести параллельно один ролик с голосом |
+
+Уроки 24.12 (утренний запуск, RVN-0006):
+- `frames.py`: ПЕРВЫЙ кадр в списке = `--start`; анимация ключуется только в окне start−2…end+2 → для досок всегда начинать список с кадра 1 (`1,60,…,450`), иначе все кадры показывают финальную позу.
+- Камера на диагонали C1–C3 прячет задний столб за передним (на f405 разнос 1 px). Проверять скриптом разнос оснований Stopa по всему пути (`flight_path` можно исполнить в numpy через ast, `Vector` = np.array), держать ≥ 110 px; путь не должен пересекать линию диагонали во время посадок.
+- `polish_house(rot)`: фасад с окнами смотрит в −Y локально; rot ≈ 0 → к камере. rot 184 дал глухую заднюю стену (= «дешёвое 3D»).
+- `varied_lawn(rect)`/`lawn_blades_v(rect)`: без террасы rect увести за кадр (90, 90.4, −90.4, −90), иначе бледный квадрат «вытоптанного» газона в центре.
+- Боковые шурупы Stopa (`kind == "wood_screw"`) — только после посадки столба (отдельная группа `post`), анкеры (`kind == "anchor"`) — после посадки Stopa.
+- Появление деталей «из воздуха» внутри кадра — дефект: `x06_alpha_material` + `x06_key_alpha` (Mix Transparent по Object Info Alpha, альфа объекта 0→1 за 6 кадров). Работает в Cycles (проверено на доске f94 и превью).
+- Мебель из досок: каждая доска должна на чём-то лежать (царги/бруски), ножки на 5 см в траву.
+- Пре-финал ревью занимает до 1 ч — запускать его, пока локально рендерятся полноразмерные кадры.
 
 Уроки 23.12 (вечерний запуск):
 - Движок сборки в xmas-сцене: каждая деталь (INST_<id> из layout.json, брус, SCREW_###) ключуется на КАЖДЫЙ целый кадр в окне A.start−2…A.end+2 (`x16_animate`), имена — в `XLIN`, wood_scenes делает их кривые LINEAR (иначе ease_all → Безье, motion blur неверен). Для досок `frames.py` передавать `--end 450`, иначе ключи только у первого кадра.
