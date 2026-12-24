@@ -1209,3 +1209,307 @@ def shot_X02():
 
 
 XSHOTS["X02"] = shot_X02; XEXPO["X02"] = 0.15; XBAKED.add("X02"); XCUTS["X02"] = X02_CUTS
+
+
+# ======================================================================================================================
+# X10 = RVN-0010 «Pergola na rodzinne kolacje» (Projects, voice): blue hour after sunset, long table under a RIVON
+# pergola (exact STEP, no roof), three strings of warm bulbs lying on the rafters, candles in glass lanterns, warm-tone
+# deck inside the post line, posts on light concrete footings in a gravel band, two-storey house in the back with a lit
+# HS door on the table axis, tall hornbeam hedges. One continuous camera move (all monotone in y):
+#   A   1-80   hook: slow pull-back over the near end of the laid table, bulbs switch on f4-12
+#   B  80-215  rising pull-back under the rafters/garlands, out under the front end beam, pan left to Trojak 3D C1 (logo face)
+#   C 215-340  descent outside the corner: post -> Stopa on its footing
+#   D 340-525  pull-back and swing onto the table axis: the whole lit pergola, house door at the end; calm deck/lawn under the logo
+X10_END = 525
+X10_WP = [
+    (1,   (0.00, -1.62, 1.14), (0.00, 1.30, 0.86), 32.0),       # hook: over the near end of the laid table, bulbs switch on
+    (80,  (-0.18, -2.25, 1.42), (-0.20, 1.10, 1.70), 30.0),     #   tilt up to the garlands under the rafters
+    (140, (-0.62, -3.15, 1.80), (-1.35, -1.40, 2.40), 34.0),    # out under the front end beam: Mocowanie belek 2 on the inner face of beam L
+    (205, (-2.30, -4.10, 2.15), (-1.70, -2.98, 2.50), 42.0),    # arc left in front of C1: Trojak 3D (logo face) against the lit rafters
+    (250, (-2.40, -4.16, 1.75), (-1.70, -2.97, 2.00), 42.0),
+    (310, (-2.50, -4.26, 0.55), (-1.70, -2.97, 0.12), 38.0),    # down the post: Stopa on its footing, lit deck/table behind
+    (345, (-2.45, -4.55, 0.62), (-1.55, -2.60, 0.30), 36.0),
+    (430, (-1.45, -6.00, 1.20), (-0.40, 0.00, 0.95), 31.0),     # diagonal pull-back onto the table axis
+    (500, (-0.04, -7.15, 1.84), (0.00, 0.60, 1.26), 30.0),      # hero: the whole lit pergola, house door at the end of the table
+    (525, (0.00, -7.20, 1.85), (0.00, 0.60, 1.25), 30.0),
+]
+X10_BULB = dict(on=(4, 12), strength=26.0, watt=5.0)
+
+
+def lathe(name, prof, loc, mat, seg=40, smooth=True):
+    """Surface of revolution about local Z from a (r, z) profile list (open or closed)."""
+    V, F = [], []
+    n = len(prof)
+    for (r, z) in prof:
+        for k in range(seg):
+            a = 2 * math.pi * k / seg
+            V.append((r * math.cos(a), r * math.sin(a), z))
+    for i in range(n - 1):
+        for k in range(seg):
+            a0 = i * seg + k; a1 = i * seg + (k + 1) % seg
+            F.append((a0, a1, a1 + seg, a0 + seg))
+    me = bpy.data.meshes.new(name); me.from_pydata(V, [], F); me.update()
+    for p in me.polygons:
+        p.use_smooth = smooth
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me); ob.location = loc; FL.link(ob, COL)
+    return ob
+
+
+def table_glass_mat():
+    m = bpy.data.materials.get("x10_glass")
+    if m:
+        return m
+    m = bpy.data.materials.new("x10_glass"); m.use_nodes = True
+    nt = m.node_tree; N = nt.nodes; N.clear()
+    out = N.new("ShaderNodeOutputMaterial"); tr = N.new("ShaderNodeBsdfTransparent"); tr.inputs[0].default_value = (0.94, 0.96, 0.95, 1)
+    gl = N.new("ShaderNodeBsdfGlossy"); gl.inputs["Roughness"].default_value = 0.02
+    lw = N.new("ShaderNodeLayerWeight"); lw.inputs["Blend"].default_value = 0.18
+    mr = N.new("ShaderNodeMapRange"); mr.inputs[3].default_value = 0.10; mr.inputs[4].default_value = 0.9
+    nt.links.new(lw.outputs["Fresnel"], mr.inputs[0])
+    mx = N.new("ShaderNodeMixShader")
+    nt.links.new(mr.outputs[0], mx.inputs[0]); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(gl.outputs[0], mx.inputs[2])
+    nt.links.new(mx.outputs[0], out.inputs[0])
+    return m
+
+
+def x10_night_world():
+    """Blue hour: camera rays see a deep blue gradient (lighter, slightly teal toward the horizon, a faint warm afterglow
+    low in the west/left); lighting = the daytime HDRI pushed down and tinted cool (skylight after sunset)."""
+    w = bpy.data.worlds.new("world_x10"); S.world = w; w.use_nodes = True
+    nt = w.node_tree; N = nt.nodes; Lk = nt.links.new
+    out = N["World Output"]; bg = N["Background"]
+    env = N.new("ShaderNodeTexEnvironment"); env.image = bpy.data.images.load(str(PH / "hdri" / "brick_factory_01_1k.hdr"), check_existing=True)
+    mp = N.new("ShaderNodeMapping"); tc = N.new("ShaderNodeTexCoord"); mp.inputs["Rotation"].default_value = (0, 0, math.radians(40))
+    Lk(tc.outputs["Generated"], mp.inputs[0]); Lk(mp.outputs[0], env.inputs[0])
+    tint = N.new("ShaderNodeMix"); tint.data_type = "RGBA"; tint.blend_type = "MULTIPLY"; tint.inputs[0].default_value = 1.0
+    Lk(env.outputs[0], tint.inputs[6]); tint.inputs[7].default_value = (0.30, 0.42, 0.85, 1)
+    hs = N.new("ShaderNodeHueSaturation"); hs.inputs["Saturation"].default_value = 0.5
+    Lk(tint.outputs[2], hs.inputs["Color"]); Lk(hs.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = 0.05
+    sp = N.new("ShaderNodeSeparateXYZ"); Lk(tc.outputs["Generated"], sp.inputs[0])
+    nrm = N.new("ShaderNodeVectorMath"); nrm.operation = "NORMALIZE"; Lk(tc.outputs["Generated"], nrm.inputs[0])
+    sp2 = N.new("ShaderNodeSeparateXYZ"); Lk(nrm.outputs[0], sp2.inputs[0])
+    rp = N.new("ShaderNodeValToRGB"); Lk(sp2.outputs[2], rp.inputs[0])
+    el = rp.color_ramp.elements
+    el[0].position = 0.0; el[0].color = (0.060, 0.085, 0.150, 1)
+    el[1].position = 0.55; el[1].color = (0.006, 0.011, 0.034, 1)
+    e2 = el.new(0.12); e2.color = (0.030, 0.050, 0.110, 1)
+    # warm afterglow: low on the horizon toward -X (left of all cameras)
+    dx = N.new("ShaderNodeMath"); dx.operation = "MULTIPLY"; Lk(sp2.outputs[0], dx.inputs[0]); dx.inputs[1].default_value = -1.0
+    g1 = N.new("ShaderNodeMapRange"); Lk(dx.outputs[0], g1.inputs[0]); g1.inputs[1].default_value = 0.2; g1.inputs[2].default_value = 1.0
+    g2 = N.new("ShaderNodeMapRange"); Lk(sp2.outputs[2], g2.inputs[0]); g2.inputs[1].default_value = 0.16; g2.inputs[2].default_value = 0.0
+    gm = N.new("ShaderNodeMath"); gm.operation = "MULTIPLY"; Lk(g1.outputs[0], gm.inputs[0]); Lk(g2.outputs[0], gm.inputs[1])
+    gw = N.new("ShaderNodeMath"); gw.operation = "MULTIPLY"; Lk(gm.outputs[0], gw.inputs[0]); gw.inputs[1].default_value = 0.55
+    mxs = N.new("ShaderNodeMix"); mxs.data_type = "RGBA"; Lk(gw.outputs[0], mxs.inputs[0]); Lk(rp.outputs[0], mxs.inputs[6])
+    mxs.inputs[7].default_value = (0.20, 0.11, 0.06, 1)
+    bg2 = N.new("ShaderNodeBackground"); Lk(mxs.outputs[2], bg2.inputs[0]); bg2.inputs[1].default_value = 1.0
+    lp = N.new("ShaderNodeLightPath"); mx = N.new("ShaderNodeMixShader")
+    Lk(lp.outputs["Is Camera Ray"], mx.inputs[0]); Lk(bg.outputs[0], mx.inputs[1]); Lk(bg2.outputs[0], mx.inputs[2])
+    Lk(mx.outputs[0], out.inputs[0])
+    return w
+
+
+def x10_key(obj_or_data, path, pairs):
+    for f, v in pairs:
+        setattr(obj_or_data, path, v) if not isinstance(path, tuple) else None
+        obj_or_data.keyframe_insert(path, frame=f)
+
+
+def x10_garlands():
+    """3 strings along Y lying on the rafter tops (catenary sag between rafters), one bulb per span on a short drop
+    cord; ends wrapped around the outer rafters; the feed cable drops down the inside of RAFTER_10 to the deck.
+    Nothing touches a steel part. Bulbs: emission (camera/glossy only) + one point light each, both keyed on f4-12."""
+    ry = [-2.400 + 0.480 * i for i in range(11)]; top = 2.597
+    cord = plain("x10_cord", srgb(26, 24, 22), rough=0.55)
+    sock = plain("x10_socket", srgb(40, 34, 30), rough=0.45)
+    a0, a1 = X10_BULB["on"]
+    bulb = emission("x10_bulb", srgb(255, 178, 102), X10_BULB["strength"])
+    em = bulb.node_tree.nodes["Emission"]
+    for f, v in ((1, 0.0), (a0, 0.0), (a0 + 3, X10_BULB["strength"] * 0.55), (a1, X10_BULB["strength"])):
+        em.inputs["Strength"].default_value = v; em.inputs["Strength"].keyframe_insert("default_value", frame=f)
+    shell = table_glass_mat()
+    def wire(nm, pts, r=0.0028):
+        cu = bpy.data.curves.new(nm, "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = r; cu.bevel_resolution = 2
+        sp = cu.splines.new("POLY"); sp.points.add(len(pts) - 1)
+        for p_, q in zip(sp.points, pts):
+            p_.co = (q[0], q[1], q[2], 1.0)
+        cu.materials.append(cord); ob = bpy.data.objects.new(nm, cu); FL.link(ob, COL); return ob
+    k = 0; rng = np.random.default_rng(1010)
+    for si, x in enumerate((-0.95, 0.0, 0.95)):
+        pts = []
+        # wrap around RAFTER_0 (45 x 95 section, y -2.4225..-2.3775, z 2.502..2.597)
+        y0 = ry[0]
+        for q in ((x - 0.004, y0 + 0.026, top + 0.003), (x - 0.003, y0 - 0.026, top + 0.003), (x - 0.002, y0 - 0.026, 2.499), (x + 0.0, y0 + 0.026, 2.499),
+                  (x + 0.002, y0 + 0.026, top + 0.003)):
+            pts.append(q)
+        for i in range(10):
+            ya, yb = ry[i] + 0.023, ry[i + 1] - 0.023
+            sag = 0.085 + 0.012 * rng.uniform(-1, 1)
+            for t in np.linspace(0, 1, 9):
+                pts.append((x + 0.004 * math.sin(i + si), ya + (yb - ya) * t, top + 0.003 - sag * 4 * t * (1 - t)))
+            pts.append((x, ry[i + 1] + 0.023 if i < 9 else ry[i + 1], top + 0.003))
+            yb_mid = ya + (yb - ya) * 0.5; zl = top + 0.003 - sag
+            drop = 0.07 + 0.02 * rng.uniform(0, 1)
+            wire(f"x10_drop_{k}", [(x, yb_mid, zl), (x, yb_mid, zl - drop)], r=0.0022)
+            FL.cyl(f"x10_sock_{k}", 0.012, 0.034, (x, yb_mid, zl - drop - 0.017), sock, COL, seg=16)
+            bz = zl - drop - 0.034 - 0.027
+            b = FL.sphere(f"x10_bulb_{k}", 0.026, (x, yb_mid, bz), bulb, COL, seg=20, scale=(1, 1, 1.12))
+            b.visible_diffuse = False; b.visible_shadow = False; b.visible_volume_scatter = False
+            g = FL.sphere(f"x10_bshell_{k}", 0.029, (x, yb_mid, bz), shell, COL, seg=20, scale=(1, 1, 1.12)); g.visible_shadow = False
+            L = bpy.data.lights.new(f"x10_bl_{k}", "POINT"); L.color = srgb(255, 182, 110); L.shadow_soft_size = 0.024
+            for f, v in ((1, 0.0), (a0, 0.0), (a0 + 3, X10_BULB["watt"] * 0.55), (a1, X10_BULB["watt"])):
+                L.energy = v; L.keyframe_insert("energy", frame=f)
+            lo = bpy.data.objects.new(f"x10_bl_{k}", L); lo.location = (x, yb_mid, bz - 0.002); FL.link(lo, COL)
+            k += 1
+        y1 = ry[10]
+        for q in ((x + 0.002, y1 + 0.026, top + 0.003), (x + 0.003, y1 + 0.026, 2.499), (x + 0.004, y1 - 0.026, 2.499), (x + 0.005, y1 - 0.026, top + 0.003)):
+            pts.append(q)
+        wire(f"x10_string_{si}", pts)
+    # feed: from the right string's end along the top of RAFTER_10 is avoided (Mocowanie at the rafter end) - the cable
+    # drops from the wrap at x = +0.95 down the deck side of RAFTER_10 to the deck and runs off under the far end
+    wire("x10_feed", [(0.955, ry[10] - 0.028, 2.50), (0.96, ry[10] - 0.03, 1.2), (0.965, ry[10] - 0.03, 0.06), (0.98, ry[10] + 0.2, 0.048), (1.0, 2.79, 0.048)])
+    return k
+
+
+def x10_table(cx=0.0, cy=0.25, L=2.60, W=0.96, h=0.76):
+    """Long oak table for eight (staves along the length, fibres along Y), two benches, laid: linen runner, 8 plates,
+    napkins, 8 wine glasses, 2 water carafes, 3 low glass lanterns with burning candles. No food."""
+    pal = dict(early=srgb(150, 112, 76), late=srgb(118, 84, 54), knot=srgb(96, 66, 44), end_early=srgb(150, 112, 76), end_late=srgb(118, 84, 54), heart=srgb(255, 255, 255))
+    oak = wood("x10_oak", pal, seed=0.31, rough_side=0.6, heart_r=0.0, checks=False, end_dust=False)
+    ns = 5; sw = W / ns
+    for i in range(ns):
+        beam(f"x10_top_{i}", L, (cx - W / 2 + sw * (i + 0.5), cy, h - 0.0225), oak, rot=(math.radians(90), 0, 0), w=sw - 0.004, h=0.045, r=0.003)
+    for sy in (-1, 1):
+        beam(f"x10_apron_{sy}", W - 0.12, (cx, cy + sy * (L / 2 - 0.26), h - 0.09), oak, rot=(0, math.radians(90), 0), w=0.05, h=0.09, r=0.003)
+        for sx in (-1, 1):
+            beam(f"x10_leg_{sx}{sy}", h - 0.045, (cx + sx * (W / 2 - 0.09), cy + sy * (L / 2 - 0.26), (h - 0.045) / 2 + 0.045), oak, rot=(0, 0, 0), w=0.085, r=0.003)
+    for sx in (-1, 1):
+        beam(f"x10_rail_{sx}", L - 0.7, (cx + sx * (W / 2 - 0.09), cy, h - 0.09), oak, rot=(math.radians(90), 0, 0), w=0.05, h=0.09, r=0.003)
+        bx = cx + sx * (W / 2 + 0.34)
+        for i in range(2):
+            beam(f"x10_bench_{sx}_{i}", L - 0.12, (bx - 0.085 + 0.17 * i, cy, 0.445), oak, rot=(math.radians(90), 0, 0), w=0.165, h=0.04, r=0.003)
+        for sy in (-1, 1):
+            beam(f"x10_bleg_{sx}{sy}", 0.38, (bx, cy + sy * (L / 2 - 0.36), 0.235), oak, rot=(0, 0, 0), w=0.30, h=0.06, r=0.003)
+            beam(f"x10_bcap_{sx}{sy}", 0.34, (bx, cy + sy * (L / 2 - 0.36), 0.410), oak, rot=(0, math.radians(90), 0), w=0.06, h=0.03, r=0.002)
+    linen = plain("x10_linen", srgb(206, 198, 182), rough=0.92, noise_bump=0.25, noise_scale=900, col_var=0.06)
+    rbox("x10_runner", (0.40, L - 0.10, 0.003), (cx, cy, h + 0.0015), linen, bevel=0.001)
+    cer = plain("x10_ceramic", srgb(238, 236, 230), rough=0.22, spec=0.5, coat=0.4)
+    nap = plain("x10_napkin", srgb(176, 168, 150), rough=0.95, noise_bump=0.3, noise_scale=800)
+    gl = table_glass_mat()
+    plate = [(0.0, 0.0), (0.085, 0.0), (0.095, 0.004), (0.112, 0.013), (0.132, 0.021), (0.135, 0.024), (0.131, 0.025), (0.110, 0.017), (0.094, 0.008), (0.080, 0.0065), (0.0, 0.0065)]
+    wine = [(0.0, 0.0), (0.036, 0.0), (0.037, 0.002), (0.006, 0.007), (0.0045, 0.095), (0.012, 0.104), (0.034, 0.128), (0.042, 0.160), (0.039, 0.205),
+            (0.0375, 0.205), (0.0405, 0.160), (0.0325, 0.128), (0.011, 0.106), (0.0, 0.104)]
+    car = [(0.0, 0.0), (0.050, 0.0), (0.056, 0.006), (0.058, 0.090), (0.050, 0.150), (0.030, 0.205), (0.028, 0.250), (0.031, 0.258), (0.0285, 0.259), (0.0255, 0.251),
+           (0.0275, 0.205), (0.0475, 0.150), (0.055, 0.090), (0.053, 0.008), (0.0, 0.006)]
+    water = plain("x10_water", srgb(200, 214, 220), rough=0.05, spec=0.6)
+    water.node_tree.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value = 1.0
+    water.node_tree.nodes["Principled BSDF"].inputs["IOR"].default_value = 1.33
+    rnd = np.random.default_rng(1011)
+    for side in (-1, 1):
+        for j, oy in enumerate((-0.975, -0.325, 0.325, 0.975)):
+            px = cx + side * 0.295; py = cy + oy + rnd.uniform(-0.015, 0.015)
+            lathe(f"x10_plate_{side}_{j}", plate, (px, py, h + 0.001), cer, seg=48)
+            lathe(f"x10_plate2_{side}_{j}", [(r * 0.72, z) for r, z in plate], (px, py, h + 0.0075), cer, seg=40)
+            rbox(f"x10_nap_{side}_{j}", (0.13, 0.05, 0.010), (px, py, h + 0.022), nap, bevel=0.004, rot=(0, 0, math.radians(rnd.uniform(-14, 14))))
+            lathe(f"x10_wine_{side}_{j}", wine, (px - side * 0.12, py + 0.17 * side, h), gl, seg=36)
+    for k_, oy in enumerate((-0.62, 0.66)):
+        lathe(f"x10_carafe_{k_}", car, (cx + 0.06 * (1 if k_ else -1), cy + oy, h + 0.003), gl, seg=40)
+        lathe(f"x10_cwater_{k_}", [(0.0, 0.008), (0.052, 0.008), (0.054, 0.09), (0.047, 0.13), (0.0, 0.13)], (cx + 0.06 * (1 if k_ else -1), cy + oy, h + 0.003), water, seg=36)
+    for k_, oy in enumerate((-0.95, 0.0, 0.95)):
+        x10_lantern(f"x10_lan_{k_}", (cx - 0.03 + 0.06 * (k_ % 2), cy + oy, h + 0.003))
+
+
+def x10_lantern(nm, p, scale=1.0, light=1.2):
+    """Low glass lantern: oiled wood base and cap ring, glass cylinder, white candle, flame (emission) + point light."""
+    x, y, z = p; s = scale
+    wd = plain(nm + "_wood", srgb(120, 88, 58), rough=0.6)
+    wax = plain(nm + "_wax", srgb(240, 234, 220), rough=0.5)
+    wax.node_tree.nodes["Principled BSDF"].inputs["Subsurface Weight"].default_value = 0.5
+    FL.cyl(nm + "_base", 0.068 * s, 0.018 * s, (x, y, z + 0.009 * s), wd, COL, seg=40, bevel=0.003)
+    lathe(nm + "_glass", [(0.060 * s, 0.018 * s), (0.060 * s, 0.170 * s), (0.057 * s, 0.170 * s), (0.057 * s, 0.020 * s)], (x, y, z), table_glass_mat(), seg=40)
+    lathe(nm + "_ring", [(0.064 * s, 0.168 * s), (0.064 * s, 0.180 * s), (0.055 * s, 0.180 * s), (0.055 * s, 0.168 * s), (0.064 * s, 0.168 * s)], (x, y, z), wd, seg=40)
+    FL.cyl(nm + "_candle", 0.026 * s, 0.075 * s, (x, y, z + 0.018 * s + 0.0375 * s), wax, COL, seg=28)
+    fl = FL.sphere(nm + "_flame", 0.0055 * s, (x, y, z + 0.018 * s + 0.075 * s + 0.013 * s), emission(nm + "_flm", srgb(255, 170, 80), 30.0), COL, seg=12, scale=(1, 1, 2.3))
+    fl.visible_diffuse = False; fl.visible_shadow = False
+    L = bpy.data.lights.new(nm + "_pt", "POINT"); L.energy = light; L.color = srgb(255, 168, 86); L.shadow_soft_size = 0.008
+    lo = bpy.data.objects.new(nm + "_pt", L); lo.location = (x, y, z + 0.018 * s + 0.075 * s + 0.016 * s); FL.link(lo, COL)
+
+
+def x10_deck():
+    """Warm-tone deck inside the post line (boards along Y on a perimeter rim), on the ground; gravel band around it;
+    light concrete footings under the four Stopa (outside the deck)."""
+    pal = dict(early=srgb(168, 124, 86), late=srgb(136, 98, 66), knot=srgb(104, 72, 48), end_early=srgb(160, 118, 82), end_late=srgb(130, 94, 62), heart=srgb(255, 255, 255))
+    dk = wood("x10_deckw", pal, seed=0.47, rough_side=0.72, heart_r=0.0, checks=False, end_dust=False)
+    X0, X1, Y0, Y1 = -1.55, 1.55, -2.78, 2.78
+    rim = 0.045
+    nb = 21; bw = (X1 - X0 - 2 * rim) / nb
+    for i in range(nb):
+        beam(f"x10_board_{i}", (Y1 - Y0) - 2 * rim - 0.004, (X0 + rim + bw * (i + 0.5), 0.0, 0.031), dk, rot=(math.radians(90), 0, 0), w=bw - 0.006, h=0.028, r=0.002)
+    for sx in (-1, 1):
+        beam(f"x10_rimx_{sx}", Y1 - Y0, (sx * (X1 - rim / 2), 0.0, -0.008), dk, rot=(math.radians(90), 0, 0), w=rim, h=0.106, r=0.002)
+    for sy in (-1, 1):
+        beam(f"x10_rimy_{sy}", X1 - X0 - 2 * rim, (0.0, sy * (Y1 - rim / 2), -0.008), dk, rot=(0, math.radians(90), 0), w=rim, h=0.106, r=0.002)
+    gr = pbr("x10_gravel", "gravel_floor_02", scale=1.4, tint=srgb(210, 204, 194), val=1.4, sat=0.4, bump=0.7)
+    rbox("x10_gravel", (4.6, 7.4, 0.05), (0.0, 0.0, -0.040), gr, bevel=0.01)
+    edge = pbr("x10_edge", "concrete_floor_worn_001", scale=0.7, tint=srgb(200, 196, 188), val=1.4, sat=0.4, bump=0.5)
+    for sx in (-1, 1):
+        rbox(f"x10_edgex_{sx}", (0.06, 7.46, 0.08), (sx * 2.33, 0.0, -0.045), edge, bevel=0.006)
+    for sy in (-1, 1):
+        rbox(f"x10_edgey_{sy}", (4.60, 0.06, 0.08), (0.0, sy * 3.73, -0.045), edge, bevel=0.006)
+    con = pbr("x10_footing", "concrete_floor_worn_001", scale=0.6, tint=srgb(206, 202, 194), val=2.3, sat=0.5, bump=0.8)
+    for k, (x, y) in enumerate(((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95))):
+        rbox(f"x10_foot{k}", (0.40, 0.40, 0.30), (x, y, -0.150), con, bevel=0.012)
+
+
+def shot_X10():
+    x10_night_world()
+    lm = varied_lawn("lawn_x10", (90.0, 90.4, -90.4, -90.0)); tame_bounce(lm)
+    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
+    styled_pergola(0.44)
+    x10_deck()
+    x10_table()
+    nb = x10_garlands()
+    print("X10 bulbs", nb)
+    polish_house("x10_house", 0.0, 17.0, 0.0, W=11.0, D=9.0, H=5.6, pitch=32.0,
+                 openings=[(-3.4, 3.30, 1.3, 1.40), (3.4, 3.30, 1.3, 1.40), (-3.6, 0.85, 1.4, 1.45)],
+                 door=(0.0, 0.02, 3.0, 2.30), furnish=True, tint=(196, 192, 186), lit=2.2)
+    sc_m = plain("x10_sconce", srgb(226, 222, 214), rough=0.5); sc_g = emission("x10_sconce_g", srgb(255, 186, 116), 14.0)
+    for sx in (-1, 1):                                       # two warm wall lights beside the HS door: light pools on the render
+        xx, yy = sx * 2.05, 17.0 - 4.5 - 0.06
+        rbox(f"x10_sconce_{sx}", (0.12, 0.10, 0.22), (xx, yy, 2.45), sc_m, bevel=0.01)
+        g_ = rbox(f"x10_sconce_g{sx}", (0.09, 0.02, 0.16), (xx, yy - 0.05, 2.45), sc_g, bevel=0.004); g_.visible_diffuse = False
+        for zz, dz in ((2.33, -1), (2.57, 1)):
+            Ls = bpy.data.lights.new(f"x10_scl_{sx}{dz}", "SPOT"); Ls.energy = 22; Ls.color = srgb(255, 186, 116); Ls.spot_size = math.radians(110); Ls.spot_blend = 0.8; Ls.shadow_soft_size = 0.03
+            lo_ = bpy.data.objects.new(f"x10_scl_{sx}{dz}", Ls); lo_.location = (xx, yy - 0.08, zz); FL.link(lo_, COL)
+            lo_.rotation_euler = (math.pi if dz > 0 else 0.0, 0, 0)
+    x10_lantern("x10_glan_c1", (-1.22, -3.32, -0.015), scale=1.6, light=2.2)    # gravel lantern at the front-left corner (warm on Stopa C1)
+    x10_lantern("x10_glan_c3", (2.05, 3.35, -0.015), scale=1.6, light=2.2)
+    sprig_hedge("x10_hedge_l", (-5.4, -12.0), (-5.4, 9.5), height=2.6, depth=1.0, density=110, seed=1001)
+    sprig_hedge("x10_hedge_r", (5.6, -12.0), (5.6, 9.5), height=2.6, depth=1.0, density=110, seed=1002)
+    sprig_hedge("x10_bg_back", (-30.0, 24.0), (30.0, 24.0), height=4.2, depth=1.5, density=55, seed=1003)
+    sprig_hedge("x10_bg_l", (-16.0, -14.0), (-16.0, 24.0), height=3.8, depth=1.4, density=55, seed=1004)
+    sprig_hedge("x10_bg_r", (16.0, -14.0), (16.0, 24.0), height=3.8, depth=1.4, density=55, seed=1005)
+    try:
+        for k, (pid, x, y, sc, rz) in enumerate((("shrub_02", -2.75, -3.05, 1.0, 0.4), ("shrub_04", 2.85, -2.6, 1.05, 2.1), ("shrub_02", -2.9, 2.2, 1.1, 1.3),
+                                               ("shrub_04", 3.0, 3.2, 0.95, 4.0), ("shrub_02", -4.4, 6.8, 1.3, 2.7), ("shrub_04", 4.5, 7.5, 1.25, 5.2))):
+            instance(import_ph_model(pid, loc=(0, 0, -100 - k)), (x, y, -0.06), rot=(0, 0, rz), scale=sc)
+        tr = import_ph_model("island_tree_02", loc=(0, 0, -150))
+        for k, (x, y, sc) in enumerate(((-8.8, 4.0, 1.30), (-9.6, 15.5, 1.20), (9.4, 16.5, 1.25), (8.8, 2.5, 1.10))):
+            instance(tr, (x, y, -0.07), rot=(0, 0, 0.9 + 1.7 * k), scale=sc)
+    except Exception as e:
+        print("WARN plants X10", e)
+    T_ = (90.0, 90.4, -90.4, -90.0)
+    lawn_blades_v(-5.0, 5.2, -10.0, -3.75, 1400.0, 1011, T_)
+    lawn_blades_v(-5.0, -2.36, -3.75, 9.0, 1000.0, 1012, T_)
+    lawn_blades_v(2.36, 5.2, -3.75, 9.0, 1000.0, 1013, T_)
+    lawn_blades_v(-2.36, 2.36, 3.76, 9.0, 1000.0, 1014, T_)
+    gf = area("x10_fill", (-1.5, -8.0, 4.0), (0.0, 0.0, 1.2), 14, 4.0, srgb(150, 170, 230)); gf.visible_glossy = False
+    S.frame_start, S.frame_end = 1, X10_END
+    baked_camera(flight_path(X10_WP, X10_END, floor=0.12, sigma=10.0, ease_out=34, mono=True), fstop=2.8)
+    cam = S.camera
+    for f, fs in ((1, 2.8), (80, 3.2), (205, 4.0), (330, 4.0), (440, 5.0), (525, 5.6)):
+        cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
+    S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.35
+
+
+XSHOTS["X10"] = shot_X10; XEXPO["X10"] = 0.2; XBAKED.add("X10")
