@@ -13,10 +13,9 @@ export const X61_CFG = {
   captions: [
     { text: "Masz już drewno na pergolę?", start: 0.36, end: 1.72 },
     { text: "Wtedy bierzesz same łączniki.", start: 1.96, end: 3.60 },
-    { text: "A jeśli nie masz?", start: 4.50, end: 5.38 },
+    { text: "A jeśli nie masz?", start: 4.40, end: 5.38 },
     { text: "Weź łączniki z naszym drewnem,\nimpregnowanym zanurzeniowo.", start: 5.62, end: 9.32 },
-    { text: "Wolisz gotową?", start: 10.04, end: 10.74 },
-    { text: "Zrobimy całość z montażem.", start: 10.98, end: 12.62 },
+    { text: "Wolisz gotową?\nZrobimy całość z montażem.", start: 10.04, end: 12.62 },
     { text: "Trzy sposoby,\nte same łączniki.", start: 12.94, end: 14.80 },
   ],
 };
@@ -39,7 +38,7 @@ const Caption: React.FC<{ text: string; dur: number }> = ({ text, dur }) => {
   const o = Math.min(k(f, [0, 6], [0, 1]), k(f, [dur - 9, dur], [1, 0]));
   return (
     <>
-      <div style={{ position: "absolute", left: 60, top: 1200, width: 960, height: 240, opacity: o * 0.30, background: "radial-gradient(ellipse 50% 50% at 50% 50%, rgba(11,12,13,.56), rgba(11,12,13,0) 100%)" }} />
+      <div style={{ position: "absolute", left: 60, top: 1200, width: 960, height: 240, opacity: o * 0.62, background: "radial-gradient(ellipse 50% 50% at 50% 50%, rgba(11,12,13,.56), rgba(11,12,13,0) 100%)" }} />
       <div style={{ position: "absolute", top: 1258, left: 100, width: 880, textAlign: "center", fontFamily: FONT, fontWeight: 600, fontSize: 44, lineHeight: 1.25,
         color: "white", whiteSpace: "pre-line", letterSpacing: "-0.01em", textShadow: "0 2px 18px rgba(0,0,0,.72), 0 0 3px rgba(0,0,0,.55), 0 1px 1px rgba(0,0,0,.35)", opacity: o,
         translate: `0px ${k(f, [0, 8], [10, 0])}px`, filter: `blur(${(1 - Math.min(1, k(f, [0, 6], [0, 1]))) * 6}px)` }}>

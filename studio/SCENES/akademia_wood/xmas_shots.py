@@ -1914,15 +1914,15 @@ XSHOTS["X07"] = shot_X07; XEXPO["X07"] = 0.28; XBAKED.add("X07"); XCUTS["X07"] =
 # layout.json (4 Stopa, 4 Trojak 3D, 22 Mocowanie belek 2; 4 posts, 4 beams, 11 rafters) - the same exact STEP meshes.
 X61_END = 546
 X61_S1, X61_S2, X61_ST = (-11.0, -2.55), (-7.35, -2.55), (-4.95, -2.95)           # platform centres; stack front-end centre
-X61_WP = [
+X61_WP = [                                                        # pre-final r1 P0-4: whole pergola in frame from f429
     (1,   (-11.95, -4.45, 1.30), (-11.50, -2.55, 0.20), 34.0),
-    (112, (-10.75, -4.75, 1.42), (-10.70, -2.45, 0.20), 31.0),
-    (165, (-7.95, -4.95, 1.46), (-7.35, -2.40, 0.22), 30.0),
-    (280, (-5.55, -5.25, 1.40), (-5.25, -2.30, 0.26), 28.0),
-    (340, (-3.60, -6.00, 1.62), (-1.75, -2.40, 1.45), 28.0),
-    (400, (-2.65, -6.70, 1.70), (-0.60, -1.40, 1.50), 25.0),
-    (470, (-2.05, -8.00, 1.72), (0.38, 0.00, 0.52), 21.5),
-    (546, (-1.95, -8.40, 1.74), (0.42, 0.00, 0.44), 21.0),
+    (104, (-10.75, -4.75, 1.42), (-10.70, -2.45, 0.20), 31.0),
+    (158, (-7.85, -4.95, 1.46), (-7.25, -2.40, 0.22), 30.0),
+    (262, (-5.55, -5.30, 1.40), (-5.20, -2.30, 0.26), 28.0),
+    (318, (-3.20, -6.35, 1.64), (-1.00, -2.00, 1.50), 26.0),
+    (372, (-2.40, -7.20, 1.70), (0.10, -0.80, 1.42), 22.5),
+    (430, (-2.10, -7.75, 1.72), (0.38, 0.00, 1.00), 21.0),
+    (546, (-1.95, -8.40, 1.74), (0.42, 0.00, 0.55), 21.0),
 ]
 
 
@@ -1953,13 +1953,14 @@ def x61_platform(nm, cx, cy, rotz, seed):
     """Low platform of old grey planks (clearly not RIVON timber) with the connector set."""
     pal = dict(early=srgb(134, 124, 112), late=srgb(96, 88, 80), knot=srgb(70, 62, 54), end_early=srgb(120, 112, 100), end_late=srgb(90, 82, 74), heart=srgb(255, 255, 255))
     old = wood(nm + "_old", pal, seed=seed, rough_side=0.85, heart_r=0.0, checks=True, end_dust=False)
+    leg = wood(nm + "_leg", dict(pal, end_early=srgb(104, 98, 90), end_late=srgb(88, 82, 75)), seed=seed + 0.37, rough_side=0.85, heart_r=0.0, checks=True, end_dust=False, pith=(0.16, -0.11))
     blk = wood(nm + "_blk", pal, seed=seed + 0.2, rough_side=0.6, heart_r=0.0, checks=False, end_dust=False)
     R = Matrix.Rotation(rotz, 3, "Z"); H = 0.30
     def W(x, y): v = R @ Vector((x, y, 0)); return (cx + v.x, cy + v.y)
     for i in range(12):
         x, y = W(0, -0.82 + 0.15 * i); beam(f"{nm}_pl{i}", 2.16, (x, y, H - 0.0175), old, rot=(0, math.radians(90), rotz), w=0.035, h=0.144, r=0.004)
     for sx in (-0.82, 0.0, 0.82):
-        x, y = W(sx, 0); beam(f"{nm}_br{sx}", 1.70, (x, y, (H - 0.035) / 2), old, rot=(math.radians(90), 0, rotz), w=0.10, h=H - 0.035, r=0.005)
+        x, y = W(sx, 0); beam(f"{nm}_br{sx}", 1.70, (x, y, (H - 0.035 - 0.016) / 2), leg, rot=(math.radians(90), 0, rotz), w=0.10, h=H - 0.035 + 0.016, r=0.005)
     for i in range(4):                                                      # back row: Trojak 3D as mounted (logo face to the camera), arms on small oak blocks
         dx = -0.75 + 0.50 * i; x, y = W(dx, 0.56); obs, sz = x61_place(f"INST_TROJAK_C1", (x, y), rotz, H)
         bpy.context.view_layer.update()
@@ -1979,6 +1980,7 @@ def x61_stack(cx, cy, rotz):
     def put(L, x, z, w, h):
         nonlocal n
         v = R @ Vector((x, L / 2, 0)); beam(f"x61_t{n}", L, (cx + v.x, cy + v.y, z), pine, rot=(math.radians(90), 0, rotz), w=w, h=h, r=0.002); n += 1
+    Z0 = -0.0135; n_before = set(bpy.data.objects)
     big = sorted((max(t["size_mm"]) / 1000 for t in T.values() if t["kind"] in ("post", "beam")), reverse=True); raf = [max(t["size_mm"]) / 1000 for t in T.values() if t["kind"] == "rafter"]
     order = [big[0], big[2], big[4], big[6], big[7], big[5], big[3], big[1]]; bw = 0.094; z = 0.12 + 0.10
     def stick(y, z_, L=1.06): v = R @ Vector((0, y, 0)); beam(f"x61_s{y:.1f}_{z_:.2f}", L, (cx + v.x, cy + v.y, z_), st, rot=(0, math.radians(90), rotz), w=0.028, r=0.002)
@@ -1993,16 +1995,44 @@ def x61_stack(cx, cy, rotz):
     for y in (0.35, 1.25, 2.15): stick(y, z + 0.0475 + 0.014, 0.92)
     z = z + 0.0475 + 0.028 + 0.0475
     for i in range(5): put(raf[6 + i], -0.32 + 0.16 * i, z, 0.045, 0.095)
+    for o in set(bpy.data.objects) - n_before: o.location.z += Z0             # P0-1: base blocks rest on the cobbles
+
+
+def x61_brick_mat():
+    """Brick wall in world space (no seams between wall boxes), real course height 75 mm (12 courses per 0.9 m tile); three samples
+    shifted by whole courses (4 / 8 of 12) are switched by large noise patches, so no horizontal bands repeat."""
+    m, T = new_mat("x61_brick"); b = T.b; P = T.n("ShaderNodeNewGeometry").outputs["Position"]; sc = 0.90
+    def smp(dz, dx):
+        mp = T.n("ShaderNodeMapping"); mp.inputs["Location"].default_value = (dx, 0, dz); mp.inputs["Scale"].default_value = (1 / sc,) * 3; T.l(P, mp.inputs[0])
+        return [T.img(ph_tex("large_red_bricks", k), mp.outputs[0], proj="BOX", **({} if k == "diff" else dict(cs="Non-Color"))).outputs[0] for k in ("diff", "rough")]
+    A_, B_, C_ = smp(0, 0), smp(4 / 12, 0), smp(8 / 12, 0)
+    n1 = T.noise(P, 1.1, 3.0, 0.55); n2 = T.noise(T.vmath("ADD", P, (13.7, 0, 5.1)).outputs[0], 1.3, 3.0, 0.55)
+    w1 = T.maprange(n1.outputs["Fac"], 0.485, 0.515, 0.0, 1.0); w2 = T.maprange(n2.outputs["Fac"], 0.485, 0.515, 0.0, 1.0)
+    col = T.mix(w2, T.mix(w1, A_[0], B_[0]), C_[0]); rg = T.mix(w2, T.mix(w1, A_[1], B_[1]), C_[1])
+    bw = T.n("ShaderNodeRGBToBW"); T.l(col, bw.inputs[0])
+    hs = T.n("ShaderNodeHueSaturation"); hs.inputs["Saturation"].default_value = 0.66; hs.inputs["Value"].default_value = 0.95; T.l(T.mix(1.0, col, srgb(214, 186, 160), "MULTIPLY"), hs.inputs["Color"])
+    n3 = T.noise(P, 0.45, 4.0, 0.6); n4 = T.noise(P, 2.3, 3.0, 0.6)
+    c = T.mix(1.0, hs.outputs[0], T.mix(T.maprange(n3.outputs["Fac"], 0.35, 0.65, 0.0, 1.0), srgb(208, 194, 180), srgb(255, 246, 236)), "MULTIPLY")
+    c = T.mix(T.maprange(n4.outputs["Fac"], 0.56, 0.76, 0.0, 0.30), c, srgb(150, 106, 84)); T.l(c, b.inputs["Base Color"])
+    rb = T.n("ShaderNodeRGBToBW"); T.l(rg, rb.inputs[0]); T.l(rb.outputs[0], b.inputs["Roughness"])
+    bp = T.n("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.8; bp.inputs["Distance"].default_value = 0.004; T.l(bw.outputs[0], bp.inputs["Height"]); T.l(bp.outputs[0], b.inputs["Normal"])
+    return m
+
+
+def x61_yard_mat():
+    """Cobbles in world space: softer relief, moss in some joints, large damp / dry patches."""
+    m = pbr("x61_cobble", "cobblestone_square", scale=1.7, tint=srgb(226, 216, 202), val=1.25, sat=0.55, bump=0.75); T = NT(m); b = T.b
+    src = b.inputs["Base Color"].links[0].from_socket; P = T.n("ShaderNodeNewGeometry").outputs["Position"]
+    bw = T.n("ShaderNodeRGBToBW"); T.l(src, bw.inputs[0]); joint = T.maprange(bw.outputs[0], 0.20, 0.07, 0.0, 1.0)
+    n1 = T.noise(P, 0.55, 4.0, 0.6); n2 = T.noise(P, 1.9, 4.0, 0.65)
+    c = T.mix(T.math("MULTIPLY", joint, T.maprange(n2.outputs["Fac"], 0.46, 0.60, 0.0, 0.85)), src, srgb(74, 88, 42))
+    c = T.mix(1.0, c, T.mix(T.maprange(n1.outputs["Fac"], 0.38, 0.62, 0.0, 1.0), srgb(196, 192, 190), srgb(255, 252, 246)), "MULTIPLY"); T.l(c, b.inputs["Base Color"])
+    return m
 
 
 def x61_barn(y=5.2, x0=-17.0, x1=8.6, H=3.15):
     """Restored brick farm building: brick wall on a stone plinth, two timber windows, a big plank gate, clay-tile roof."""
-    br = pbr("x61_brick", "large_red_bricks", scale=1.5, tint=srgb(214, 186, 160), val=0.95, sat=0.66, bump=0.9)
-    Tb = NT(br); bb = Tb.b; srcb = bb.inputs["Base Color"].links[0].from_socket; gp = Tb.n("ShaderNodeNewGeometry").outputs["Position"]       # large-scale weathering hides the 1.5 m tiling
-    n1 = Tb.noise(gp, 0.55, 4.0, 0.6); n2 = Tb.noise(gp, 2.3, 3.0, 0.6)
-    cb = Tb.n("ShaderNodeMix"); cb.data_type = "RGBA"; cb.blend_type = "MULTIPLY"; cb.inputs["Factor"].default_value = 1.0; Tb.l(srcb, cb.inputs[6])
-    Tb.l(Tb.mix(Tb.maprange(n1.outputs["Fac"], 0.35, 0.65, 0.0, 1.0), srgb(205, 188, 172), srgb(255, 246, 234)), cb.inputs[7])
-    Tb.l(Tb.mix(Tb.maprange(n2.outputs["Fac"], 0.55, 0.75, 0.0, 0.35), cb.outputs[2], srgb(150, 106, 84)), bb.inputs["Base Color"])
+    br = x61_brick_mat()
     holes = [(-13.2, 1.0, 1.1, 1.1), (-9.1, 1.0, 1.1, 1.1), (5.1, 1.0, 1.1, 1.1)]; gate = (-4.6, 0.0, 2.7, 2.5); xs = sorted([(h[0] - h[2] / 2, h[0] + h[2] / 2, h[1], h[1] + h[3]) for h in holes + [gate]]); cur = x0
     def wall(a, b, za, zb, k): rbox(f"x61_w{k}", (b - a, 0.40, zb - za), ((a + b) / 2, y + 0.20, (za + zb) / 2), br, bevel=0)
     for k, (a, b, za, zb) in enumerate(xs):
@@ -2021,7 +2051,7 @@ def x61_barn(y=5.2, x0=-17.0, x1=8.6, H=3.15):
         beam(f"x61_lin{k}", w + 0.5, (cx, y + 0.09, z + h + 0.09), lint, rot=(0, math.radians(90), 0), w=0.18, h=0.20, r=0.006)
         rbox(f"x61_sill{k}", (w + 0.16, 0.30, 0.06), (cx, y + 0.06, z - 0.02), st, bevel=0.008)
         fy = y + 0.17
-        for nm, sz, c in (("l", (0.07, 0.06, h), (cx - w / 2 + 0.035, fy, z + h / 2)), ("r", (0.07, 0.06, h), (cx + w / 2 - 0.035, fy, z + h / 2)), ("b", (w, 0.06, 0.08), (cx, fy, z + 0.04)), ("t", (w, 0.06, 0.07), (cx, fy, z + h - 0.035)),
+        for nm, sz, c in (("l", (0.07, 0.06, h - 0.15), (cx - w / 2 + 0.035, fy, z + h / 2 + 0.005)), ("r", (0.07, 0.06, h - 0.15), (cx + w / 2 - 0.035, fy, z + h / 2 + 0.005)), ("b", (w, 0.06, 0.08), (cx, fy, z + 0.04)), ("t", (w, 0.06, 0.07), (cx, fy, z + h - 0.035)),
                           ("m", (0.06, 0.055, h), (cx, fy, z + h / 2)), ("h1", (w, 0.045, 0.028), (cx, fy, z + h * 0.36)), ("h2", (w, 0.045, 0.028), (cx, fy, z + h * 0.68))):
             rbox(f"x61_wf{k}{nm}", sz, c, wf, bevel=0.004)
         g = rbox(f"x61_gl{k}", (w - 0.1, 0.008, h - 0.1), (cx, fy + 0.012, z + h / 2), gl, bevel=0); g.visible_shadow = False
@@ -2047,7 +2077,7 @@ def x61_barn(y=5.2, x0=-17.0, x1=8.6, H=3.15):
 
 def shot_X61():
     day_sun(5.6, 36.0, 238.0, sky_strength=0.12, col=(255, 234, 208), hdri=1.0, clamp=2.0)          # clear morning, one sun from the front-left
-    cob = pbr("x61_cobble", "cobblestone_square", scale=1.7, tint=srgb(226, 216, 202), val=1.25, sat=0.55, bump=1.6)
+    cob = x61_yard_mat()
     rbox("x61_yard", (60, 40, 0.02), (0, -4.0, -0.0225), cob, bevel=0)
     styled_pergola(0.61); pcm = powder_coat_macro()
     for o in bpy.data.collections["PERGOLA"].all_objects:                    # shared STEP meshes: pergola and the laid-out sets get the same coat
@@ -2062,22 +2092,30 @@ def shot_X61():
     x61_stack(X61_ST[0], X61_ST[1], math.radians(12.0))
     clay = plain("x61_pot", srgb(168, 112, 82), rough=0.8, noise_bump=0.4, noise_scale=80, col_var=0.15); soil = plain("x61_soil", srgb(52, 40, 30), rough=0.95, noise_bump=0.6, noise_scale=300)
     pot = [(0.0, 0.0), (0.20, 0.0), (0.24, 0.05), (0.29, 0.52), (0.31, 0.56), (0.28, 0.56), (0.26, 0.53), (0.21, 0.06), (0.0, 0.06)]
-    for j, (x, y, sc) in enumerate(((-11.2, 4.55, 1.0), (-7.0, 4.55, 0.9), (-2.75, 4.6, 1.05), (3.3, 4.5, 0.95), (6.9, 4.55, 1.0))):
+    for j, (x, y, sc) in enumerate(((-11.2, 4.55, 1.0), (-7.0, 4.55, 0.9), (-2.75, 4.6, 1.05), (3.3, 4.5, 0.95), (6.0, 4.55, 1.0))):
         lathe(f"x61_pot{j}", [(r * sc, z * sc) for r, z in pot], (x, y, -0.012), clay, seg=40); lathe(f"x61_soil{j}", [(0.0, 0.50 * sc), (0.27 * sc, 0.50 * sc)], (x, y, -0.012), soil, seg=32)
-        sprig_ball(f"x61_green{j}", (x, y, 0.80 * sc), 0.42 * sc, density=170, flowers=None, seed=6140 + j)
+        sprig_ball(f"x61_green{j}", (x, y, 0.80 * sc), 0.42 * sc, density=270, flowers=None, seed=6140 + j)
     tb = wood("x61_table", dict(early=srgb(150, 112, 76), late=srgb(118, 84, 54), knot=srgb(96, 66, 44), end_early=srgb(150, 112, 76), end_late=srgb(118, 84, 54), heart=srgb(255, 255, 255)), seed=0.5, rough_side=0.6, heart_r=0.0, checks=False, end_dust=False)
-    for i in range(3): beam(f"x61_bt{i}", 1.7, (0.55 + 0.145 * i, 0.9, 0.44), tb, rot=(math.radians(90), 0, 0), w=0.138, h=0.045, r=0.004)          # plain bench under the pergola
-    for sy in (-1, 1): beam(f"x61_bl{sy}", 0.39, (0.695, 0.9 + sy * 0.6, 0.185), tb, rot=(0, 0, 0), w=0.36, h=0.06, r=0.004)
-    sprig_hedge("x61_bg_r", (11.5, -14.0), (11.5, 16.0), height=3.6, depth=1.4, density=70, seed=6101); sprig_hedge("x61_bg_l", (-19.5, -14.0), (-19.5, 14.0), height=3.6, depth=1.4, density=70, seed=6102)
+    for i in range(3): beam(f"x61_bt{i}", 1.7, (-0.75 + 0.145 * i, 0.9, 0.436), tb, rot=(math.radians(90), 0, 0), w=0.138, h=0.045, r=0.004)          # plain bench under the pergola
+    for sy in (-1, 1): beam(f"x61_bl{sy}", 0.39, (-0.605, 0.9 + sy * 0.6, 0.181), tb, rot=(0, 0, 0), w=0.36, h=0.06, r=0.004)
+    rr = np.random.default_rng(6161); lf = [plain(f"x61_leaf{k}", c, rough=0.75, col_var=0.2, noise_scale=30) for k, c in enumerate((srgb(150, 104, 52), srgb(118, 78, 44), srgb(164, 132, 70)))]; Vl, Fl, Ml = [], [], []
+    for k in range(95):                                                      # scattered dry leaves (curled, resting on the stones)
+        x, y = rr.uniform(-13.5, 5.0), rr.uniform(-7.6, 4.2); a, L_ = rr.uniform(0, 6.28), rr.uniform(0.035, 0.060); c0 = len(Vl)
+        for u, w_ in ((-0.5, 0.0), (-0.2, 0.24), (0.15, 0.26), (0.5, 0.0)):
+            for v in ((-1, 1) if w_ else (0,)):
+                px, py = u * L_, v * w_ * L_; Vl.append((x + px * math.cos(a) - py * math.sin(a), y + px * math.sin(a) + py * math.cos(a), -0.0085 + 0.010 * abs(v) * rr.uniform(0.3, 1.0) + 0.006 * abs(u)))
+        Fl += [[c0, c0 + 1, c0 + 2], [c0 + 1, c0 + 3, c0 + 4, c0 + 2], [c0 + 3, c0 + 5, c0 + 4]]; Ml += [k % 3] * 3
+    ml = bpy.data.meshes.new("x61_leaves"); ml.from_pydata(Vl, [], Fl); ml.update(); [ml.materials.append(q) for q in lf]; ml.polygons.foreach_set("material_index", np.array(Ml, np.int32)); FL.link(bpy.data.objects.new("x61_leaves", ml), COL)
+    sprig_hedge("x61_bg_r", (11.5, -14.0), (11.5, 16.0), height=3.6, depth=1.4, density=120, seed=6101); sprig_hedge("x61_bg_l", (-19.5, -14.0), (-19.5, 14.0), height=3.6, depth=1.4, density=100, seed=6102)
     try:
         tr = import_ph_model("island_tree_02", loc=(0, 0, -150))
-        for k, (x, y, sc) in enumerate(((-13.0, 14.5, 2.9), (-5.5, 16.0, 3.2), (1.5, 15.0, 3.0), (7.5, 16.5, 3.3), (14.0, 9.0, 2.2), (15.0, -2.0, 1.8))): instance(tr, (x, y, -0.05), rot=(0, 0, 0.8 + 1.9 * k), scale=sc)
+        for k, (x, y, sc) in enumerate(((-15.0, 15.0, 1.5), (-11.0, 16.5, 1.6), (-7.2, 15.2, 1.45), (-3.0, 16.4, 1.6), (0.8, 15.0, 1.5), (4.4, 16.6, 1.6), (8.2, 15.4, 1.5), (12.0, 16.0, 1.6), (15.5, 12.0, 1.5), (15.0, 3.0, 1.5))): instance(tr, (x, y, 5.1 if x < 10 else -0.05), rot=(0, 0, 0.8 + 1.9 * k), scale=sc)
     except Exception as e:
         print("WARN trees X61", e)
     rc = bpy.data.collections.new("x61_glint_receivers")                    # soft cards seen only in the coat of the laid-out parts (never in glass / timber)
     for o in X61_SETS: rc.objects.link(o)
     for k, (cx, _) in enumerate((X61_S1, X61_S2)):
-        for nm, loc, tgt, e in (("lo", (cx + 0.6, -5.6, 0.35), (cx, -2.6, 0.45), 30.0), ("hi", (cx, 1.4, 2.6), (cx, -2.5, 0.40), 22.0)):
+        for nm, loc, tgt, e in (("lo", (cx + 0.6, -5.6, 0.35), (cx, -2.6, 0.45), 90.0), ("hi", (cx, 1.4, 1.65), (cx, -2.5, 0.40), 26.0)):
             g_ = area(f"x61_gl_{nm}{k}", loc, tgt, e, 3.0, srgb(240, 243, 250), size_y=1.0); g_.visible_diffuse = False; g_.light_linking.receiver_collection = rc
     gf = area("x61_fill", (-4.0, -10.0, 4.5), (-4.0, 0.0, 0.8), 60, 5.0, srgb(224, 232, 248)); gf.visible_glossy = False
     S.frame_start, S.frame_end = 1, X61_END
