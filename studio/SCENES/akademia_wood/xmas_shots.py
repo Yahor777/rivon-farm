@@ -51,7 +51,7 @@ def varied_lawn(name, rect, dry=0.75):
     return m
 
 
-def lawn_blades_v(x0, x1, y0, y1, density, seed, rect, daisies=0.0):
+def lawn_blades_v(x0, x1, y0, y1, density, seed, rect, daisies=0.0, tall=1.0, edge=None):
     """Lawn blades with soft density/height patches, a thinner worn band and a few blades creeping 2-6 cm over the
     kerb; optional sparse daisies (white rays, yellow eye) standing just above the blades."""
     rnd = np.random.default_rng(seed)
@@ -68,10 +68,12 @@ def lawn_blades_v(x0, x1, y0, y1, density, seed, rect, daisies=0.0):
     worn = (~inside) & (dist < 0.10 + 0.08 * (0.5 + 0.5 * np.sin(y * 6.0 + x * 2.0)))
     keep_p = (0.4 + 0.6 * patch) * np.where(worn, 0.35, 1.0) * np.where(on_kerb, 0.25, 1.0)
     keep = (rnd.uniform(0, 1, N_) < keep_p) & ((~inside) | on_kerb)
+    if edge is not None:                                   # RVN-0012: unmown meadow only below a wavy line y < edge(x) (soft ragged border)
+        keep &= y < edge(x) + rnd.normal(0, 0.12, N_)
     x, y, patch, worn, on_kerb = x[keep], y[keep], patch[keep], worn[keep], on_kerb[keep]; N_ = len(x)
     a = rnd.uniform(0, 2 * np.pi, N_)
-    hh = rnd.uniform(0.022, 0.05, N_) * (0.7 + 0.9 * patch) * np.where(worn, 0.6, 1.0)
-    w = rnd.uniform(0.002, 0.0035, N_)
+    hh = rnd.uniform(0.022, 0.05, N_) * (0.7 + 0.9 * patch) * np.where(worn, 0.6, 1.0) * tall
+    w = rnd.uniform(0.002, 0.0035, N_) * (tall ** 0.5)
     lean = rnd.normal(0, 0.28, N_); la = rnd.uniform(0, 2 * np.pi, N_)
     z0 = np.where(on_kerb, -0.022, -0.062)
     V = np.zeros((N_ * 3, 3))
@@ -92,10 +94,12 @@ def lawn_blades_v(x0, x1, y0, y1, density, seed, rect, daisies=0.0):
         nd = int((x1 - x0) * (y1 - y0) * daisies)
         dx_ = rnd.uniform(x0, x1, nd); dy_ = rnd.uniform(y0, y1, nd)
         ok = ~((dx_ > gx0 - 0.15) & (dx_ < gx1 + 0.15) & (dy_ > gy0 - 0.15) & (dy_ < gy1 + 0.15))
+        if edge is not None:
+            ok &= dy_ < edge(dx_) - 0.25
         dx_, dy_ = dx_[ok], dy_[ok]
         Vd, Fd, Md = [], [], []
         for i in range(len(dx_)):
-            r_ = rnd.uniform(0.007, 0.011); z_ = -0.062 + rnd.uniform(0.035, 0.06); tilt = rnd.normal(0, 0.25, 2)
+            r_ = rnd.uniform(0.007, 0.011) * (tall ** 0.3); z_ = -0.062 + rnd.uniform(0.035, 0.06) * tall; tilt = rnd.normal(0, 0.25, 2)
             c0 = len(Vd); Vd.append([dx_[i], dy_[i], z_ + 0.001])
             for j in range(10):
                 t_ = 2 * np.pi * j / 10
@@ -2140,14 +2144,15 @@ X12_KIT = dict(board=(-5.30, 0.0), timber_x0=-7.30, raft_x0=-4.42)
 X12_T = dict(stopa=(-2, 9, 30), stopa_set=10, post=(30, 11, 36), post_drop=12, anch=(52, 80), post_scr=(118, 136),
              long=((100, 136), (92, 128)), troj=(112, 6, 30), ends=((124, 158), (130, 164)),
              tr_slide=(166, 184), en_slide=(180, 198), join=(196, 216), drop=(214, 236), troj_scr=(236, 256),
-             mocow=(234, 1.7, 24), mocow_drop=10, side_scr=(300, 322), raft=(288, 6.0, 28), raft_drop=12, up_scr=(366, 392))
+             mocow=(234, 1.7, 24), mocow_drop=10, side_scr=(300, 322), raft=(288, 6.0, 28), raft_drop=12, up_scr=(370, 396))
 X12_LIFT, X12_JOIN, X12_TROJ, X12_ENDS = 0.55, 0.80, 0.45, 0.45
-X12_WP = [                                                      # one move, orbit -140 deg -> -118 deg around the pergola in the 2nd half
+X12_WP = [                                                      # one move; pre-final r1 (review_prefinal_r1.md) P0-1/P0-2/P1-5
     (1,   (-5.10, -1.30, 3.10), (-5.05, 0.25, 0.00), 25.0),     # hook: almost straight down on the board (Stopa / Trojak rows, Mocowanie grid, timber)
-    (70,  (-6.80, -6.00, 5.20), (-1.60, 0.20, 0.30), 22.0),     # rise + pull back: kit lower left, all four footings in frame for the post landings
+    (22,  (-5.30, -2.10, 3.40), (-4.90, 0.25, 0.05), 24.5),     # P0-2: slow drift first - the knolling reads >= 0.7 s
+    (70,  (-7.00, -6.30, 5.40), (-1.30, 0.20, 0.20), 19.0),     # rise + pull back: kit lower left, all four footings in frame for the post landings
     (170, (-7.50, -7.60, 5.00), (-0.40, 0.20, 1.50), 21.0),     # high 3/4 from the left: frame assembles at 3.1 m, the kit lower left
-    (300, (-6.20, -8.60, 4.20), (0.40, 0.30, 1.25), 21.5),      # orbit right + descent through the hanger / rafter waves
-    (450, (-4.60, -8.80, 3.20), (0.95, 0.40, 0.95), 22.5),      # 3/4 from above the frame (rafter rhythm reads), lake behind
+    (300, (-6.20, -8.60, 4.60), (0.40, 0.30, 0.60), 21.5),      # orbit right through the hanger / rafter waves (height monotone)
+    (450, (-2.12, -9.00, 4.60), (1.30, 0.40, -0.60), 24.0),     # 3/4 from ~12 deg above the roof: rafter rhythm + hangers read, lake behind
 ]
 
 
@@ -2331,7 +2336,7 @@ def x12_animate(f0, f1):
 def x12_kit_props(kit):
     """Birch plywood board on three battens (connectors), square timber stickers (posts, beams, rafters)."""
     bx, by = X12_KIT["board"]
-    ply = pbr("x12_ply", "plywood", scale=0.9, tint=srgb(242, 236, 224), val=2.1, sat=0.50, bump=0.3)
+    ply = pbr("x12_ply", "plywood", scale=0.9, tint=srgb(238, 220, 188), val=3.0, sat=0.80, bump=0.3)      # P0-3: light birch, lighter than the pine
     stick = wood("x12_stick", PINE, seed=0.29, rough_side=0.8, checks=False, end_dust=False)
     rbox("x12_board", (1.30, 3.30, 0.018), (bx, by + 0.38, 0.039), ply, bevel=0.002)
     for k, y in enumerate((-1.10, 0.38, 1.86)):
@@ -2365,7 +2370,7 @@ def x12_trojak_blocks(kit):
 
 def x12_lake():
     """Lake behind the plot: sandy shore strip, reeds tufts, calm water with fine ripples, far forest shore."""
-    sand = pbr("x12_sand", "gravel_floor_02", scale=1.6, tint=srgb(222, 206, 176), val=1.25, sat=0.6, bump=0.5)
+    sand = pbr("x12_sand", "gravel_floor_02", scale=1.6, tint=srgb(228, 204, 160), val=1.45, sat=0.85, bump=0.5)
     rbox("x12_shore", (300, 3.4, 0.02), (0, 15.5, -0.075), sand, bevel=0)
     m = plain("x12_water", srgb(28, 40, 46), rough=0.04, spec=0.6); T = NT(m); b = T.b; b.inputs["IOR"].default_value = 1.33
     P = T.n("ShaderNodeNewGeometry").outputs["Position"]; n1 = T.noise(T.vmath("MULTIPLY", P, (1.0, 3.0, 1.0)).outputs[0], 1.4, 4.0, 0.6)
@@ -2376,13 +2381,13 @@ def x12_lake():
     rr = np.random.default_rng(1212)
     try:                                                                                     # mixed forest: 3 loose rows, varied sizes
         fir = import_ph_model("fir_sapling_medium", loc=(0, 0, -300))
-        for k in range(60):
-            x = -120 + 240 * (k + rr.uniform(-0.45, 0.45)) / 60
-            instance(fir, (x, rr.uniform(96.0, 112.0), 0.5), rot=(0, 0, rr.uniform(0, 6.28)), scale=rr.uniform(0.9, 2.2))
         tr = import_ph_model("island_tree_02", loc=(0, 0, -320))
-        for k in range(26):
-            x = -120 + 240 * (k + rr.uniform(-0.45, 0.45)) / 26
-            instance(tr, (x, rr.uniform(94.0, 108.0), 0.5), rot=(0, 0, rr.uniform(0, 6.28)), scale=rr.uniform(1.4, 2.6))
+        for c in range(15):                                                  # P1-4: clusters with gaps, strong size spread, two depths
+            cx_, cy_ = -125 + 250 * (c + rr.uniform(-0.3, 0.3)) / 15, rr.uniform(96.0, 116.0)
+            for k in range(int(rr.integers(2, 6))):
+                instance(fir, (cx_ + rr.normal(0, 3.2), cy_ + rr.normal(0, 2.5), 0.5), rot=(0, 0, rr.uniform(0, 6.28)), scale=float(rr.uniform(0.7, 2.6)))
+            for k in range(int(rr.integers(0, 3))):
+                instance(tr, (cx_ + rr.normal(0, 4.0), cy_ + rr.uniform(2.0, 6.0), 0.5), rot=(0, 0, rr.uniform(0, 6.28)), scale=float(rr.uniform(1.3, 2.8)))
     except Exception as e:
         print("WARN far shore X12", e)
     jw = wood("x12_jetty", dict(early=srgb(128, 112, 92), late=srgb(98, 86, 72), knot=srgb(74, 64, 54), end_early=srgb(120, 106, 88), end_late=srgb(94, 82, 70), heart=srgb(255, 255, 255)),
@@ -2464,13 +2469,13 @@ def shot_X12():
     lawn_blades_v(-9.5, 5.5, -3.6, 4.5, 2400.0, 1212, T_)
     lawn_blades_v(-9.5, 8.5, 4.5, 13.8, 900.0, 1213, T_)
     lawn_blades_v(4.5, 10.0, -6.0, 4.5, 800.0, 1214, T_)
-    for k, (x, y, r) in enumerate(((0.7, -4.7, 0.34), (1.1, -4.2, 0.26))):       # low shrubs in the foreground (logo zone stays calm lawn)
+    for k, (x, y, r) in enumerate(((2.6, -3.6, 0.34), (3.0, -3.1, 0.26))):       # low shrubs in the foreground (logo zone stays calm lawn)
         sprig_ball(f"x12_shrub{k}", (x, y, r * 0.55), r, density=380, flowers=None, seed=1230 + k, squash=0.7)
     S.frame_start, S.frame_end = 1, X12_END
     a_ = max(1, A.start - 2); b_ = min(X12_END, A.end + 2)
     names, kit = x12_animate(a_, b_); XLIN.update(names)
     x12_kit_props(kit)
-    gf = area("x12_fill", (-8.0, -10.0, 4.0), (-2.0, 0.0, 1.0), 70, 4.0, srgb(224, 232, 248)); gf.visible_glossy = False
+    gf = area("x12_fill", (-8.0, -10.0, 4.0), (-2.0, 0.0, 1.0), 40, 4.0, srgb(236, 236, 240)); gf.visible_glossy = False      # P0-3: weaker, neutral fill (board was blue in shade)
     baked_camera(smooth_path(flight_path(X12_WP, X12_END, floor=0.25, sigma=14.0, ease_out=46, mono=True), 8.0), fstop=7.1)
     S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.35
 

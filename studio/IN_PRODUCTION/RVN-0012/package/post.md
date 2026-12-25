@@ -23,7 +23,7 @@ Który moment podoba ci się najbardziej: fundamenty, rama czy krokwie?
 
 ## Facebook (Reels)
 ```
-Na trawie leżą części jednej pergoli: na sklejce łączniki Stopa, Trojak 3D i Mocowanie belek 2, obok drewniane słupy, belki i krokwie. W jednym ujęciu, bez cięć, każda część trafia na swoje miejsce – od łączników Stopa na fundamentach po ostatnią krokiew. W tle jezioro, drewniany pomost i letni domek.
+Na trawie leżą części jednej pergoli: na sklejce łączniki Stopa, Trojak 3D i Mocowanie belek 2, obok drewniane słupy, belki i krokwie. W jednym ujęciu, bez cięć, każda część trafia na swoje miejsce – od łączników Stopa na fundamentach po ostatnią krokiew. W tle jezioro i drewniany pomost.
 
 To animacja. W rzeczywistości części same nie latają i tak się pergoli nie buduje.
 
@@ -47,7 +47,7 @@ Części na trawie, pergola w jednym ujęciu – animacja 3D
 ```
 Opis:
 ```
-Na trawie, na sklejce i drewnianych przekładkach leżą części jednej pergoli: łączniki Stopa, Trojak 3D, rzędy łączników Mocowanie belek 2, a obok drewniane słupy, belki i krokwie. W jednym ujęciu, bez cięć, części po kolei trafiają na swoje miejsca: łączniki Stopa na betonowe fundamenty, słupy w łączniki Stopa, potem rama z łącznikami Trojak 3D, która opuszcza się na słupy, a na końcu łączniki Mocowanie belek 2 na wewnętrznych stronach belek i krokwie, jedna po drugiej. W tle jezioro, drewniany pomost, sosny i letni domek.
+Na trawie, na sklejce i drewnianych przekładkach leżą części jednej pergoli: łączniki Stopa, Trojak 3D, rzędy łączników Mocowanie belek 2, a obok drewniane słupy, belki i krokwie. W jednym ujęciu, bez cięć, części po kolei trafiają na swoje miejsca: łączniki Stopa na betonowe fundamenty, słupy w łączniki Stopa, potem rama z łącznikami Trojak 3D, która opuszcza się na słupy, a na końcu łączniki Mocowanie belek 2 na wewnętrznych stronach belek i krokwie, jedna po drugiej. W tle jezioro, drewniany pomost i las.
 
 To animacja. W rzeczywistości części same nie latają i tak się pergoli nie buduje.
 

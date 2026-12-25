@@ -22,7 +22,7 @@ import sfx_wood
 T = dict(stopa_land=[38 + 9 * k for k in range(4)], anch=(52, 80), post_land=[78 + 11 * k for k in range(4)], post_scr=(118, 136),
          post_fly=(30, 111), frame_fly=(92, 164), troj=(166, 184), ends=(180, 198), join=(196, 216), drop=(214, 236), troj_scr=(236, 256),
          mocow_land=[234 + 1.7 * n + 34 for n in range(22)], mocow_fly=(234, 304), side_scr=(300, 322),
-         raft_land=[328 + 6 * i for i in range(11)], raft_fly=(288, 388), up_scr=(366, 392))
+         raft_land=[328 + 6 * i for i in range(11)], raft_fly=(288, 388), up_scr=(370, 396))
 
 
 def bp(x, lo, hi, o=2):
