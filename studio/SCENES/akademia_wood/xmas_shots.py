@@ -1915,14 +1915,14 @@ XSHOTS["X07"] = shot_X07; XEXPO["X07"] = 0.28; XBAKED.add("X07"); XCUTS["X07"] =
 X61_END = 546
 X61_S1, X61_S2, X61_ST = (-11.0, -2.55), (-7.35, -2.55), (-4.95, -2.95)           # platform centres; stack front-end centre
 X61_WP = [
-    (1,   (-12.00, -4.75, 1.42), (-11.45, -2.45, 0.20), 34.0),
-    (118, (-10.70, -5.10, 1.55), (-10.60, -2.35, 0.20), 31.0),
-    (172, (-7.85, -5.35, 1.62), (-7.30, -2.35, 0.24), 30.0),
-    (285, (-5.60, -5.90, 1.62), (-5.30, -2.00, 0.34), 28.0),
-    (345, (-3.55, -6.35, 1.66), (-1.70, -2.40, 1.45), 28.0),
-    (405, (-2.65, -6.80, 1.70), (-0.60, -1.40, 1.50), 25.0),
-    (480, (-2.05, -8.05, 1.72), (0.38, 0.00, 0.80), 22.0),
-    (546, (-1.95, -8.40, 1.74), (0.42, 0.00, 0.72), 21.5),
+    (1,   (-11.95, -4.45, 1.30), (-11.50, -2.55, 0.20), 34.0),
+    (112, (-10.75, -4.75, 1.42), (-10.70, -2.45, 0.20), 31.0),
+    (165, (-7.95, -4.95, 1.46), (-7.35, -2.40, 0.22), 30.0),
+    (280, (-5.55, -5.25, 1.40), (-5.25, -2.30, 0.26), 28.0),
+    (340, (-3.60, -6.00, 1.62), (-1.75, -2.40, 1.45), 28.0),
+    (400, (-2.65, -6.70, 1.70), (-0.60, -1.40, 1.50), 25.0),
+    (470, (-2.05, -8.00, 1.72), (0.38, 0.00, 0.52), 21.5),
+    (546, (-1.95, -8.40, 1.74), (0.42, 0.00, 0.44), 21.0),
 ]
 
 
@@ -1998,6 +1998,11 @@ def x61_stack(cx, cy, rotz):
 def x61_barn(y=5.2, x0=-17.0, x1=8.6, H=3.15):
     """Restored brick farm building: brick wall on a stone plinth, two timber windows, a big plank gate, clay-tile roof."""
     br = pbr("x61_brick", "large_red_bricks", scale=1.5, tint=srgb(214, 186, 160), val=0.95, sat=0.66, bump=0.9)
+    Tb = NT(br); bb = Tb.b; srcb = bb.inputs["Base Color"].links[0].from_socket; gp = Tb.n("ShaderNodeNewGeometry").outputs["Position"]       # large-scale weathering hides the 1.5 m tiling
+    n1 = Tb.noise(gp, 0.55, 4.0, 0.6); n2 = Tb.noise(gp, 2.3, 3.0, 0.6)
+    cb = Tb.n("ShaderNodeMix"); cb.data_type = "RGBA"; cb.blend_type = "MULTIPLY"; cb.inputs["Factor"].default_value = 1.0; Tb.l(srcb, cb.inputs[6])
+    Tb.l(Tb.mix(Tb.maprange(n1.outputs["Fac"], 0.35, 0.65, 0.0, 1.0), srgb(205, 188, 172), srgb(255, 246, 234)), cb.inputs[7])
+    Tb.l(Tb.mix(Tb.maprange(n2.outputs["Fac"], 0.55, 0.75, 0.0, 0.35), cb.outputs[2], srgb(150, 106, 84)), bb.inputs["Base Color"])
     holes = [(-13.2, 1.0, 1.1, 1.1), (-9.1, 1.0, 1.1, 1.1), (5.1, 1.0, 1.1, 1.1)]; gate = (-4.6, 0.0, 2.7, 2.5); xs = sorted([(h[0] - h[2] / 2, h[0] + h[2] / 2, h[1], h[1] + h[3]) for h in holes + [gate]]); cur = x0
     def wall(a, b, za, zb, k): rbox(f"x61_w{k}", (b - a, 0.40, zb - za), ((a + b) / 2, y + 0.20, (za + zb) / 2), br, bevel=0)
     for k, (a, b, za, zb) in enumerate(xs):

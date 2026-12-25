@@ -6,18 +6,18 @@ import { Video, Audio } from "@remotion/media";
 import "@fontsource/manrope/600.css";
 import "@fontsource/manrope/latin-ext-600.css";
 
-export const X61_TOTAL = 525;
+export const X61_TOTAL = 516;
 // timings from words.json (faster-whisper on the mastered voice)
 export const X61_CFG = {
-  logo: 480,
+  logo: 468,
   captions: [
-    { text: "Masz już drewno na pergolę?", start: 0.30, end: 2.30 },
-    { text: "Wtedy bierzesz same łączniki.", start: 2.35, end: 4.35 },
-    { text: "A jeśli nie masz?", start: 4.50, end: 5.90 },
-    { text: "Weź łączniki z naszym drewnem,\nimpregnowanym zanurzeniowo.", start: 5.95, end: 9.85 },
-    { text: "Wolisz gotową?", start: 10.00, end: 11.40 },
-    { text: "Zrobimy całość z montażem.", start: 11.45, end: 13.40 },
-    { text: "Trzy sposoby,\nte same łączniki.", start: 13.50, end: 15.85 },
+    { text: "Masz już drewno na pergolę?", start: 0.36, end: 1.72 },
+    { text: "Wtedy bierzesz same łączniki.", start: 1.96, end: 3.60 },
+    { text: "A jeśli nie masz?", start: 4.50, end: 5.38 },
+    { text: "Weź łączniki z naszym drewnem,\nimpregnowanym zanurzeniowo.", start: 5.62, end: 9.32 },
+    { text: "Wolisz gotową?", start: 10.04, end: 10.74 },
+    { text: "Zrobimy całość z montażem.", start: 10.98, end: 12.62 },
+    { text: "Trzy sposoby,\nte same łączniki.", start: 12.94, end: 14.80 },
   ],
 };
 const FADE = Easing.bezier(0.45, 0, 0.2, 1);
