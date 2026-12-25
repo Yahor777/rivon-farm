@@ -93,6 +93,7 @@ def main():
     L4 = 306
     e = speed_env(t, fr(L4 + 1) - 0.05, fr(L4 + 100), lambda u: np.clip(u, 0, 1) * (2 - np.clip(u, 0, 1))) ** 0.6
     e = np.convolve(e, np.hanning(1440) / np.hanning(1440).sum(), "same")
+    e = e * np.clip((fr(L4 + 61) - t) / 0.04, 0, 1)            # review r1: S4 split, hard cut to S4b (no brush) at local 61
     place(out, swish(N, 3) * e, 0.0, -17, pan=0.2)
     # S5 (global f433): the brush lifts off the end grain (a short last brush-off)
     L5 = 432

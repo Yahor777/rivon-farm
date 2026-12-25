@@ -15,7 +15,7 @@ exec(compile(_ps[_ps.index("def furniture(cx, cy):"):_ps.index("def shot_P7():")
 
 F = A.start
 _coat0 = coat
-A5_MUL = srgb(166, 136, 106)                                 # 25.12: protect's LAZ_MUL (160,138,124) read pink on the posts
+A5_MUL = srgb(150, 116, 84)    # review r1 P0-1: coated vs raw must differ clearly (was 166,136,106)                                 # 25.12: protect's LAZ_MUL (160,138,124) read pink on the posts
 
 
 def coat(m, build, **kw):
@@ -59,7 +59,7 @@ def ramp(f, f0, f1, fn=ease):
     return fn((f - f0) / float(f1 - f0)) if f1 != f0 else float(f >= f1)
 
 
-def ghost(mat_objs, g, name="ghost_steel"):
+def ghost(mat_objs, g, name="ghost_steel", gf0=None, gf1=None):
     """x-ray look for the given steel objects: copy of their material, mixed toward a frosted, mostly transparent
     ghost by g (0 = normal RAL 9005, 1 = ghost). Only the material changes."""
     if g <= 0.0:
@@ -76,11 +76,12 @@ def ghost(mat_objs, g, name="ghost_steel"):
                 out = [n for n in N if n.type == "OUTPUT_MATERIAL"][0]
                 src = out.inputs["Surface"].links[0].from_socket
                 tr = N.new("ShaderNodeBsdfTransparent")
-                wh = N.new("ShaderNodeBsdfPrincipled"); wh.inputs["Base Color"].default_value = (0.012, 0.013, 0.014, 1)     # smoked glass: the steel's shape stays readable
-                wh.inputs["Roughness"].default_value = 0.18; wh.inputs["Specular IOR Level"].default_value = 0.7
-                lw = N.new("ShaderNodeLayerWeight"); lw.inputs["Blend"].default_value = 0.35
+                wh = N.new("ShaderNodeBsdfPrincipled"); wh.inputs["Base Color"].default_value = (0.040, 0.040, 0.045, 1)     # neutral smoked glass, sky glint on faces
+                wh.inputs["Roughness"].default_value = 0.08; wh.inputs["Specular IOR Level"].default_value = 0.7
+                lw = N.new("ShaderNodeLayerWeight"); lw.inputs["Blend"].default_value = 0.15
                 fac = N.new("ShaderNodeMath"); fac.operation = "MULTIPLY_ADD"
-                Lk(lw.outputs["Facing"], fac.inputs[0]); fac.inputs[1].default_value = float(os.environ.get("A5_GF1", "0.40")); fac.inputs[2].default_value = float(os.environ.get("A5_GF0", "0.22"))
+                Lk(lw.outputs["Facing"], fac.inputs[0]); fac.inputs[1].default_value = gf1 if gf1 is not None else float(os.environ.get("A5_GF1", "0.60"))
+                fac.inputs[2].default_value = gf0 if gf0 is not None else float(os.environ.get("A5_GF0", "0.08"))
                 gm = N.new("ShaderNodeMixShader"); Lk(fac.outputs[0], gm.inputs[0]); Lk(tr.outputs[0], gm.inputs[1]); Lk(wh.outputs[0], gm.inputs[2])
                 lp = N.new("ShaderNodeLightPath"); gs = N.new("ShaderNodeMixShader")      # shadow rays: the ghost lets light in
                 Lk(lp.outputs["Is Shadow Ray"], gs.inputs[0]); Lk(gm.outputs[0], gs.inputs[1]); Lk(tr.outputs[0], gs.inputs[2])
@@ -94,7 +95,35 @@ def ghost(mat_objs, g, name="ghost_steel"):
             ms.material = done[m0.name]
 
 
+def tone_ferrules():
+    """the brushed-steel ferrule read as white plastic in the sun (full-res S3): darker steel, a little rougher."""
+    for m in bpy.data.materials:
+        if m.name.endswith("_ferrule") and m.node_tree:
+            for nd in m.node_tree.nodes:
+                if nd.type == "MIX" and getattr(nd, "data_type", "") == "RGBA":
+                    a = nd.inputs[6].default_value
+                    if abs(a[0] - srgb(196, 198, 200)[0]) < 1e-3:
+                        nd.inputs[6].default_value = srgb(118, 120, 123) + (1,)
+
+
+def stroke_mask2(T, u, v, u0, u1, v0, v1, P, streak=900.0, feather=0.02, seed=1.0, edge=0.0025):
+    """stroke_mask with an organic dry-brush end: the streak lengths vary with two noise frequencies (+-50 %) and a
+    slow wander, softer comb edges - no regular triangle teeth (review r1 P1-2)."""
+    s1 = T.noise(T.comb(T.math("MULTIPLY", v, streak), seed, 0.0), 1.0, 2.0, 0.5).outputs["Fac"]
+    s2 = T.noise(T.comb(T.math("MULTIPLY", v, streak * 0.37), seed + 3.3, 0.0), 1.0, 3.0, 0.6).outputs["Fac"]
+    s3 = T.noise(T.comb(T.math("MULTIPLY", v, streak * 0.06), seed + 7.1, 0.0), 1.0, 2.0, 0.5).outputs["Fac"]
+    s4 = T.noise(T.comb(T.math("MULTIPLY", v, streak * 1.9), seed + 1.7, 0.0), 1.0, 1.0, 0.5).outputs["Fac"]
+    vv = T.math("MULTIPLY_ADD", T.math("SUBTRACT", s1, 0.5), 2 * edge, v)
+    across = T.math("MULTIPLY", T.maprange(vv, v0 - 0.0008, v0 + 0.0008), T.maprange(vv, v1 + 0.0008, v1 - 0.0008))
+    var = T.math("ADD", T.math("MULTIPLY", T.math("SUBTRACT", s2, 0.5), 1.4), T.math("MULTIPLY", T.math("SUBTRACT", s4, 0.5), 0.8))
+    var = T.math("ADD", var, T.math("MULTIPLY", T.math("SUBTRACT", s3, 0.5), 1.2))
+    uend = T.math("MULTIPLY_ADD", var, feather, u1)
+    along = T.math("MULTIPLY", T.maprange(u, u0 - 0.001, u0 + 0.001), T.maprange(T.math("SUBTRACT", u, uend), 0.010, -0.006))
+    return T.math("MULTIPLY", across, along)
+
+
 def hair_quality():
+    tone_ferrules()
     try:
         S.cycles_curves.shape = "THICK"; S.cycles_curves.subdivisions = 3
     except Exception:
@@ -117,16 +146,27 @@ def shot_A05_1():
     mx = ARM_MOUTH_X
     s = ramp(F, *S1_STROKE, fn=ease_out)
     press = ramp(F, 46, 58)
-    mouth_x = mx + 0.150 - 0.104 * s - 0.006 * press
+    # two dying pokes of the bristles into the steel lip (f56-100): «dalej nie da się» (review r1 P1-1)
+    poke = 0.0035 * max(0.0, math.sin((F - 56) * 2 * math.pi / 22.0)) * math.exp(-max(0, F - 56) / 26.0) if 56 <= F <= 100 else 0.0
+    mouth_x = mx + 0.150 - 0.104 * s - 0.006 * press - poke
     front = max(mouth_x - 0.040, mx - 0.01)
     def tm(nm):
         m = wood(f"pine_{nm}", seed=0.61)
         if nm == "BEAM_END_A":
+            # everything visible is already coated, the top face is the last pass; inside the arm (x < mouth) raw
             def bld(T):
                 P, (x, y, z), (nx, ny, nz) = _sep(T, "world")
-                st = stroke_mask(T, x, y, front, mx + 0.20, BEAM_Y - 0.034, BEAM_Y + 0.034, P, streak=700.0, feather=0.035, seed=2.0)
-                return 0.0, m_and(T, face(T, nz, 1.0), st)
+                st = stroke_mask2(T, x, y, front, mx + 0.45, BEAM_Y - 0.034, BEAM_Y + 0.034, P, streak=700.0, feather=0.02, seed=2.0)
+                outside = band(T, x, mx + 0.0004, None, P, soft=0.0003)
+                dry = m_and(T, outside, T.math("SUBTRACT", 1.0, face(T, nz, 1.0)))
+                return dry, m_and(T, face(T, nz, 1.0), st)
             coat(m, bld, wet_coat=0.25, wet_rough=0.30, wet_mul=srgb(132, 120, 100), coat_rough=0.2)
+        elif nm == "POST_C1":
+            coat(m, lambda T: (band(T, _sep(T, "world")[1][2], None, _tro[2] - 0.1005, _sep(T, "world")[0], soft=0.0003), 0.0))
+        elif nm == "BEAM_LONG_L":
+            coat(m, lambda T: (band(T, _sep(T, "world")[1][1], -2.700 + 0.0004, None, _sep(T, "world")[0], soft=0.0003), 0.0))
+        elif nm.startswith("POST_") or nm.startswith("BEAM_") or nm.startswith("RAFTER_"):
+            coat(m, lambda T: (1.0, 0.0))
         return m
     pergola(tm)
     beam_box = ((-1.653, -2.997, 2.503), (1.653, -2.903, BEAM_TOP))
@@ -135,13 +175,19 @@ def shot_A05_1():
     brush("brush_p1", (mouth_x, BEAM_Y + 0.003, BEAM_TOP + 0.030 + z_lift), (-0.72, 0.0, -0.69), (0, 1, 0),
           boxes=[beam_box, arm_box], drag=(0.7 * (1 - press) - 0.7 * press, 0.0, 0.35), seed=3, width=0.068, thick=0.015,
           blen=0.048, soak=0.7, n_w=30, n_t=6, per_tuft=20, splay=0.07)
+    tro = [o for o in bpy.data.objects if o.name.startswith("TROJAK_C1")]
     g = 0.96 * ramp(F, *S1_GHOST)
-    ghost([o for o in bpy.data.objects if o.name.startswith("TROJAK_C1")], g)
-    tgt0 = (mx + 0.085, BEAM_Y - 0.020, BEAM_TOP + 0.004); tgt1 = (mx + 0.010, BEAM_Y - 0.020, BEAM_TOP - 0.010)
+    ghost(tro, g, gf0=0.03, gf1=0.30)      # grazing top face: less sky mirror, the inside stays visible
+    tgt0 = (mx + 0.085, BEAM_Y - 0.020, BEAM_TOP + 0.004); tgtm = (mx + 0.015, BEAM_Y - 0.020, BEAM_TOP - 0.004)
+    tgt1 = (mx + 0.010, BEAM_Y - 0.020, BEAM_TOP - 0.010)
     c0 = (mx + 0.62, BEAM_Y - 0.20, BEAM_TOP + 0.25)
+    cm_ = (mx + 0.57, BEAM_Y - 0.205, BEAM_TOP + 0.228)
     c1 = (mx + 0.52, BEAM_Y - 0.215, BEAM_TOP + 0.205)
     c2 = (mx + 0.58, BEAM_Y - 0.33, BEAM_TOP + 0.20)         # x-ray: drifts back and left, the whole arm in frame
-    camera([(1, c0, tgt0, 85), (110, c1, tgt1, 85), (A05_1_END, c2, (mx - 0.07, BEAM_Y - 0.01, BEAM_TOP - 0.02), 70)], fstop=4.5)
+    cam = camera([(1, c0, tgt0, 85), (40, cm_, tgtm, 85), (110, c1, tgt1, 85), (A05_1_END, c2, (mx - 0.07, BEAM_Y - 0.01, BEAM_TOP - 0.02), 70)], fstop=4.5)
+    # a sky glint on the lip of the arm mouth (light-linked to the Trojak only): the mouth reads from f1 (review r1 P1-1)
+    lip = (mx, BEAM_Y - 0.03, 2.60)
+    glint_card("p1_lip", mirror_point(lip, c1, 1.2), lip, float(os.environ.get("A5_LIP", "14")), 0.5, 0.05, receivers=tro)
     S.frame_start, S.frame_end = 1, A05_1_END
     hair_quality()
 
@@ -149,7 +195,7 @@ def shot_A05_1():
 # ------------------------------------------------------------------ S3 (Stopa: the brush cannot get in + x-ray)
 A05_3_END = 105
 S3_STROKE = (1, 40)
-S3_GHOST = (70, 90)
+S3_GHOST = (56, 74)
 
 
 def shot_A05_3():
@@ -179,14 +225,14 @@ def shot_A05_3():
     post_box = ((_pc[0][0], _pc[0][1], STOPA_TOP - 0.01), (_pc[1][0], _pc[1][1], 0.6))
     sock_box = ((-1.75, -3.0, 0.0), (-1.65, -2.9, STOPA_TOP))
     fy = _pc[0][1]
-    brush("brush_p3", (px - 0.019, fy - 0.022, mz), (0.0, 0.36, -0.93), (1, 0, 0),
+    brush("brush_p3", (px - 0.019, fy - 0.008, mz), (0.0, 0.36, -0.93), (1, 0, 0),
           boxes=[post_box, sock_box], ground=0.0, drag=(0.0, 0.2, 0.5 - 1.0 * ramp(F, 34, 44)), seed=5, width=0.050, thick=0.014,
           blen=0.046, soak=0.7, n_w=30, n_t=6, per_tuft=20, splay=0.07)
     g = 0.96 * ramp(F, *S3_GHOST)
-    ghost([o for o in bpy.data.objects if o.name.startswith("STOPA_C1")], g)
+    ghost([o for o in bpy.data.objects if o.name.startswith("STOPA_C1")], g, gf0=0.20, gf1=0.60)   # faces seen head-on: more glass
     tgt = (px - 0.040, BEAM_Y - 0.05, STOPA_TOP - 0.060)
-    c0 = (px + 0.30, BEAM_Y - 0.55, STOPA_TOP + 0.10)
-    c1 = (px + 0.27, BEAM_Y - 0.50, STOPA_TOP + 0.05)
+    c0 = (px + 0.30, BEAM_Y - 0.55, STOPA_TOP + float(os.environ.get("A5_S3Z0", "0.03")))     # nearly level with the rim:
+    c1 = (px + 0.27, BEAM_Y - 0.50, STOPA_TOP + float(os.environ.get("A5_S3Z1", "0.015")))   # the contact in profile (r1 P1-5)
     camera([(1, c0, (px - 0.040, BEAM_Y - 0.05, STOPA_TOP - 0.02), 70), (A05_3_END, c1, tgt, 70)], fstop=6.3)
     glint_card("p3_glint", (px + 0.6, BEAM_Y - 0.3, STOPA_TOP + 0.9), (px - 0.05, BEAM_Y, STOPA_TOP), 300, 0.8, 0.5)
     f_ = area("p3_fill", (px + 0.5, BEAM_Y - 0.6, 0.35), (px - 0.05, BEAM_Y, 0.08), 70, 0.9, srgb(255, 246, 236))
@@ -201,24 +247,22 @@ def shot_A05_3():
 
 
 # ------------------------------------------------------------------ S4 (before assembly: coat on trestles)
-A05_4_END = 126
+A05_4_END = 60               # S4a: the last pass on the top face (brush, low camera ahead of it)
+A05_4B_END = 66              # S4b (hard cut, «ze wszystkich stron»): the finished beam end-on: end, front, bottom edge
 
 
-def shot_A05_4():
-    """Terrace before assembly: the beam on two trestles; its front, bottom and far end are already coated (dry),
-    the brush pulls the stain along the top face toward the camera, wet behind it. The camera drifts up and back
-    («ze wszystkich stron»): the coated front face and the other coated beams appear."""
+def _s4_scene(phase_b):
     B = _site_set(dict(energy=4.4, elev=40.0, az=25.0))
     L = B["x1"] - B["x0"]; xc = (B["x0"] + B["x1"]) / 2; top = B["top"] + BEAM
-    s = ramp(F, 1, 100, fn=lambda t: t * (2 - t))
+    s = ramp(F, 1, 100, fn=lambda t: t * (2 - t)) if not phase_b else 1.0
     bx = B["x1"] - 1.05 + 0.62 * s                              # brush mouth x
-    front = bx - 0.03
+    front = bx - 0.03 if not phase_b else B["x1"] + 0.05
     m = wood("pine_ws", seed=0.42, checks=False)
     mono_rings(m, 0.070, -0.110, 0.0042, ecc_amt=0.2, ecc_dir=2.2, seed=0.6)
     def bld(T):
         Pw, (xw, yw, zw), (nxw, nyw, nzw) = _sep(T, "world")
         topf = face(T, nzw, 1.0)
-        st = stroke_mask(T, xw, yw, B["x0"] + 0.04, front, B["y"] - 0.045, B["y"] + 0.045, Pw, streak=500.0, feather=0.0, seed=6.0)
+        st = stroke_mask2(T, xw, yw, B["x0"] + 0.04, front, B["y"] - 0.045, B["y"] + 0.045, Pw, streak=500.0, feather=0.004, seed=6.0)
         wet = m_and(T, topf, st, band(T, xw, front - 0.70, None, Pw, soft=0.15))
         dry = m_or(T, m_and(T, topf, st), T.math("SUBTRACT", 1.0, topf))       # every other face already coated
         return dry, wet
@@ -229,16 +273,23 @@ def shot_A05_4():
         coat(mk, lambda T: (1.0, 0.0))
         beam(f"beam_done{k}", L - 0.04 * k, (xc - 0.02 * k, B["y"] + dy, B["top"] + BEAM / 2), mk, r=0.0018)
     stain_tin("tin", (B["x1"] - 0.20, B["y"] - 0.42, 0.0), lid_loc=(B["x1"] + 0.05, B["y"] - 0.52, 0.003))
+    return B, L, xc, top, bx
+
+
+def shot_A05_4():
+    """S4a: the beam on two trestles; its front, bottom and far end are already coated (dry); the brush pulls the
+    stain along the top face toward the camera, wet behind it. The camera travels with the brush, the handle always
+    leaves the top edge (no floating brush, no CG hand)."""
+    B, L, xc, top, bx = _s4_scene(False)
     bbox = ((B["x0"], B["y"] - BEAM / 2, B["top"]), (B["x1"], B["y"] + BEAM / 2, top))
     Mb = (bx, B["y"] + 0.002, top + 0.034)
     brush("brush_p4", Mb, (-0.60, -0.10, -0.79), (0, 1, 0), boxes=[bbox], drag=(-0.7, 0.0, 0.0), seed=7,
-          width=0.068, thick=0.015, blen=0.048, soak=0.7, n_w=30, n_t=6, per_tuft=20, splay=0.06)
-    # the camera travels WITH the brush (low 3/4): the handle always leaves the top edge (no floating brush, no CG hand)
+          width=0.068, thick=0.015, blen=0.048, soak=0.85, n_w=30, n_t=6, per_tuft=20, splay=0.06)
     keys = []
-    for f in (1, 30, 60, 90, A05_4_END):
+    for f in (1, 30, A05_4_END):
         sf_ = ramp(f, 1, 100, fn=lambda t: t * (2 - t)); bxf = B["x1"] - 1.05 + 0.62 * sf_
         u_ = ramp(f, 1, A05_4_END)
-        off = (0.35 + 0.05 * u_, -0.05, 0.17 + 0.03 * u_)           # grid-searched (proj): low, ahead of the
+        off = (0.35 + 0.03 * u_, -0.05, 0.17 + 0.02 * u_)           # grid-searched (proj): low, ahead of the
         keys.append((f, (bxf + off[0], B["y"] + off[1], top + 0.034 + off[2]),     # brush: mouth x~620 y~1020, handle out of
                      (bxf - 0.10, B["y"], top + 0.034 - 0.03), 55))                # the top edge, wet trail recedes behind it
     camera(keys, fstop=9.0)
@@ -246,42 +297,53 @@ def shot_A05_4():
     hair_quality()
 
 
+def shot_A05_4B():
+    """S4b (review r1 P0-2): hard cut to the finished beam seen 3/4 from the near end: coated end grain with rings,
+    coated front face, the bottom edge over the trestle, wet top; both finished beams behind it brown. No brush."""
+    B, L, xc, top, bx = _s4_scene(True)
+    x1 = B["x1"]
+    c0 = (x1 + 0.70, B["y"] - 0.30, top + 0.26); t0 = (x1 - 0.20, B["y"] + 0.05, top - 0.12)    # grid-searched (proj):
+    c1 = (x1 + 0.60, B["y"] - 0.44, top + 0.30); t1 = (x1 - 0.22, B["y"] + 0.05, top - 0.12)    # end face ~200 px wide
+    camera([(1, c0, t0, 35), (A05_4B_END, c1, t1, 35)], fstop=7.1)                               # centre, done beams behind
+    S.frame_start, S.frame_end = 1, A05_4B_END
+
+
 # ------------------------------------------------------------------ S5 (end grain soaks faster than the face)
 A05_5_END = 117
 
 
 def shot_A05_5():
-    """Macro at the raw (-x) end: the brush has just made one pass over the end grain and one along the face beside
-    it and lifts away (f1-30). The end-grain stroke drinks the stain: its wet sheen goes and it darkens within the
-    shot, the face stroke stays a lighter, wet film on top."""
-    B = _site_set(dict(energy=4.6, elev=36.0, az=-150.0))
+    """Macro at the (-x) end, both strokes just made: one over the whole end grain, one along the face beside it
+    (full face height, ragged boundary along the beam). The end grain drinks the stain: its wet gloss goes and it
+    keeps darkening through the shot; the face stroke keeps a wet film with a sun glint (review r1 P0-3, P1-3/4)."""
+    B = _site_set(dict(energy=4.6, elev=36.0, az=float(os.environ.get("A5_S5AZ", "-150"))))
     L = B["x1"] - B["x0"]; xc = (B["x0"] + B["x1"]) / 2
-    soak = ramp(F, 18, 95)
+    soak = ramp(F, 8, 112, fn=lambda t: 1 - (1 - t) ** 2)
     m = wood("pine_ws", seed=0.42, checks=False)
     mono_rings(m, 0.070, -0.110, 0.0042, ecc_amt=0.2, ecc_dir=2.2, seed=0.6)
     def bld(T):
         Pw, (xw, yw, zw), (nxw, nyw, nzw) = _sep(T, "world")
         endf = face(T, nxw, -1.0); front = face(T, nyw, -1.0)
-        zb = (B["top"] + 0.022, B["top"] + 0.078)
-        endp = m_and(T, endf, stroke_mask(T, T.math("MULTIPLY", zw, -1.0), yw, -(B["top"] + BEAM - 0.003), -(B["top"] + 0.012),
-                                          B["y"] - 0.040, B["y"] + 0.020, Pw, streak=1300.0, feather=0.005, seed=8.0))
-        frp = m_and(T, front, stroke_mask(T, xw, zw, B["x0"] - 0.01, B["x0"] + 0.150, zb[0], zb[1], Pw, streak=650.0,
-                                          feather=0.03, seed=9.0))
-        dry = T.math("MULTIPLY", endp, 0.55 + 0.45 * soak)
-        wet = m_or(T, T.math("MULTIPLY", endp, 1.0 - soak), T.math("MULTIPLY", frp, 0.92))
+        frp = m_and(T, front, stroke_mask2(T, xw, zw, B["x0"] - 0.01, B["x0"] + 0.045, B["top"] - 0.01, B["top"] + BEAM + 0.01, Pw,
+                                           streak=420.0, feather=0.022, seed=9.0))
+        endwet = T.math("MULTIPLY", endf, 1.0 - soak)
+        dry = m_or(T, endf, frp)
+        wet = m_or(T, endwet, frp)
         return dry, wet
-    coat(m, bld, wet_coat=0.12, wet_rough=0.38, wet_mul=srgb(236, 232, 228), end_mul=srgb(150, 138, 128))
+    k = 1.0 - 0.38 * soak
+    endc = srgb(150, 138, 128); endc = tuple(c * k for c in endc)
+    coat(m, bld, wet_coat=0.30, wet_rough=0.12, wet_mul=srgb(238, 232, 226), end_mul=endc, coat_rough=0.10)
     beam("beam_ws", L, (xc, B["y"], B["top"] + BEAM / 2), m, r=0.0018)
-    lift = ramp(F, 1, 34, fn=lambda t: t * t)
-    mouth = (B["x0"] - 0.075 - 0.10 * lift, B["y"] - 0.012 - 0.05 * lift, B["top"] + 0.11 + 0.33 * lift)
-    end_box = ((B["x0"], B["y"] - BEAM / 2, B["top"]), (B["x1"], B["y"] + BEAM / 2, B["top"] + BEAM))
-    if F < 40:
-        brush("brush_p5", mouth, (0.80, 0.10, -0.59), (0, 1, 0), boxes=[], seed=9,
-              width=0.068, thick=0.015, blen=0.048, soak=0.7, n_w=30, n_t=6, per_tuft=20, splay=0.06)
-    tgt = (B["x0"] + 0.020, B["y"] - 0.030, B["top"] + 0.048)
-    camera([(1, (B["x0"] - 0.21, B["y"] - 0.41, B["top"] + 0.17), tgt, 100), (A05_5_END, (B["x0"] - 0.185, B["y"] - 0.375, B["top"] + 0.15), tgt, 100)], fstop=6.3)
+    tgt = (B["x0"] + 0.020, B["y"] - 0.030, B["top"] + 0.038)
+    camera([(1, (B["x0"] - 0.235, B["y"] - 0.43, B["top"] + 0.18), tgt, 100), (A05_5_END, (B["x0"] - 0.175, B["y"] - 0.36, B["top"] + 0.14), tgt, 100)], fstop=6.3)
+    # glossy-only sky cards in the mirror direction of each painted plane (light-linked to the beam): the wet film on
+    # the face keeps a glint all shot; the end grain shows one only while it is still wet
+    bm_ = bpy.data.objects["beam_ws"]
+    camm = Vector((B["x0"] - 0.205, B["y"] - 0.395, B["top"] + 0.16))
+    for nm_, p_, ax in (("p5_face", (B["x0"] + 0.035, B["y"] - BEAM / 2, B["top"] + 0.050), 1), ("p5_end", (B["x0"], B["y"] - 0.01, B["top"] + 0.050), 0)):
+        d = Vector(p_) - camm; d[ax] = -d[ax]
+        glint_card(nm_, tuple(Vector(p_) + d.normalized() * 1.0), p_, float(os.environ.get("A5_S5G", "5")), 0.20, 0.06, receivers=[bm_])
     S.frame_start, S.frame_end = 1, A05_5_END
-    hair_quality()
 
 
 # ------------------------------------------------------------------ S6a (drying)
@@ -296,7 +358,7 @@ def shot_A05_6A():
     w = 1.0 - ramp(F, 6, 60)
     for k, dy in enumerate((-0.27, -0.11, 0.05, 0.21)):
         mk = wood(f"pine_dry{k}", seed=0.3 + 0.17 * k)
-        coat(mk, lambda T: (1.0, w), wet_coat=0.35, wet_rough=0.24, wet_mul=srgb(206, 198, 192))
+        coat(mk, lambda T: (1.0, w), wet_coat=0.45, wet_rough=0.10, wet_mul=srgb(206, 198, 192), coat_rough=0.06)
         beam(f"beam_dry{k}", L - 0.05 * (k % 2), (xc + 0.03 * (k % 3), B["y"] + dy + 0.03, B["top"] + BEAM / 2), mk, r=0.0018)
     stain_tin("tin", (B["x1"] + 0.10, B["y"] - 0.55, 0.0), lid_loc=None)
     cam = (B["x1"] + 0.85, B["y"] - 0.95, B["top"] + 0.55); tgt = (xc - 0.15, B["y"] + 0.05, B["top"] + 0.02)
@@ -305,7 +367,7 @@ def shot_A05_6A():
 
 
 # ------------------------------------------------------------------ S6 (dry coated end slides into the arm)
-A05_6_END = 87
+A05_6_END = 66
 
 
 def shot_A05_6():
@@ -355,9 +417,9 @@ def shot_A05_7():
     S.frame_start, S.frame_end = 1, A05_7_END
 
 
-XSHOTS.update({"A05_1": shot_A05_1, "A05_3": shot_A05_3, "A05_4": shot_A05_4, "A05_5": shot_A05_5,
+XSHOTS.update({"A05_1": shot_A05_1, "A05_3": shot_A05_3, "A05_4": shot_A05_4, "A05_4B": shot_A05_4B, "A05_5": shot_A05_5,
                "A05_6A": shot_A05_6A, "A05_6": shot_A05_6, "A05_7": shot_A05_7})
-XEXPO.update({"A05_1": 0.35, "A05_3": 0.2, "A05_4": 0.0, "A05_5": 0.1, "A05_6A": 0.1, "A05_6": 0.15, "A05_7": 0.15})
+XEXPO.update({"A05_1": 0.1, "A05_3": 0.2, "A05_4": 0.0, "A05_4B": 0.0, "A05_5": 0.1, "A05_6A": 0.1, "A05_6": 0.15, "A05_7": 0.15})
 XCYC = globals().get("XCYC", {})
 for _k in XSHOTS:
     if _k.startswith("A05"):
