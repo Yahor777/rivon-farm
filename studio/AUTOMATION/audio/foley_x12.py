@@ -148,7 +148,7 @@ def main():
     bed *= duck[:, None]
     fade = np.ones(n); k = int(0.25 * SR); fade[:k] = np.linspace(0, 1, k); fade[-int(0.6 * SR):] = np.linspace(1, 0, int(0.6 * SR))
     bed *= fade[:, None]
-    pkh = np.abs(hit).max() + 1e-12                                       # P1-1: soft saturation (drive 6) - the contacts carry loudness, not only peaks
+    pkh = np.abs(hit).max() + 1e-12                                       # P1-1: soft saturation (drive 6; r2 asked to try 3-4: prominence dropped 3 dB at the same loudness, kept 6) - the contacts carry loudness, not only peaks
     hit = np.tanh(6.0 * hit / pkh) / np.tanh(6.0) * pkh
     sc = max(np.abs(bed).max(), np.abs(hit).max()) / 0.8
     sf.write(o.out.replace(".wav", "_bed.wav"), (bed / sc).astype(np.float32), SR, subtype="PCM_24")

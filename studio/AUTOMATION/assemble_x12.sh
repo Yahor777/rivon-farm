@@ -6,8 +6,8 @@ W=${1:-/home/claude/x12final}; BR=${2:-RVN-0012-X12}; R=/home/claude/rivon-farm;
 mkdir -p $W && cd $R && git fetch -q --depth 1 origin studio-out/$BR && git archive FETCH_HEAD | tar -x -C $W
 cd $R/studio/AUTOMATION/audio
 python3 foley_x12.py --moodist /home/claude/moodist --sfx $R/videos/weekly/sfx --out $W/bed.wav --dur 15.0
-# dense saturated impacts: the TP limit after the sum costs ~1 LU -> aim at -13.0 to land at -14.0 (check ebur128)
-python3 mix_stems.py --bed $W/bed_bed.wav --hit $W/bed_hit.wav --signature ../../AUDIO_LIBRARY/signature/S1_stal_i_drewno.wav --sig-at 13.51 --dur 15.0 --tp -2.0 --hit-peak -3.6 --sig-peak -5.0 --lufs -13.0 --out $W/mix.wav
+# dense saturated impacts: the TP limit after the sum costs ~1 LU -> aim at -12.6 to land at -14.0 with TP -2.5 (AAC adds ~0.1) (check ebur128)
+python3 mix_stems.py --bed $W/bed_bed.wav --hit $W/bed_hit.wav --signature ../../AUDIO_LIBRARY/signature/S1_stal_i_drewno.wav --sig-at 13.51 --dur 15.0 --tp -2.5 --hit-peak -4.0 --sig-peak -5.4 --lufs -12.6 --out $W/mix.wav
 mkdir -p $RM/public/rvn0012 $RM/public/rvn0001 $RM/public/rvn0013
 [ -f $RM/public/rvn0001/timing.json ] || echo '{"cuts":{"A":0,"B":1,"C":2,"D":3,"E":4,"F":5,"G":6},"voice_end":8,"captions":[]}' > $RM/public/rvn0001/timing.json
 [ -f $RM/public/rvn0001/tags_F.json ] || echo '{"press":[[0,0]],"dip":[[0,0]]}' > $RM/public/rvn0001/tags_F.json
