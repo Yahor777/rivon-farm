@@ -2124,3 +2124,335 @@ def shot_X61():
 
 
 XSHOTS["X61"] = shot_X61; XEXPO["X61"] = 0.25; XBAKED.add("X61")
+
+
+# ======================================================================================================================
+# X12 = RVN-0012 «Z kompletu do pergoli w jednym ujęciu» (Motion one-shot, no voice): the whole kit of one pergola lies
+# neatly on a birch-plywood board and on timber stickers in the grass (knolling, seen from above) next to four concrete
+# footings. In ONE continuous camera move (no cut) every part lifts off the kit and flies into its place in the
+# validated X06 assembly order/directions: Stopa -> posts -> frame (long beams, Trojak 3D slide on, end beams, join,
+# drop) -> Mocowanie belek 2 wave -> rafter wave -> screws. Ends low 3/4 at golden hour, the empty board in the
+# foreground-left, a lake with a far forest shore and a timber jetty behind. New plot: lakeside summer cottage (dark
+# stained boards), pines (fir saplings) and sandy lawn - no polish_house render facade, no terrace, no brick.
+from mathutils import Quaternion
+X12_END = 450
+X12_KIT = dict(board=(-5.30, 0.0), timber_x0=-7.30, raft_x0=-4.42)
+X12_T = dict(stopa=(-4, 9, 30), stopa_set=10, post=(30, 11, 36), post_drop=12, anch=(52, 80), post_scr=(118, 136),
+             long=((100, 136), (92, 128)), troj=(112, 6, 30), ends=((124, 158), (130, 164)),
+             tr_slide=(166, 184), en_slide=(180, 198), join=(196, 216), drop=(214, 236), troj_scr=(236, 256),
+             mocow=(234, 1.7, 24), mocow_drop=10, side_scr=(300, 322), raft=(288, 6.0, 28), raft_drop=12, up_scr=(366, 392))
+X12_LIFT, X12_JOIN, X12_TROJ, X12_ENDS = 0.55, 0.80, 0.45, 0.45
+X12_WP = [
+    (1,   (-5.10, -1.30, 3.10), (-5.05, 0.25, 0.00), 25.0),     # hook: almost straight down on the board (Stopa / Trojak rows, Mocowanie grid, timber)
+    (70,  (-4.70, -3.60, 4.60), (-3.00, 0.10, 0.30), 23.0),     # rise + tilt: the footings and the first posts enter on the right
+    (170, (-4.90, -7.60, 5.00), (-0.90, 0.20, 1.40), 21.0),     # high 3/4: frame assembles at 3.1 m
+    (300, (-5.20, -8.70, 4.10), (0.10, 0.30, 1.20), 22.0),
+    (450, (-5.00, -8.80, 3.60), (0.55, 0.30, 0.75), 23.0),     # 3/4 from above the frame (rafter rhythm reads), lake behind
+]
+
+
+def _x12_q(R3):
+    return R3.to_quaternion()
+
+
+def x12_kit_rot(pid):
+    """Rotation (3x3, world) applied about the part centre: final pose -> pose lying in the kit."""
+    H = math.pi / 2
+    if pid.startswith("POST"):
+        return Matrix.Rotation(H, 3, "X")                                     # vertical -> along Y, lying
+    if pid.startswith("BEAM_END") or pid.startswith("RAFTER"):
+        R = Matrix.Rotation(H, 3, "Z")                                        # along X -> along Y
+        if pid.startswith("RAFTER"):
+            R = Matrix.Rotation(H, 3, "Y") @ R                                # on edge -> flat (95 mm face down)
+        return R
+    return Matrix.Identity(3)                                                 # beams along Y, connectors as mounted
+
+
+def x12_world_box(o_list, M_extra=None, about=None):
+    P = []
+    for c in o_list:
+        for b in c.bound_box:
+            v = c.matrix_world @ Vector(b)
+            if M_extra is not None:
+                v = M_extra @ (v - about) + about
+            P.append(list(v))
+    P = np.array(P); return P.min(0), P.max(0)
+
+
+X12_BLOCKS = []
+
+
+def x12_kit_layout(objs, meshes):
+    """-> {pid: (kit centre Vector, kit rotation 3x3)} : timber on stickers left of the board, rafters right of it,
+    connectors on the board (Stopa row, Trojak row, Mocowanie grid)."""
+    bx, by = X12_KIT["board"]; out = {}; top_board = 0.048; top_stick = 0.020
+    def put(pid, x, y, z_bottom):
+        R = x12_kit_rot(pid); lo, hi = x12_world_box(meshes[pid]); c0 = Vector(((lo + hi) / 2).tolist())
+        lo2, hi2 = x12_world_box(meshes[pid], R, c0)
+        out[pid] = (Vector((x, y, z_bottom + (c0.z - lo2[2]))), R, c0)
+    xs = X12_KIT["timber_x0"]
+    for k, pid in enumerate(("BEAM_LONG_L", "BEAM_LONG_R", "BEAM_END_A", "BEAM_END_B", "POST_C1", "POST_C4", "POST_C2", "POST_C3")):
+        put(pid, xs + 0.125 * k, 0.0, top_stick)
+    for i in range(11):
+        put(f"RAFTER_{i}", X12_KIT["raft_x0"] + 0.118 * i, 0.0, top_stick)
+    for k in range(4):
+        put(f"STOPA_C{k+1}", bx - 0.42 + 0.28 * k, by + 1.82, top_board)
+        put(f"TROJAK_C{k+1}", bx + (-0.29 if k % 2 == 0 else 0.29), by + (1.30 if k < 2 else 0.88), top_board)
+    for n in range(22):
+        r_, c_ = divmod(n, 4); i, s = divmod(n, 2); pid = f"MOCOW_{'LR'[s]}_{i}"
+        put(pid, bx - 0.42 + 0.28 * c_, by + 0.42 - 0.30 * r_, top_board)
+    return out
+
+
+def x12_offsets(f, pid):
+    """X06-style offsets (after the flight) -> (dx, dy, dz)."""
+    T = X12_T; e = _x16_e
+    if pid.startswith("STOPA"):
+        k = int(pid[-1]) - 1; a = T["stopa"][0] + T["stopa"][1] * k + T["stopa"][2]
+        return (0.0, 0.0, 0.22 * (1 - e(f, (a, a + T["stopa_set"]))))
+    if pid.startswith("POST"):
+        k = ("POST_C1", "POST_C4", "POST_C2", "POST_C3").index(pid); a = T["post"][0] + T["post"][1] * k + T["post"][2]
+        return (0.0, 0.0, 0.60 * (1 - e(f, (a, a + T["post_drop"]))))
+    if pid.startswith("MOCOW"):
+        i = int(pid.split("_")[2]); s = 0 if "_L_" in pid else 1; a = T["mocow"][0] + T["mocow"][1] * (2 * i + s) + T["mocow"][2]
+        return (0.0, 0.0, 0.42 * (1 - e(f, (a, a + T["mocow_drop"]))))
+    if pid.startswith("RAFTER"):
+        i = int(pid.split("_")[1]); a = T["raft"][0] + T["raft"][1] * i + T["raft"][2]
+        return (0.0, 0.0, 0.40 * (1 - e(f, (a, a + T["raft_drop"]))))
+    lift = X12_LIFT * (1 - e(f, T["drop"])); join = X12_JOIN * (1 - e(f, T["join"]))
+    R = {"BEAM_LONG_R", "TROJAK_C2", "TROJAK_C3", "BEAM_END_A", "BEAM_END_B"}
+    d = [join if pid in R else 0.0, 0.0, lift]
+    if pid.startswith("TROJAK"):
+        sy = 1.0 if pid in ("TROJAK_C1", "TROJAK_C2") else -1.0
+        d[1] -= sy * X12_TROJ * (1 - e(f, T["tr_slide"]))
+    if pid.startswith("BEAM_END"):
+        d[0] -= X12_ENDS * (1 - e(f, T["en_slide"]))
+    return tuple(d)
+
+
+def x12_flight_window(pid):
+    T = X12_T
+    if pid.startswith("STOPA"):
+        k = int(pid[-1]) - 1; a = T["stopa"][0] + T["stopa"][1] * k; return a, a + T["stopa"][2], 0.55
+    if pid.startswith("POST"):
+        k = ("POST_C1", "POST_C4", "POST_C2", "POST_C3").index(pid); a = T["post"][0] + T["post"][1] * k; return a, a + T["post"][2], 1.0
+    if pid == "BEAM_LONG_L": return T["long"][0] + (0.7,)
+    if pid == "BEAM_LONG_R": return T["long"][1] + (1.1,)
+    if pid.startswith("TROJAK"):
+        k = int(pid[-1]) - 1; a = T["troj"][0] + T["troj"][1] * k; return a, a + T["troj"][2], 0.8
+    if pid == "BEAM_END_A": return T["ends"][0] + (0.9,)
+    if pid == "BEAM_END_B": return T["ends"][1] + (0.9,)
+    if pid.startswith("MOCOW"):
+        i = int(pid.split("_")[2]); s = 0 if "_L_" in pid else 1; a = T["mocow"][0] + T["mocow"][1] * (2 * i + s); return a, a + T["mocow"][2], 0.55 + 0.25 * s
+    i = int(pid.split("_")[1]); a = T["raft"][0] + T["raft"][1] * i; return a, a + T["raft"][2], 0.55
+
+
+def x12_pose(pid, f, kit, M0):
+    """World matrix of a part at (sub)frame f."""
+    a, b, H = x12_flight_window(pid); kc, KR, c0 = kit[pid]
+    d_end = Vector(x12_offsets(b, pid)); c1 = c0 + d_end
+    if f <= a:
+        return Matrix.Translation(kc) @ KR.to_4x4() @ Matrix.Translation(-c0) @ M0
+    if f >= b:
+        return Matrix.Translation(Vector(x12_offsets(f, pid))) @ M0
+    t = (f - a) / float(b - a)
+    sm = lambda u: u * u * (3 - 2 * u)
+    th = sm(max(0.0, min(1.0, (t - 0.12) / 0.80)))                           # horizontal: after a vertical lift-off
+    tv = sm(t)
+    p = kc.lerp(c1, th); p.z = kc.z + (c1.z - kc.z) * tv + H * math.sin(math.pi * min(1.0, t / 0.92)) ** 1.2 * (1.0 if t < 0.92 else 0.0)
+    p.z = max(p.z, kc.z + (c1.z - kc.z) * tv)
+    tr = sm(max(0.0, min(1.0, (t - 0.10) / 0.75)))
+    q = KR.to_quaternion().slerp(Quaternion(), tr)
+    return Matrix.Translation(p) @ q.to_matrix().to_4x4() @ Matrix.Translation(-c0) @ M0
+
+
+def _x12_screw_window(L):
+    T = X12_T; g = {"anch": [], "post": [], "troj": [], "side": [], "up": []}
+    for i, fd in enumerate(L["fasteners"]):
+        p = fd["part"]
+        k = (("anch" if fd.get("kind") == "anchor" else "post") if p.startswith("STOPA")
+             else ("troj" if p.startswith("TROJAK") else ("up" if fd["axis_to_timber"][2] > 0.5 else "side")))
+        g[k].append(i)
+    win = {}
+    for k, ab in (("anch", T["anch"]), ("post", T["post_scr"]), ("troj", T["troj_scr"]), ("side", T["side_scr"]), ("up", T["up_scr"])):
+        a, b = ab; ids = sorted(g[k]); dur = 6
+        for j, i in enumerate(ids):
+            s = a + dur + (b - a - dur) * (j / max(1, len(ids) - 1))
+            win[i] = (s - dur, s, fd_axis(L, i))
+    return win
+
+
+def x12_animate(f0, f1):
+    L = FL.load_json("layout.json"); objs = {}; meshes = {}
+    for p in L["parts"]:
+        o = bpy.data.objects[f"INST_{p['id']}"]; objs[p["id"]] = o; meshes[p["id"]] = list(o.children)
+    for t in L["timber"]:
+        o = bpy.data.objects[t["id"]]; objs[t["id"]] = o; meshes[t["id"]] = [o]
+    bpy.context.view_layer.update()
+    M0 = {k: o.matrix_world.copy() for k, o in objs.items()}
+    kit = x12_kit_layout(objs, meshes)
+    x12_trojak_blocks(kit)                                                    # before any key: matrix_world = final pose here
+    swin = _x12_screw_window(L)
+    scr = {i: bpy.data.objects[f"SCREW_{i:03d}"] for i in swin}
+    S0 = {i: o.matrix_world.copy() for i, o in scr.items()}
+    for i in swin:
+        x06_alpha_material(scr[i])
+    prevq = {}
+    for o in objs.values():
+        o.rotation_mode = "QUATERNION"
+    for f in range(f0, f1 + 1):
+        for k, o in objs.items():
+            o.matrix_world = x12_pose(k, f, kit, M0[k])
+            q = o.rotation_quaternion.copy()
+            if k in prevq: q.make_compatible(prevq[k])
+            o.rotation_quaternion = q; prevq[k] = q
+            o.keyframe_insert("location", frame=f); o.keyframe_insert("rotation_quaternion", frame=f)
+        for i, o in scr.items():
+            a, s, ax = swin[i]; vis = f >= a
+            u = max(0.0, min(1.0, (f - a) / float(s - a)))
+            ins = 0.16 * (1 - u) ** 2.4 if vis else 0.16
+            o.matrix_world = Matrix.Translation(-ax * ins) @ S0[i]
+            o.keyframe_insert("location", frame=f)
+            o.hide_render = not vis; o.keyframe_insert("hide_render", frame=f)
+            o.hide_viewport = not vis; o.keyframe_insert("hide_viewport", frame=f)
+            x06_key_alpha(o, f, int(math.ceil(a)))
+    return [o.name for o in objs.values()] + [o.name for o in scr.values()], kit
+
+
+def x12_kit_props(kit):
+    """Birch plywood board on three battens (connectors), square timber stickers (posts, beams, rafters)."""
+    bx, by = X12_KIT["board"]
+    ply = pbr("x12_ply", "plywood", scale=0.9, tint=srgb(246, 234, 212), val=1.9, sat=0.70, bump=0.3)
+    stick = wood("x12_stick", PINE, seed=0.29, rough_side=0.8, checks=False, end_dust=False)
+    rbox("x12_board", (1.30, 3.60, 0.018), (bx, by + 0.20, 0.039), ply, bevel=0.002)
+    for k, y in enumerate((-1.30, 0.20, 1.70)):
+        rbox(f"x12_batten{k}", (1.22, 0.07, 0.06), (bx, by + y, 0.0), stick, bevel=0.003)
+    for k, y in enumerate((-2.55, -1.10, 0.0, 1.10, 2.55)):
+        for nm, x0, x1 in (("t", X12_KIT["timber_x0"] - 0.10, X12_KIT["timber_x0"] + 0.125 * 7 + 0.10), ("r", X12_KIT["raft_x0"] - 0.10, X12_KIT["raft_x0"] + 0.118 * 10 + 0.10)):
+            if nm == "r" and abs(y) > 1.6:
+                continue
+            if nm == "t" and abs(y) > 1.6:
+                x1 = X12_KIT["timber_x0"] + 0.125 + 0.10                      # only the two long beams reach these stickers
+            rbox(f"x12_st{nm}{k}", (x1 - x0, 0.05, 0.05), ((x0 + x1) / 2, y, -0.005), stick, bevel=0.003)
+    return ply
+
+
+def x12_trojak_blocks(kit):
+    """Two small oak blocks under the horizontal arms of every Trojak standing on the board (sleeve + 2 blocks)."""
+    blk = wood("x12_blk", OAK, seed=0.71, rough_side=0.6, heart_r=0.0, checks=False, end_dust=False)
+    bpy.context.view_layer.update()
+    for k in range(4):
+        pid = f"TROJAK_C{k+1}"; o = bpy.data.objects[f"INST_{pid}"]
+        kc, R, c0 = kit[pid]
+        V = np.array([list(c.matrix_world @ v.co) for c in o.children for v in c.data.vertices])
+        V = V + np.array(list(kc - c0)); lo, hi = V.min(0), V.max(0)
+        low = V[V[:, 2] < lo[2] + 0.01]; sx, sy = low[:, 0].mean(), low[:, 1].mean()          # sleeve mouth (lowest ring)
+        arm_z = V[V[:, 2] > hi[2] - 0.11][:, 2].min()                                             # underside of the arms
+        far_x = lo[0] if abs(lo[0] - sx) > abs(hi[0] - sx) else hi[0]; far_y = lo[1] if abs(lo[1] - sy) > abs(hi[1] - sy) else hi[1]
+        h = arm_z - lo[2]
+        for j, (bx_, by_) in enumerate(((far_x - math.copysign(0.07, far_x - sx), sy), (sx, far_y - math.copysign(0.07, far_y - sy)))):
+            rbox(f"x12_tb{k}{j}", (0.06, 0.06, h), (bx_, by_, lo[2] + h / 2), blk, bevel=0.003)
+
+
+def x12_lake():
+    """Lake behind the plot: sandy shore strip, reeds tufts, calm water with fine ripples, far forest shore."""
+    sand = pbr("x12_sand", "gravel_floor_02", scale=1.6, tint=srgb(222, 206, 176), val=1.25, sat=0.6, bump=0.5)
+    rbox("x12_shore", (300, 3.4, 0.02), (0, 15.5, -0.075), sand, bevel=0)
+    m = plain("x12_water", srgb(28, 40, 46), rough=0.04, spec=0.6); T = NT(m); b = T.b; b.inputs["IOR"].default_value = 1.33
+    P = T.n("ShaderNodeNewGeometry").outputs["Position"]; n1 = T.noise(T.vmath("MULTIPLY", P, (1.0, 3.0, 1.0)).outputs[0], 1.4, 4.0, 0.6)
+    bp = T.n("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.12; bp.inputs["Distance"].default_value = 0.02; T.l(n1.outputs["Fac"], bp.inputs["Height"]); T.l(bp.outputs[0], b.inputs["Normal"])
+    rbox("x12_lake", (400, 160, 0.02), (0, 97.0, -0.14), m, bevel=0)
+    fm = plain("x12_farshore", srgb(38, 52, 34), rough=0.9, col_var=0.35, noise_scale=0.6, noise_bump=0.6)
+    rr = np.random.default_rng(1212)
+    for k in range(70):
+        x = -150 + 300 * (k + rr.uniform(-0.3, 0.3)) / 70; hh = rr.uniform(9.0, 16.0)
+        FL.sphere(f"x12_far{k}", hh * 0.5, (x, rr.uniform(150, 168), hh * 0.30), fm, COL, seg=12, scale=(rr.uniform(1.4, 2.2), 1.2, 1.0))
+    jw = wood("x12_jetty", dict(early=srgb(128, 112, 92), late=srgb(98, 86, 72), knot=srgb(74, 64, 54), end_early=srgb(120, 106, 88), end_late=srgb(94, 82, 70), heart=srgb(255, 255, 255)),
+              seed=0.52, rough_side=0.85, heart_r=0.0, checks=True, end_dust=False)
+    jx, y0, y1 = 5.6, 14.6, 24.0
+    for k in range(int((y1 - y0) / 0.16)):
+        beam(f"x12_jp{k}", 1.4, (jx, y0 + 0.08 + 0.16 * k, 0.30), jw, rot=(0, math.radians(90), 0), w=0.14, h=0.032, r=0.003)
+    for k in range(6):
+        for sx in (-0.62, 0.62):
+            beam(f"x12_jpost{k}{sx}", 1.2, (jx + sx, y0 + 0.5 + 1.75 * k, -0.30), jw, rot=(0, 0, 0), w=0.12, h=0.12, r=0.01)
+        beam(f"x12_jbear{k}", 1.4, (jx, y0 + 0.5 + 1.75 * k, 0.22), jw, rot=(0, math.radians(90), 0), w=0.10, h=0.12, r=0.004)
+
+
+def x12_cottage():
+    """Small summer cottage of dark-stained vertical boards, white window frames, black tin roof (left, behind)."""
+    bw = wood("x12_cot", dict(early=srgb(70, 54, 42), late=srgb(52, 40, 32), knot=srgb(40, 30, 24), end_early=srgb(66, 50, 40), end_late=srgb(50, 38, 30), heart=srgb(255, 255, 255)),
+              seed=0.81, rough_side=0.7, heart_r=0.0, checks=False, end_dust=False)
+    cx, cy, W, D, H = -10.8, 8.6, 6.4, 5.0, 2.7
+    n = int(W / 0.14)
+    for i in range(n):
+        beam(f"x12_cf{i}", H, (cx - W / 2 + 0.07 + 0.14 * i, cy - D / 2, H / 2), bw, rot=(0, 0, 0), w=0.13, h=0.025, r=0.002)
+    for side in (-1, 1):
+        for i in range(int(D / 0.14)):
+            beam(f"x12_cs{side}{i}", H, (cx + side * W / 2, cy - D / 2 + 0.07 + 0.14 * i, H / 2), bw, rot=(0, 0, 0), w=0.025, h=0.13, r=0.002)
+    rbox("x12_ccore", (W - 0.1, D - 0.1, H), (cx, cy, H / 2), plain("x12_cdark", srgb(30, 26, 22), rough=0.9), bevel=0)
+    wf = plain("x12_wframe", srgb(232, 230, 224), rough=0.5); gl = window_glass_mat()
+    for k, x in enumerate((cx - 1.7, cx + 1.7)):
+        for nm, sz, c in (("l", (0.07, 0.05, 1.2), (x - 0.55, cy - D / 2 - 0.03, 1.5)), ("r", (0.07, 0.05, 1.2), (x + 0.55, cy - D / 2 - 0.03, 1.5)),
+                          ("b", (1.17, 0.05, 0.07), (x, cy - D / 2 - 0.03, 0.935)), ("t", (1.17, 0.05, 0.07), (x, cy - D / 2 - 0.03, 2.065)), ("m", (0.05, 0.05, 1.2), (x, cy - D / 2 - 0.03, 1.5))):
+            rbox(f"x12_w{k}{nm}", sz, c, wf, bevel=0.004)
+        g = rbox(f"x12_g{k}", (1.04, 0.01, 1.08), (x, cy - D / 2 - 0.015, 1.5), gl, bevel=0); g.visible_shadow = False
+    door = plain("x12_door", srgb(176, 150, 112), rough=0.6)
+    rbox("x12_door", (0.95, 0.05, 2.05), (cx, cy - D / 2 - 0.02, 1.03), door, bevel=0.005)
+    roof = plain("x12_roof", srgb(34, 35, 37), rough=0.55, noise_bump=0.15, noise_scale=40)
+    a = math.radians(32.0); half = W / 2 + 0.45
+    for s in (-1, 1):
+        L = half / math.cos(a)
+        rbox(f"x12_roof{s}", (L, D + 0.8, 0.05), (cx + s * half / 2, cy, H + half * math.tan(a) / 2 + 0.03), roof, bevel=0.01, rot=(0, -s * a, 0))
+    gab = plain("x12_gable", srgb(56, 44, 36), rough=0.8)
+    hh = half * math.tan(a)
+    me = bpy.data.meshes.new("x12_gable"); me.from_pydata([(cx - W / 2, cy - D / 2 - 0.02, H), (cx + W / 2, cy - D / 2 - 0.02, H), (cx, cy - D / 2 - 0.02, H + hh - 0.3)], [], [[0, 1, 2]]); me.update(); me.materials.append(gab)
+    FL.link(bpy.data.objects.new("x12_gable", me), COL)
+    deck = wood("x12_deck", dict(early=srgb(150, 124, 96), late=srgb(120, 98, 76), knot=srgb(92, 74, 58), end_early=srgb(140, 116, 90), end_late=srgb(112, 92, 72), heart=srgb(255, 255, 255)),
+                seed=0.6, rough_side=0.7, heart_r=0.0, checks=False, end_dust=False)
+    for i in range(10):
+        beam(f"x12_cd{i}", W, (cx, cy - D / 2 - 0.12 - 0.13 * i, 0.12), deck, rot=(0, math.radians(90), 0), w=0.12, h=0.028, r=0.002)
+    rbox("x12_step", (1.2, 0.30, 0.07), (cx, cy - D / 2 - 1.45, 0.035), deck, bevel=0.004)
+
+
+def shot_X12():
+    sn = day_sun(5.4, 19.0, 162.0, sky_strength=0.12, col=(255, 222, 186), hdri=1.0, clamp=2.0)      # golden late afternoon from the left-behind
+    lm = varied_lawn("lawn_x12", (90.0, 90.4, -90.4, -90.0), dry=0.55); tame_bounce(lm)
+    rbox("lawn", (600, 300, 0.02), (0, -136.0, -0.07), lm, bevel=0)           # ends at the shore (y 14)
+    styled_pergola(0.43); pcm = powder_coat_macro()
+    for o in bpy.data.collections["PERGOLA"].all_objects:
+        if o.type == "MESH" and not o.name.startswith("SCREW"):
+            for i in range(len(o.data.materials)):
+                if o.data.materials[i] and "powder" in o.data.materials[i].name.lower(): o.data.materials[i] = pcm
+    con = pbr("footing_x12", "concrete_floor_worn_001", scale=0.6, tint=srgb(214, 210, 202), val=2.6, sat=0.45, bump=0.8)
+    for k, (x, y) in enumerate(((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95))):
+        rbox(f"x12_foot{k}", (0.42, 0.42, 0.30), (x, y, -0.150), con, bevel=0.012)
+    x12_lake(); x12_cottage()
+    try:
+        fir = import_ph_model("fir_sapling_medium", loc=(0, 0, -200))
+        for k, (x, y, sc, r) in enumerate(((-16.0, 13.0, 1.25, 0.3), (-19.0, 4.0, 1.4, 2.1), (13.5, 11.5, 1.2, 4.0), (17.0, 2.0, 1.35, 1.1), (-22.0, -6.0, 1.5, 5.2), (21.0, -8.0, 1.45, 3.3))):
+            instance(fir, (x, y, -0.10), rot=(0, 0, r), scale=sc)
+    except Exception as e:
+        print("WARN firs X12", e)
+    try:
+        tr = import_ph_model("island_tree_02", loc=(0, 0, -150))
+        for k, (x, y, sc) in enumerate(((10.5, 6.0, 1.1), (-7.5, 15.5, 1.0))):
+            instance(tr, (x, y, -0.12), rot=(0, 0, 1.3 + 2.1 * k), scale=sc)
+    except Exception as e:
+        print("WARN trees X12", e)
+    sprig_hedge("x12_bg_l", (-26.0, -24.0), (-26.0, 13.5), height=3.4, depth=1.4, density=70, seed=1201)
+    sprig_hedge("x12_bg_r", (24.0, -24.0), (24.0, 13.5), height=3.4, depth=1.4, density=70, seed=1202)
+    T_ = (90.0, 90.4, -90.4, -90.0)
+    lawn_blades_v(-9.5, 4.5, -11.0, -3.6, 3200.0, 1211, T_, daisies=0.2)
+    lawn_blades_v(-9.5, 5.5, -3.6, 4.5, 2400.0, 1212, T_)
+    lawn_blades_v(-9.5, 8.5, 4.5, 13.8, 900.0, 1213, T_)
+    lawn_blades_v(4.5, 10.0, -6.0, 4.5, 800.0, 1214, T_)
+    S.frame_start, S.frame_end = 1, X12_END
+    a_ = max(1, A.start - 2); b_ = min(X12_END, A.end + 2)
+    names, kit = x12_animate(a_, b_); XLIN.update(names)
+    x12_kit_props(kit)
+    gf = area("x12_fill", (-8.0, -10.0, 4.0), (-2.0, 0.0, 1.0), 70, 4.0, srgb(224, 232, 248)); gf.visible_glossy = False
+    baked_camera(smooth_path(flight_path(X12_WP, X12_END, floor=0.25, sigma=14.0, ease_out=46, mono=True), 8.0), fstop=7.1)
+    S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.35
+
+
+XSHOTS["X12"] = shot_X12; XEXPO["X12"] = 0.15; XBAKED.add("X12")
