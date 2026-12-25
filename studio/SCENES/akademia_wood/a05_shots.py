@@ -59,7 +59,7 @@ def ramp(f, f0, f1, fn=ease):
     return fn((f - f0) / float(f1 - f0)) if f1 != f0 else float(f >= f1)
 
 
-def ghost(mat_objs, g, name="ghost_steel", gf0=None, gf1=None):
+def ghost(mat_objs, g, name="ghost_steel", gf0=None, gf1=None, edge_w=0.75):
     """x-ray look for the given steel objects: copy of their material, mixed toward a frosted, mostly transparent
     ghost by g (0 = normal RAL 9005, 1 = ghost). Only the material changes."""
     if g <= 0.0:
@@ -85,6 +85,16 @@ def ghost(mat_objs, g, name="ghost_steel", gf0=None, gf1=None):
                 gm = N.new("ShaderNodeMixShader"); Lk(fac.outputs[0], gm.inputs[0]); Lk(tr.outputs[0], gm.inputs[1]); Lk(wh.outputs[0], gm.inputs[2])
                 lp = N.new("ShaderNodeLightPath"); gs = N.new("ShaderNodeMixShader")      # shadow rays: the ghost lets light in
                 Lk(lp.outputs["Is Shadow Ray"], gs.inputs[0]); Lk(gm.outputs[0], gs.inputs[1]); Lk(tr.outputs[0], gs.inputs[2])
+                # contour of the steel (review r1 P0-1): edges found by a bevel-normal vs true-normal test, drawn as a thin
+                # light line - the outline of the part stays readable while its faces are almost clear
+                bv = N.new("ShaderNodeBevel"); bv.samples = 8; bv.inputs["Radius"].default_value = float(os.environ.get("A5_EDGE_R", "0.0012"))
+                geo = N.new("ShaderNodeNewGeometry")
+                dt = N.new("ShaderNodeVectorMath"); dt.operation = "DOT_PRODUCT"; Lk(bv.outputs[0], dt.inputs[0]); Lk(geo.outputs["Normal"], dt.inputs[1])
+                ed = N.new("ShaderNodeMapRange"); Lk(dt.outputs["Value"], ed.inputs[0])
+                ed.inputs[1].default_value = 0.97; ed.inputs[2].default_value = 0.80; ed.inputs[3].default_value = 0.0; ed.inputs[4].default_value = edge_w
+                em = N.new("ShaderNodeEmission"); em.inputs["Color"].default_value = (0.92, 0.93, 0.95, 1); em.inputs["Strength"].default_value = 1.2
+                ge = N.new("ShaderNodeMixShader"); Lk(ed.outputs[0], ge.inputs[0]); Lk(gs.outputs[0], ge.inputs[1]); Lk(em.outputs[0], ge.inputs[2])
+                gs = ge
                 mx = N.new("ShaderNodeMixShader"); mx.inputs[0].default_value = g
                 Lk(src, mx.inputs[1]); Lk(gs.outputs[0], mx.inputs[2]); Lk(mx.outputs[0], out.inputs["Surface"])
                 try:
@@ -156,7 +166,7 @@ def shot_A05_1():
             # everything visible is already coated, the top face is the last pass; inside the arm (x < mouth) raw
             def bld(T):
                 P, (x, y, z), (nx, ny, nz) = _sep(T, "world")
-                st = stroke_mask2(T, x, y, front, mx + 0.45, BEAM_Y - 0.034, BEAM_Y + 0.034, P, streak=700.0, feather=0.02, seed=2.0)
+                st = stroke_mask2(T, x, y, front, mx + 0.45, BEAM_Y - 0.0465, BEAM_Y + 0.0465, P, streak=700.0, feather=0.02, seed=2.0)
                 outside = band(T, x, mx + 0.0004, None, P, soft=0.0003)
                 dry = m_and(T, outside, T.math("SUBTRACT", 1.0, face(T, nz, 1.0)))
                 return dry, m_and(T, face(T, nz, 1.0), st)
@@ -229,7 +239,7 @@ def shot_A05_3():
           boxes=[post_box, sock_box], ground=0.0, drag=(0.0, 0.2, 0.5 - 1.0 * ramp(F, 34, 44)), seed=5, width=0.050, thick=0.014,
           blen=0.046, soak=0.7, n_w=30, n_t=6, per_tuft=20, splay=0.07)
     g = 0.96 * ramp(F, *S3_GHOST)
-    ghost([o for o in bpy.data.objects if o.name.startswith("STOPA_C1")], g, gf0=0.20, gf1=0.60)   # faces seen head-on: more glass
+    ghost([o for o in bpy.data.objects if o.name.startswith("STOPA_C1")], g, gf0=0.20, gf1=0.60, edge_w=1.0)   # faces seen head-on: more glass
     tgt = (px - 0.040, BEAM_Y - 0.05, STOPA_TOP - 0.060)
     c0 = (px + 0.30, BEAM_Y - 0.55, STOPA_TOP + float(os.environ.get("A5_S3Z0", "0.03")))     # nearly level with the rim:
     c1 = (px + 0.27, BEAM_Y - 0.50, STOPA_TOP + float(os.environ.get("A5_S3Z1", "0.015")))   # the contact in profile (r1 P1-5)
@@ -340,9 +350,9 @@ def shot_A05_5():
     # the face keeps a glint all shot; the end grain shows one only while it is still wet
     bm_ = bpy.data.objects["beam_ws"]
     camm = Vector((B["x0"] - 0.205, B["y"] - 0.395, B["top"] + 0.16))
-    for nm_, p_, ax in (("p5_face", (B["x0"] + 0.035, B["y"] - BEAM / 2, B["top"] + 0.050), 1), ("p5_end", (B["x0"], B["y"] - 0.01, B["top"] + 0.050), 0)):
+    for nm_, p_, ax in (("p5_face", (B["x0"] + 0.035, B["y"] - BEAM / 2, B["top"] + 0.050), 1),):                     # (no end-grain card: on the drying end it read as a grey haze, full-res f48)
         d = Vector(p_) - camm; d[ax] = -d[ax]
-        glint_card(nm_, tuple(Vector(p_) + d.normalized() * 1.0), p_, float(os.environ.get("A5_S5G", "5")), 0.20, 0.06, receivers=[bm_])
+        glint_card(nm_, tuple(Vector(p_) + d.normalized() * 1.0), p_, float(os.environ.get("A5_S5G", "3")), 0.20, 0.06, receivers=[bm_])
     S.frame_start, S.frame_end = 1, A05_5_END
 
 
