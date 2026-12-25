@@ -2612,6 +2612,9 @@ def shot_G():
 SHOTS = {"A": shot_A, "A0": shot_A0, "B": shot_B, "C": shot_C, "D": shot_D, "E": shot_E, "F": shot_F, "G": shot_G}
 _XM = HERE / "xmas_shots.py"                      # xmas series shots (PLAN_XMAS.md); share every helper above
 exec(compile(_XM.read_text(), str(_XM), "exec"))
+_A5 = HERE / "a05_shots.py"                       # RVN-0005 Akademia shots (only for --shot A05_*: they retune the PINE palette)
+if A.shot.startswith("A05"):
+    exec(compile(_A5.read_text(), str(_A5), "exec"))
 SHOTS.update(XSHOTS)
 res = SHOTS[A.shot]()
 ease_all()
