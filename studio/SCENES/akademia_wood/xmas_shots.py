@@ -6,9 +6,9 @@
 XSHOTS, XTAGS, XEXPO, XBAKED, XCUTS = {}, {}, {}, set(), {}
 
 
-def day_sun(energy=4.4, elev=36.0, az=235.0, sky_strength=0.14, col=(255, 236, 214)):
+def day_sun(energy=4.4, elev=36.0, az=235.0, sky_strength=0.14, col=(255, 236, 214), hdri=0.55, clamp=None):
     """Bright late-morning sun (warm-neutral, ~5000 K), Nishita sky for camera rays, HDRI for soft fill."""
-    world("brick_factory_01", 0.55, rot_deg=60, sky=dict(sky_type="NISHITA", sun_elevation=math.radians(elev), sun_rotation=math.radians(az - 90),
+    world("brick_factory_01", hdri, rot_deg=60, clamp=clamp, sky=dict(sky_type="NISHITA", sun_elevation=math.radians(elev), sun_rotation=math.radians(az - 90),
                                                           altitude=200.0, air_density=1.0, dust_density=1.2, _strength=sky_strength, sun_disc=False))
     return sun(energy, elev, az, color=srgb(*col), angle=1.4)
 
@@ -28,7 +28,7 @@ def tame_bounce(mat, sat=0.35):
     Lk(mx.outputs[2], b.inputs["Base Color"])
 
 
-def varied_lawn(name, rect):
+def varied_lawn(name, rect, dry=0.75):
     """Mown lawn + natural variation (lusher/darker and drier/yellower patches, clover/moss patches, ~12 % less
     saturated, a worn thinner band along the terrace kerb) - no flat 'carpet'. rect = terrace (x0, x1, y0, y1)."""
     m = mown_lawn(name); T = NT(m); b = T.b
@@ -37,7 +37,7 @@ def varied_lawn(name, rect):
     sp = T.n("ShaderNodeSeparateXYZ"); T.l(P, sp.inputs[0]); x, y = sp.outputs[0], sp.outputs[1]
     n1 = T.noise(P, 0.8, 2.0, 0.5); n2 = T.noise(P, 2.2, 3.0, 0.6); n3 = T.noise(P, 5.0, 3.0, 0.6); n4 = T.noise(P, 18.0, 3.0, 0.6)
     col = T.mix(T.maprange(n1.outputs["Fac"], 0.46, 0.66, 0.0, 0.7), src, srgb(62, 96, 38))
-    col = T.mix(T.maprange(n2.outputs["Fac"], 0.52, 0.70, 0.0, 0.75), col, srgb(156, 150, 84))
+    col = T.mix(T.maprange(n2.outputs["Fac"], 0.52, 0.70, 0.0, dry), col, srgb(156, 150, 84))
     col = T.mix(T.maprange(n3.outputs["Fac"], 0.62, 0.75, 0.0, 0.35), col, srgb(80, 112, 76))
     x0, x1, y0, y1 = rect
     dx = T.math("MAXIMUM", T.math("MAXIMUM", T.math("SUBTRACT", x0, x), T.math("SUBTRACT", x, x1)), 0.0)
@@ -1608,8 +1608,32 @@ def x04_furniture():
     return [o.name for o in bpy.data.objects if o.name not in names0]
 
 
+def x04_house_details(cx, yf, W, D, H, pitch):
+    """RVN-0004 final QA D3/D4: overlapping roof tile courses on the front slope, thermo-timber cladding round the terrace door."""
+    t = math.tan(math.radians(pitch)); ov = 0.55; Rh = (D / 2) * t; sl = math.hypot(D / 2 + ov, (D / 2 + ov) * t); a = math.radians(pitch)
+    m = plain("x04_tiles", srgb(58, 57, 58), rough=0.62, noise_bump=0.25, noise_scale=60); T = NT(m); b = T.b
+    geo = T.n("ShaderNodeNewGeometry"); sp = T.n("ShaderNodeSeparateXYZ"); T.l(geo.outputs["Position"], sp.inputs[0]); oi = T.n("ShaderNodeObjectInfo")
+    u = T.math("ADD", T.math("DIVIDE", sp.outputs[0], 0.30), T.math("MULTIPLY", oi.outputs["Random"], 0.0)); fr = T.math("FRACT", T.math("ADD", u, 100.0))
+    wn = T.n("ShaderNodeTexWhiteNoise"); wn.noise_dimensions = "2D"; T.l(T.comb(T.math("FLOOR", T.math("ADD", u, 100.0)), T.math("MULTIPLY", oi.outputs["Random"], 97.0), 0.0), wn.inputs["Vector"])
+    moss = T.noise(geo.outputs["Position"], 0.9, 4.0, 0.6)
+    c = T.mix(T.maprange(wn.outputs["Value"], 0.0, 1.0, 0.0, 1.0), srgb(50, 49, 50), srgb(74, 72, 71)); c = T.mix(T.maprange(moss.outputs["Fac"], 0.55, 0.75, 0.0, 0.35), c, srgb(92, 88, 78))
+    T.l(c, b.inputs["Base Color"])
+    wv = T.math("ABSOLUTE", T.math("SUBTRACT", fr, 0.5)); bp = T.n("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.9; bp.inputs["Distance"].default_value = 0.022
+    T.l(T.math("POWER", T.math("MULTIPLY", wv, 2.0), 3.0), bp.inputs["Height"]); T.l(bp.outputs[0], b.inputs["Normal"])
+    n = int(sl / 0.335); step = sl / n; ca, sa = math.cos(a), math.sin(a); ye, ze = yf - ov, H - ov * t + 0.20       # eave line, on top of the 0.18 m roof slab
+    for i in range(n):
+        s_ = (i + 0.5) * step; lift = 0.022
+        rbox(f"x04_course{i}", (W + 2 * ov + 0.02, step + 0.05, 0.022), (cx, ye + s_ * ca - lift * sa, ze + s_ * sa + lift * ca), m, bevel=0.004, rot=(a - 0.045, 0, 0))
+    cl = wood("x04_clad", dict(early=srgb(124, 92, 68), late=srgb(92, 66, 48), knot=srgb(64, 46, 34), end_early=srgb(120, 90, 66), end_late=srgb(90, 64, 46), heart=srgb(255, 255, 255)), seed=0.37, rough_side=0.6, heart_r=0.0, checks=False, end_dust=False)
+    for sx in (-1, 1):
+        for i in range(8):
+            beam(f"x04_clad{sx}_{i}", 2.33, (cx + sx * (1.40 + 0.065 + 0.125 * i), yf - 0.012, 0.45 + 1.165), cl, rot=(0, 0, 0), w=0.117, h=0.024, r=0.002)
+    for i in range(22):
+        beam(f"x04_cladt_{i}", 0.45, (cx - 1.3125 + 0.125 * i, yf - 0.012, 2.33 + 0.225), cl, rot=(0, 0, 0), w=0.117, h=0.024, r=0.002)
+
+
 def shot_X04(before=False):
-    day_sun(4.9, 55.0, 295.0, sky_strength=0.10)          # from the front-right: rafter stripes across slabs and table
+    day_sun(6.2, 55.0, 295.0, sky_strength=0.10, hdri=1.0, clamp=2.0)          # from the front-right: rafter stripes across slabs and table
     lm = varied_lawn("lawn_x04", X04_TERR); tame_bounce(lm)
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
     x0, x1, y0, y1 = X04_TERR
@@ -1620,7 +1644,8 @@ def shot_X04(before=False):
     styled_pergola(0.61)
     polish_house("x04_house", 0.0, 4.0 + 4.25, 0.0, W=10.6, D=8.5, H=5.6, pitch=38.0,
                  openings=[(-3.55, 0.85, 1.40, 1.45), (3.65, 0.95, 0.90, 1.35), (-2.7, 3.35, 1.30, 1.40), (0.0, 3.35, 1.00, 1.40), (2.7, 3.35, 1.30, 1.40)],
-                 door=(0.0, 0.02, 2.80, 2.30), furnish=True, tint=(230, 220, 204), lit=0.0, downpipes=(5.05,))
+                 door=(0.0, 0.02, 2.80, 2.30), furnish=True, tint=(230, 220, 204), lit=0.0, downpipes=(5.05,), plinth_z=-0.16)
+    x04_house_details(0.0, 4.0, W=10.6, D=8.5, H=5.6, pitch=38.0)
     sprig_hedge("x04_hedge_l", (-6.8, -12.0), (-6.8, 3.6), height=2.2, depth=0.95, density=110, seed=4001)
     sprig_hedge("x04_hedge_r", (7.0, -12.0), (7.0, 3.6), height=2.2, depth=0.95, density=110, seed=4002)
     sprig_hedge("x04_bg_front", (-16.0, -15.0), (16.0, -15.0), height=3.2, depth=1.2, density=60, seed=4003)
@@ -1635,7 +1660,11 @@ def shot_X04(before=False):
     lawn_blades_v(-6.5, -2.65, -3.75, 4.0, 1100.0, 4012, T_)
     lawn_blades_v(2.65, 6.8, -3.75, 4.0, 1100.0, 4013, T_)
     gf = area("x04_fill", (-2.0, -9.0, 4.0), (0.0, 0.0, 1.2), 60, 4.0, srgb(226, 232, 246)); gf.visible_glossy = False
-    area("x04_troj_key", (-2.55, -4.50, 2.75), (-1.72, -3.05, 2.45), 10, 0.9, srgb(255, 246, 234))   # mirror rule for the logo face at f250
+    tk = area("x04_troj_key", (-2.55, -4.50, 2.75), (-1.72, -3.05, 2.45), 10, 0.9, srgb(255, 246, 234))   # mirror rule for the logo face at f250
+    rc = bpy.data.collections.new("x04_key_receivers")                    # final QA D1: only the Trojak sees it (it showed as a white rectangle in the door glass)
+    for c in bpy.data.objects["INST_TROJAK_C1"].children_recursive:
+        if c.type == "MESH": rc.objects.link(c)
+    tk.light_linking.receiver_collection = rc
     if before:
         kill = [o for o in bpy.data.collections["PERGOLA"].all_objects] + [bpy.data.objects[n] for n in fur if n in bpy.data.objects]
         for o in kill:
@@ -1672,18 +1701,18 @@ X07_A = [
     (187, (-3.66, -4.25, 0.17), (-4.20, -3.60, -0.075), 60.0),
 ]
 X07_B = [                                                        # frames relative to the cut (1 = f188)
-    (1,   (-1.10, -3.72, 0.72), (-1.70, -2.95, 0.46), 60.0),
-    (70,  (-1.46, -3.78, 0.22), (-1.70, -2.99, 0.10), 66.0),
-    (120, (-1.72, -3.84, 0.13), (-1.70, -2.99, 0.06), 62.0),     # Stopa, marking face -Y
-    (188, (-2.08, -4.05, 0.07), (-1.68, -2.95, -0.02), 42.0),     # low: step of the footing above the grass
-    (262, (-1.52, -7.05, 1.25), (0.30, 0.00, 0.52), 22.5),
-    (308, (-1.32, -7.95, 1.55), (0.55, 0.20, 0.36), 21.0),     # near-frontal hero: stepping stones lead under the pergola to the shed, old fence at the left edge
+    (1,   (-1.10, -3.72, 0.62), (-1.70, -2.95, 0.30), 60.0),
+    (50,  (-1.42, -3.80, 0.24), (-1.70, -2.99, -0.03), 62.0),    # Stopa above the subtitle zone from f221
+    (115, (-1.72, -3.86, 0.13), (-1.70, -2.99, -0.035), 60.0),   # Stopa, marking face -Y
+    (188, (-2.08, -4.05, 0.07), (-1.68, -2.95, -0.04), 42.0),    # low: step of the footing above the grass, clear of the subtitle
+    (262, (-1.52, -7.05, 1.25), (0.42, 0.00, 0.52), 22.5),
+    (308, (-1.32, -7.95, 1.55), (0.80, 0.20, 0.36), 21.0),       # near-frontal hero: stepping stones lead under the pergola to the shed
 ]
 
 
 def x07_weathered(name, seed, wet=0.13, algae=True):
     """Old untreated fence timber: silver-grey, and (soil contact) a damp dark band with a ragged upper edge at the ground."""
-    pal = dict(early=srgb(158, 150, 138), late=srgb(118, 110, 100), knot=srgb(84, 76, 68), end_early=srgb(150, 142, 130), end_late=srgb(112, 104, 94), heart=srgb(255, 255, 255))
+    pal = dict(early=srgb(148, 151, 153), late=srgb(100, 103, 106), knot=srgb(74, 72, 70), end_early=srgb(140, 142, 142), end_late=srgb(100, 102, 104), heart=srgb(255, 255, 255))
     m = wood(name, pal, seed=seed, rough_side=0.85, heart_r=0.0, checks=True, end_dust=False); T = NT(m); b = T.b
     src = b.inputs["Base Color"].links[0].from_socket
     geo = T.n("ShaderNodeNewGeometry"); P = geo.outputs["Position"]
@@ -1693,7 +1722,11 @@ def x07_weathered(name, seed, wet=0.13, algae=True):
     top = T.math("ADD", X07_G + wet, T.math("ADD", T.math("MULTIPLY", T.math("SUBTRACT", n1.outputs["Fac"], 0.5), 0.10), T.math("MULTIPLY", T.math("SUBTRACT", n2.outputs["Fac"], 0.5), 0.09)))
     damp = T.maprange(T.math("SUBTRACT", top, z), -0.022, 0.030, 0.0, 1.0, "SMOOTHSTEP")
     streak = T.noise(T.vmath("MULTIPLY", P, (1.0, 1.0, 0.05)).outputs[0], 170.0, 3.0, 0.6)       # raised grain of weathered timber
-    col = T.mix(T.maprange(streak.outputs["Fac"], 0.52, 0.72, 0.0, 0.45), src, srgb(92, 84, 76))
+    col = T.mix(T.maprange(streak.outputs["Fac"], 0.50, 0.70, 0.0, 0.68), src, srgb(84, 84, 84))
+    crk = T.noise(T.vmath("MULTIPLY", P, (1.0, 1.0, 0.022)).outputs[0], 62.0, 2.0, 0.5)                 # long drying cracks
+    col = T.mix(T.maprange(T.math("ABSOLUTE", T.math("SUBTRACT", crk.outputs["Fac"], 0.5)), 0.010, 0.002, 0.0, 0.8), col, srgb(34, 31, 28))
+    lic = T.noise(P, 38.0, 4.0, 0.7)
+    col = T.mix(T.math("MULTIPLY", T.maprange(lic.outputs["Fac"], 0.63, 0.70, 0.0, 0.6), T.maprange(z, X07_G + 0.35, X07_G + 1.0, 0.0, 1.0)), col, srgb(158, 164, 138))
     dk = T.n("ShaderNodeMix"); dk.data_type = "RGBA"; dk.blend_type = "MULTIPLY"; T.l(damp, dk.inputs["Factor"]); T.l(col, dk.inputs[6]); dk.inputs[7].default_value = (0.26, 0.22, 0.18, 1)
     col = dk.outputs[2]
     if algae:
@@ -1709,10 +1742,10 @@ def x07_fence():
     rr = np.random.default_rng(707)
     mp = x07_weathered("x07_post_old", 0.23, wet=0.14); mk = x07_weathered("x07_picket_old", 0.61, wet=0.05, algae=False)
     x, h = X07_PH[0], 1.02
-    for k in range(-3, 6):
+    for k in range(-3, 5):
         y = X07_PH[1] + 1.8 * k; t_ = (0.0, 0.0) if k == 0 else tuple(rr.normal(0, 0.010, 2))
-        beam(f"x07_fpost_{k}", h + 0.45, (x, y, X07_G + h / 2 - 0.225), mp, rot=(t_[0], t_[1], rr.normal(0, 0.02)), w=0.09, r=0.004)
-    y0, y1 = X07_PH[1] - 5.6, X07_PH[1] + 9.2
+        beam(f"x07_fpost_{k}", h + 0.45, (x, y, X07_G + h / 2 - 0.225), mp, rot=(t_[0], t_[1], rr.normal(0, 0.02)), w=0.09, r=0.008)
+    y0, y1 = X07_PH[1] - 5.6, 3.66
     for j, zz in enumerate((0.20, 0.72)):
         beam(f"x07_frail_{j}", y1 - y0, (x - 0.065, (y0 + y1) / 2, X07_G + zz + 0.02), mk, rot=(math.radians(90), 0, 0), w=0.038, h=0.07, r=0.003)
     n = int((y1 - y0) / 0.118)
@@ -1749,34 +1782,35 @@ def x07_puddle(name, cx, cy, z, rx, ry, seed, mat):
 def x07_bed():
     """Damp planting bed along the fence: scanned soil, real relief near the hook post, bark mulch chips, low perennials."""
     soil = pbr("x07_soil", "farm_soil", scale=0.9, tint=srgb(120, 98, 80), val=0.62, sat=0.8, bump=1.2)
-    x0, x1, y0, y1 = -4.75, -3.62, -9.4, 5.6; nx, ny = 76, 900
+    x0, x1, y0, y1 = -4.75, -3.62, -9.4, 3.45; nx, ny = 90, 980
     from mathutils import noise as _mn
-    X = np.linspace(x0, x1, nx); Y = np.linspace(y0, y1, ny); V = []
-    for yy in Y:
-        for i, xx in enumerate(X):
-            e = min(1.0, (x1 + 0.05 * math.sin(yy * 5.0) - xx) / 0.10); p = Vector((xx * 7.0, yy * 7.0, 3.1))
-            h = 0.016 * _mn.noise(p) + 0.010 * _mn.noise(p * 3.1) + 0.006 * _mn.noise(p * 8.0)
-            V.append((xx, yy, X07_G + 0.004 + (h + 0.006) * max(0.0, e) - 0.03 * (1 - max(0.0, e))))
+    def hz(xx, yy):
+        e = max(0.0, min(1.0, (x1 + 0.05 * math.sin(yy * 5.0) - xx) / 0.10, (y1 - yy) / 0.15)); p = Vector((xx * 7.0, yy * 7.0, 3.1))
+        h = 0.014 * _mn.noise(p) + 0.009 * _mn.noise(p * 3.1) + 0.006 * _mn.noise(p * 8.0) + 0.0035 * _mn.noise(p * 21.0)
+        return X07_G + 0.004 + max(0.004, h + 0.030) * e - 0.03 * (1 - e)
+    X = np.linspace(x0, x1, nx); Y = np.linspace(y0, y1, ny); V = [(xx, yy, hz(xx, yy)) for yy in Y for xx in X]
     F = [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i) for j in range(ny - 1) for i in range(nx - 1)]
     me = bpy.data.meshes.new("x07_bed"); me.from_pydata(V, [], F); me.update(); me.materials.append(soil)
     for p_ in me.polygons: p_.use_smooth = True
     FL.link(bpy.data.objects.new("x07_bed", me), COL)
-    rr = np.random.default_rng(717); chips = [plain(f"x07_chip{k}", c, rough=0.62, noise_bump=0.5, noise_scale=160, col_var=0.25) for k, c in enumerate((srgb(64, 50, 40), srgb(46, 36, 30), srgb(82, 66, 53)))]
+    rr = np.random.default_rng(717); chips = [plain(f"x07_chip{k}", c, rough=0.85, noise_bump=0.7, noise_scale=220, col_var=0.35) for k, c in enumerate((srgb(56, 44, 35), srgb(40, 31, 26), srgb(66, 53, 43)))]
     Vc, Fc, Mc = [], [], []
-    for k in range(11000):
-        near = k < 7000
-        cx = rr.uniform(-4.68, -3.70); cy = X07_PH[1] + (rr.normal(0, 0.55) if near else rr.uniform(-5.0, 8.5))
-        if abs(cx - X07_PH[0]) < 0.062 and any(abs(cy - (X07_PH[1] + 1.8 * j)) < 0.062 for j in range(-3, 6)): continue
-        L_ = 0.008 + 0.030 * rr.beta(1.4, 3.0); W_, H_ = L_ * rr.uniform(0.18, 0.5), rr.uniform(0.0015, 0.004); a, t1, t2 = rr.uniform(0, 6.28), rr.normal(0, 0.28), rr.normal(0, 0.28)
-        R = (Matrix.Rotation(a, 3, "Z") @ Matrix.Rotation(t1, 3, "X") @ Matrix.Rotation(t2, 3, "Y")); c0 = len(Vc); zc = X07_G + rr.uniform(0.008, 0.020)
-        for sx, sy, sz in ((-1, -1, -1), (1, -0.7, -1), (0.8, 1, -1), (-0.9, 0.8, -1), (-1, -1, 1), (1, -0.7, 1), (0.8, 1, 1), (-0.9, 0.8, 1)):
-            q = R @ Vector((sx * L_ / 2, sy * W_ / 2, sz * H_ / 2)); Vc.append((cx + q.x, cy + q.y, zc + q.z))
-        for f_ in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
-            Fc.append([c0 + i for i in f_]); Mc.append(k % 3)
+    for k in range(26000):
+        near = k < 19000; crumb = k % 5 < 3                     # fibrous shreds + fine crumbs, half sunk into the relief
+        cx = rr.uniform(-4.68, -3.70); cy = X07_PH[1] + (rr.normal(0, 0.48) if near else rr.uniform(-5.0, 6.9))
+        if abs(cx - X07_PH[0]) < 0.056 and any(abs(cy - (X07_PH[1] + 1.8 * j)) < 0.056 for j in range(-3, 5)): continue
+        L_ = rr.uniform(0.003, 0.009) if crumb else 0.010 + 0.034 * rr.beta(1.3, 3.0); W_ = L_ * (rr.uniform(0.5, 0.9) if crumb else rr.uniform(0.12, 0.38)); H_ = W_ * rr.uniform(0.25, 0.6)
+        R = Matrix.Rotation(rr.uniform(0, 6.28), 3, "Z") @ Matrix.Rotation(rr.normal(0, 0.16), 3, "X") @ Matrix.Rotation(rr.normal(0, 0.16), 3, "Y"); c0 = len(Vc); zc = hz(cx, cy) + H_ * rr.uniform(0.0, 0.25)
+        t0, t1, bow = rr.uniform(0.15, 0.7), rr.uniform(0.15, 0.7), rr.normal(0, 0.12) * L_           # 3 sections, tapered ragged ends
+        for sx, tw in ((-1, t0), (rr.uniform(-0.3, 0.3), 1.0), (1, t1)):
+            for sy, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                q = R @ Vector((sx * L_ / 2 * rr.uniform(0.82, 1.15), sy * W_ / 2 * tw * rr.uniform(0.7, 1.2) + bow * (1 - sx * sx), sz * H_ / 2 * rr.uniform(0.6, 1.2))); Vc.append((cx + q.x, cy + q.y, zc + q.z))
+        fs = [(0, 1, 2, 3), (11, 10, 9, 8)] + [(4 * u + v, 4 * u + 4 + v, 4 * u + 4 + (v + 1) % 4, 4 * u + (v + 1) % 4) for u in (0, 1) for v in range(4)]
+        for f_ in fs: Fc.append([c0 + i for i in f_]); Mc.append(k % 3)
     mc = bpy.data.meshes.new("x07_mulch"); mc.from_pydata(Vc, [], Fc); mc.update()
     for c in chips: mc.materials.append(c)
     mc.polygons.foreach_set("material_index", np.array(Mc, np.int32)); FL.link(bpy.data.objects.new("x07_mulch", mc), COL)
-    for k, (x, y, r) in enumerate(((-4.02, -2.35, 0.24), (-4.45, -1.2, 0.30), (-4.0, 0.3, 0.27), (-4.05, 2.3, 0.33), (-4.0, 4.2, 0.36), (-4.05, -6.1, 0.27), (-4.1, -8.0, 0.3))):
+    for k, (x, y, r) in enumerate(((-4.02, -2.35, 0.24), (-4.45, -1.2, 0.30), (-4.0, 0.3, 0.27), (-4.05, 2.3, 0.33), (-4.05, -6.1, 0.27), (-4.1, -8.0, 0.3))):
         sprig_ball(f"x07_per{k}", (x, y, X07_G + r * 0.55), r, density=190, flowers=None, seed=7100 + k)
 
 
@@ -1801,12 +1835,15 @@ def x07_shed(cx, cy, rot):
         P(rbox(f"x07_sr_{sx}", (sl + 0.24, D + 0.44, 0.05), (sx * (W / 4 + 0.10), 0, H + rise / 2 - 0.045 + 0.02), rf, bevel=0.006, rot=(0, sx * a, 0)))
     for i in range(6): P(beam(f"x07_sd_{i}", 1.86, (-0.375 + 0.15 * i, -D / 2 - 0.028, 0.96), tr_, rot=(0, 0, 0), w=0.144, h=0.022, r=0.002))
     for zz in (0.35, 1.55): P(rbox(f"x07_sz_{zz}", (0.86, 0.02, 0.10), (0, -D / 2 - 0.05, zz), tr_, bevel=0.003))
-    root.location = (cx, cy, X07_G); root.rotation_euler = (0, 0, math.radians(rot)); return root
+    P(rbox("x07_shed_slab", (W + 0.26, D + 0.26, 0.40), (0, 0, -0.2003), pbr("x07_slab_s", "concrete_floor_worn_001", scale=0.8, tint=srgb(214, 210, 202), val=3.0, sat=0.4, bump=0.6), bevel=0.01))
+    for zz, ww, hh_ in ((1.90, 0.98, 0.05), ): P(rbox("x07_sf_t", (ww, 0.03, hh_), (0, -D / 2 - 0.04, zz + 0.03), bd, bevel=0.003))
+    for sx in (-1, 1): P(rbox(f"x07_sf_{sx}", (0.05, 0.03, 1.93), (sx * 0.478, -D / 2 - 0.04, 0.965), bd, bevel=0.003))
+    root.location = (cx, cy, X07_G + 0.10); root.rotation_euler = (0, 0, math.radians(rot)); return root
 
 
 def shot_X07():
-    day_sun(4.7, 27.0, 312.0, sky_strength=0.12, col=(255, 226, 194))                     # after the rain, low sun from the front-right: lights the fence post and the Stopa marking face
-    lm = varied_lawn("lawn_x07", (90.0, 90.4, -90.4, -90.0)); tame_bounce(lm)
+    day_sun(6.4, 30.0, 312.0, sky_strength=0.12, col=(255, 228, 198), hdri=1.0, clamp=2.0)                     # after the rain, low sun from the front-right: lights the fence post and the Stopa marking face
+    lm = varied_lawn("lawn_x07", (90.0, 90.4, -90.4, -90.0), dry=0.30); tame_bounce(lm)
     rbox("lawn", (600, 600, 0.02), (0, 0, X07_G - 0.01), lm, bevel=0)
     styled_pergola(0.61)
     pcm = powder_coat_macro()
@@ -1819,32 +1856,35 @@ def shot_X07():
     for k, (x, y) in enumerate(((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95))):
         rbox(f"x07_foot{k}", (0.34, 0.34, 0.60), (x, y, -0.3003), con, bevel=0.010, seg=4)
     x07_fence(); x07_bed()
-    slab = pbr("slab_x07", "concrete_floor_worn_001", scale=0.8, tint=srgb(206, 200, 190), val=2.6, sat=0.45, bump=0.7)
+    slab = pbr("slab_x07", "concrete_floor_worn_001", scale=0.8, tint=srgb(212, 207, 198), val=3.3, sat=0.45, bump=0.7)
     slab.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.5
     ys = [-3.80 + 0.74 * k for k in range(16)]; rr = np.random.default_rng(727)
     for k, y in enumerate(ys):
         rbox(f"x07_step{k}", (0.95, 0.52, 0.08), (rr.normal(0, 0.012), y, X07_G - 0.012), slab, bevel=0.008, rot=(0, 0, rr.normal(0, 0.012)))
     bp = wood("x07_bench", PINE, seed=0.83, rough_side=0.6, checks=True, end_dust=False)
-    beam("x07_bench_top", 1.55, (1.05, 0.55, X07_G + 0.44), bp, rot=(math.radians(90), 0, 0), w=0.34, h=0.085, r=0.006)
-    for sy in (-1, 1): beam(f"x07_bench_leg{sy}", 0.42, (1.05, 0.55 + sy * 0.52, X07_G + 0.19), bp, rot=(0, 0, 0), w=0.26, h=0.10, r=0.005)
+    beam("x07_bench_top", 1.55, (2.75, 1.30, X07_G + 0.50), bp, rot=(math.radians(90), 0, 0), w=0.34, h=0.085, r=0.006)
+    for sy in (-1, 1): (beam(f"x07_bench_leg{sy}", 0.40, (2.75, 1.30 + sy * 0.52, X07_G + 0.2575), bp, rot=(0, 0, 0), w=0.26, h=0.10, r=0.005), rbox(f"x07_bench_pad{sy}", (0.42, 0.30, 0.20), (2.75, 1.30 + sy * 0.52, X07_G - 0.0425), con, bevel=0.008))
     x07_shed(3.9, 7.6, -14.0)
-    sprig_hedge("x07_hedge_b", (-9.0, 11.2), (12.0, 11.2), height=2.3, depth=1.0, density=100, seed=7001)
+    n0 = set(bpy.data.objects)
+    sprig_hedge("x07_hedge_b", (-9.0, 11.2), (12.0, 11.2), height=2.3, depth=1.0, density=140, seed=7001)
     sprig_hedge("x07_bg_back", (-26.0, 24.0), (26.0, 24.0), height=5.0, depth=1.6, density=55, seed=7004)
     sprig_hedge("x07_bg_far_l", (-15.0, -16.0), (-15.0, 24.0), height=4.6, depth=1.5, density=55, seed=7005)
-    sprig_hedge("x07_hedge_r", (8.0, -12.0), (8.0, 11.0), height=2.1, depth=0.95, density=100, seed=7002)
+    sprig_hedge("x07_hedge_r", (8.0, -12.0), (8.0, 11.0), height=2.1, depth=0.95, density=140, seed=7002)
     sprig_hedge("x07_bg_l", (-9.5, -14.0), (-9.5, 12.0), height=2.9, depth=1.2, density=70, seed=7003)
+    for o in set(bpy.data.objects) - n0:                            # review P1-3: hedges stood on z 0, the lawn is at -0.11
+        if o.parent is None and o.name.startswith(("x07_hedge", "x07_bg")): o.location.z -= 0.15
     for k, (x, y, r) in enumerate(((1.5, 7.2, 0.5), (6.3, 6.0, 0.62), (-2.6, 9.6, 0.7), (6.8, 1.0, 0.55), (-6.2, -1.4, 0.6), (-6.6, 2.4, 0.75))):
         sprig_ball(f"x07_shrub_{k}", (x, y, X07_G + 0.10), r, density=160, flowers=None, seed=7020 + k)
     try:
         tr = import_ph_model("island_tree_02", loc=(0, 0, -150))
-        for k, (x, y, sc) in enumerate(((-11.5, 4.0, 1.35), (-12.5, 14.0, 1.6), (-5.0, 17.5, 1.75), (1.0, 20.0, 1.9), (7.5, 18.0, 1.7), (13.0, 12.0, 1.5), (12.0, 1.0, 1.3), (-11.0, -8.0, 1.2), (-1.5, 26.0, 2.1), (12.0, 24.0, 2.0))):
+        for k, (x, y, sc) in enumerate(((-11.5, 4.0, 1.35), (-12.5, 14.0, 1.6), (-5.5, 17.0, 2.7), (0.6, 19.0, 3.1), (6.6, 17.5, 2.6), (12.5, 15.0, 2.9), (-1.8, 15.5, 2.1), (3.6, 21.0, 3.4), (9.6, 19.5, 3.0), (13.0, 9.0, 1.9), (12.0, 1.0, 1.3), (-11.0, -8.0, 1.2), (-1.5, 26.0, 2.1), (12.0, 24.0, 2.0))):
             instance(tr, (x, y, X07_G - 0.05), rot=(0, 0, 0.6 + 1.9 * k), scale=sc)
     except Exception as e:
         print("WARN trees X07", e)
     T_ = (90.0, 90.4, -90.4, -90.0)
-    for k, (a0, a1, b0, b1, d) in enumerate(((-3.60, -0.50, -11.0, 4.0, 2200.0), (0.50, 6.5, -11.0, 4.0, 1300.0), (-0.50, 0.50, -11.0, -4.07, 2200.0), (-3.60, 7.5, 4.0, 10.6, 500.0), (-3.62, 0.3, -5.6, -0.4, 6500.0))):
+    for k, (a0, a1, b0, b1, d) in enumerate(((-3.60, -0.50, -11.0, 4.0, 3200.0), (0.50, 6.5, -11.0, 4.0, 1900.0), (-0.50, 0.50, -11.0, -4.07, 3200.0), (0.50, 4.2, -8.0, -2.6, 2600.0), (-3.60, -0.50, -8.0, -3.0, 1600.0), (-0.50, 0.50, -8.0, -4.07, 1600.0), (-3.60, 7.5, 4.0, 10.6, 500.0), (-3.62, -0.50, -6.8, 0.6, 5500.0))):
         o = lawn_blades_v(a0, a1, b0, b1, d, 7010 + k, T_); o.location.z = X07_G + 0.06
-        if d > 5000: x07_feather(o, -1.75, -3.10, 0.75, 2.3, 7090)
+        if d > 5000: x07_feather(o, -1.75, -3.10, 0.6, 3.6, 7090)
     for k in range(len(ys) - 1):                                  # grass in the joints of the stepping stones
         o = lawn_blades_v(-0.50, 0.50, ys[k] + 0.27, ys[k + 1] - 0.27, 2200.0, 7040 + k, T_); o.location.z = X07_G + 0.06
     gf = area("x07_fill", (-1.5, -8.0, 4.0), (-0.5, 0.0, 1.0), 70, 4.0, srgb(222, 232, 250)); gf.visible_glossy = False

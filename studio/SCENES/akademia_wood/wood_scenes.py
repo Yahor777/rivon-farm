@@ -450,7 +450,7 @@ def powder_coat(neutral=False):
 
 
 # ------------------------------------------------------------------ light / world / camera
-def world(hdri, strength=0.8, rot_deg=0.0, cam_col=None, sky=None):
+def world(hdri, strength=0.8, rot_deg=0.0, cam_col=None, sky=None, clamp=None):
     """HDRI lights the scene; camera rays see cam_col or a procedural sky - never the photo."""
     w = bpy.data.worlds.new("world"); S.world = w; w.use_nodes = True
     nt = w.node_tree; N = nt.nodes; Lk = nt.links.new
@@ -458,6 +458,9 @@ def world(hdri, strength=0.8, rot_deg=0.0, cam_col=None, sky=None):
     env = N.new("ShaderNodeTexEnvironment"); env.image = bpy.data.images.load(str(PH / "hdri" / f"{hdri}_1k.hdr"), check_existing=True)
     mp = N.new("ShaderNodeMapping"); tc = N.new("ShaderNodeTexCoord"); mp.inputs["Rotation"].default_value = (0, 0, math.radians(rot_deg))
     Lk(tc.outputs["Generated"], mp.inputs[0]); Lk(mp.outputs[0], env.inputs[0]); Lk(env.outputs[0], bg.inputs[0])
+    if clamp:                                # RVN-0007 pre-final P0-2: the photo's own sun is clipped, so only the lamp casts shadows
+        cl = N.new("ShaderNodeVectorMath"); cl.operation = "MINIMUM"; cl.inputs[1].default_value = (clamp,) * 3
+        Lk(env.outputs[0], cl.inputs[0]); Lk(cl.outputs[0], bg.inputs[0])
     bg.inputs[1].default_value = strength
     bg2 = N.new("ShaderNodeBackground")
     if sky:
@@ -1746,7 +1749,7 @@ def render_mat(name, tint=(240, 235, 226)):
 
 
 def polish_house(name, cx, cy, rot_deg, W=12.0, D=9.0, H=5.8, pitch=35.0, openings=None, door=None, downpipes=(), furnish=False,
-                 tint=(240, 235, 226), lit=0.0):
+                 tint=(240, 235, 226), lit=0.0, plinth_z=None):
     """Modern Polish single-family house (2 storeys, light render, anthracite gable roof with overhang, gutter and
     downpipe, recessed anthracite PVC windows with aluminium sills, glass with reflections, curtains and interiors,
     large HS terrace door). Built in local coords: front facade at y = -D/2 facing -Y; then rotated/placed."""
@@ -1800,7 +1803,16 @@ def polish_house(name, cx, cy, rot_deg, W=12.0, D=9.0, H=5.8, pitch=35.0, openin
             bm_.to_mesh(jn); bm_.free()
             un = bpy.data.objects.new(name + "_cutters", jn); FL.link(un, COL); un.parent = root; un.hide_render = True; un.hide_viewport = True
         bo = walls.modifiers.new("open", "BOOLEAN"); bo.operation = "DIFFERENCE"; bo.object = un; bo.solver = "EXACT"
-    rbox(name + "_plinth", (W + 0.02, D + 0.02, 0.45), (0, 0, 0.225), plinth, bevel=0).parent = root
+    if plinth_z is None:
+        rbox(name + "_plinth", (W + 0.02, D + 0.02, 0.45), (0, 0, 0.225), plinth, bevel=0).parent = root
+    else:                                    # RVN-0004 final QA D2: plinth as a skin with the door opening left free, bottom below the ground
+        zt, zb, th = 0.45, plinth_z, 0.05; dx0, dx1 = (door[0] - door[2] / 2, door[0] + door[2] / 2) if door else (0.0, 0.0)
+        segs = [((-W / 2 - 0.01, dx0), (zb, zt)), ((dx1, W / 2 + 0.01), (zb, zt))] + ([((dx0, dx1), (zb, door[1] - 0.02))] if door else [])
+        for i_, ((xa, xb), (za, zc)) in enumerate(segs):
+            rbox(f"{name}_plinth{i_}", (xb - xa, th, zc - za), ((xa + xb) / 2, -D / 2 - 0.01 + th / 2, (za + zc) / 2), plinth, bevel=0).parent = root
+        rbox(name + "_plinth_b", (W + 0.02, th, zt - zb), (0, D / 2 + 0.01 - th / 2, (zt + zb) / 2), plinth, bevel=0).parent = root
+        for sx in (-1, 1):
+            rbox(f"{name}_plinth_s{sx}", (th, D + 0.02, zt - zb), (sx * (W / 2 + 0.01 - th / 2), 0, (zt + zb) / 2), plinth, bevel=0).parent = root
     # gable roof along X with 0.55 m overhangs, fascia, gutter on the front eave, downpipe at the left corner
     t = math.tan(math.radians(pitch)); ov = 0.55; Rh = (D / 2) * t
     sl = math.hypot(D / 2 + ov, (D / 2 + ov) * t)

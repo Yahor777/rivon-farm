@@ -10,7 +10,7 @@ import "@fontsource/manrope/latin-ext-600.css";
 export const X04_TOTAL = 480;
 // voice v1_s1 (0.35 s) + v2_s3 (atempo 0.92, +0.30 s pause before «W cieniu», 5.00 s), VoxCPM2 v3; word times: faster-whisper on the mastered voice
 export const X04_CFG = {
-  logo: 420,
+  logo: 430,
   wipe: [94, 124],
   captions: [
     { text: "Pusty taras.", start: 0.35, end: 1.14 },
@@ -34,14 +34,14 @@ const Fonts: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return <>{children}</>;
 };
 
-const Caption: React.FC<{ text: string; dur: number }> = ({ text, dur }) => {
+const Caption: React.FC<{ text: string; dur: number; bare?: boolean }> = ({ text, dur, bare }) => {
   const f = useCurrentFrame();
   const o = Math.min(k(f, [0, 6], [0, 1]), k(f, [dur - 9, dur], [1, 0]));
   return (
     <>
-      <div style={{ position: "absolute", left: 60, top: 1200, width: 960, height: 240, opacity: o * 0.30, background: "radial-gradient(ellipse 50% 50% at 50% 50%, rgba(11,12,13,.56), rgba(11,12,13,0) 100%)" }} />
+      {!bare && <div style={{ position: "absolute", left: 60, top: 1200, width: 960, height: 240, opacity: o * 0.30, background: "radial-gradient(ellipse 50% 50% at 50% 50%, rgba(11,12,13,.56), rgba(11,12,13,0) 100%)" }} />}
       <div style={{ position: "absolute", top: 1258, left: 100, width: 880, textAlign: "center", fontFamily: FONT, fontWeight: 600, fontSize: 44, lineHeight: 1.25,
-        color: "white", whiteSpace: "pre-line", letterSpacing: "-0.01em", textShadow: "0 2px 18px rgba(0,0,0,.72), 0 0 3px rgba(0,0,0,.55), 0 1px 1px rgba(0,0,0,.35)", opacity: o,
+        color: "white", whiteSpace: "pre-line", letterSpacing: "-0.01em", textShadow: bare ? "0 0 2px rgba(20,16,12,.85), 0 1px 3px rgba(20,16,12,.75), 0 2px 10px rgba(20,16,12,.55)" : "0 2px 18px rgba(0,0,0,.72), 0 0 3px rgba(0,0,0,.55), 0 1px 1px rgba(0,0,0,.35)", opacity: o,
         translate: `0px ${k(f, [0, 8], [10, 0])}px`, filter: `blur(${(1 - Math.min(1, k(f, [0, 6], [0, 1]))) * 6}px)` }}>
         {text}
       </div>
@@ -86,7 +86,7 @@ export const X04: React.FC = () => {
         <Sequence from={0} durationInFrames={cfg.wipe[1] + 2} name="before"><Before /></Sequence>
         {caps.map((c, i) => {
           const a = fr(c.start) - 2; const b = Math.min(fr(c.end) + 8, caps[i + 1] ? fr(caps[i + 1].start) - 2 : cfg.logo - 2);
-          return <Sequence key={i} from={a} durationInFrames={b - a} name={`cap${i}`}><Caption text={c.text} dur={b - a} /></Sequence>;
+          return <Sequence key={i} from={a} durationInFrames={b - a} name={`cap${i}`}><Caption text={c.text} dur={b - a} bare={i < 2} /></Sequence>;
         })}
         <Sequence from={cfg.logo} durationInFrames={X04_TOTAL - cfg.logo} name="logo"><EndLogo /></Sequence>
         <Audio src={staticFile("rvn0004/mix.wav")} />
