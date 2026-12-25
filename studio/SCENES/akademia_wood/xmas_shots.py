@@ -2137,7 +2137,7 @@ XSHOTS["X61"] = shot_X61; XEXPO["X61"] = 0.25; XBAKED.add("X61")
 from mathutils import Quaternion
 X12_END = 450
 X12_KIT = dict(board=(-5.30, 0.0), timber_x0=-7.30, raft_x0=-4.42)
-X12_T = dict(stopa=(-4, 9, 30), stopa_set=10, post=(30, 11, 36), post_drop=12, anch=(52, 80), post_scr=(118, 136),
+X12_T = dict(stopa=(-2, 9, 30), stopa_set=10, post=(30, 11, 36), post_drop=12, anch=(52, 80), post_scr=(118, 136),
              long=((100, 136), (92, 128)), troj=(112, 6, 30), ends=((124, 158), (130, 164)),
              tr_slide=(166, 184), en_slide=(180, 198), join=(196, 216), drop=(214, 236), troj_scr=(236, 256),
              mocow=(234, 1.7, 24), mocow_drop=10, side_scr=(300, 322), raft=(288, 6.0, 28), raft_drop=12, up_scr=(366, 392))
@@ -2197,7 +2197,7 @@ def x12_kit_layout(objs, meshes):
         put(f"RAFTER_{i}", X12_KIT["raft_x0"] + 0.118 * i, 0.0, top_stick)
     for k in range(4):
         put(f"STOPA_C{k+1}", bx - 0.42 + 0.28 * k, by + 1.82, top_board)
-        put(f"TROJAK_C{k+1}", bx + (-0.29 if k % 2 == 0 else 0.29), by + (1.30 if k < 2 else 0.88), top_board)
+        put(f"TROJAK_C{k+1}", bx + (-0.30 if k % 2 == 0 else 0.30), by + (1.40 if k < 2 else 0.86), top_board)
     for n in range(22):
         r_, c_ = divmod(n, 4); i, s = divmod(n, 2); pid = f"MOCOW_{'LR'[s]}_{i}"
         put(pid, bx - 0.42 + 0.28 * c_, by + 0.42 - 0.30 * r_, top_board)
@@ -2322,7 +2322,7 @@ def x12_animate(f0, f1):
 def x12_kit_props(kit):
     """Birch plywood board on three battens (connectors), square timber stickers (posts, beams, rafters)."""
     bx, by = X12_KIT["board"]
-    ply = pbr("x12_ply", "plywood", scale=0.9, tint=srgb(246, 234, 212), val=1.9, sat=0.70, bump=0.3)
+    ply = pbr("x12_ply", "plywood", scale=0.9, tint=srgb(242, 236, 224), val=2.1, sat=0.50, bump=0.3)
     stick = wood("x12_stick", PINE, seed=0.29, rough_side=0.8, checks=False, end_dust=False)
     rbox("x12_board", (1.30, 3.60, 0.018), (bx, by + 0.20, 0.039), ply, bevel=0.002)
     for k, y in enumerate((-1.30, 0.20, 1.70)):
