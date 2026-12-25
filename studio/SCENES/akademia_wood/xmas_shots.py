@@ -2198,8 +2198,8 @@ def x12_kit_layout(objs, meshes):
     for k in range(4):
         put(f"STOPA_C{k+1}", bx - 0.42 + 0.28 * k, by + 1.82, top_board)
         put(f"TROJAK_C{k+1}", bx + (-0.30 if k % 2 == 0 else 0.30), by + (1.40 if k < 2 else 0.86), top_board)
-    for n in range(22):
-        r_, c_ = divmod(n, 4); i, s = divmod(n, 2); pid = f"MOCOW_{'LR'[s]}_{i}"
+    for n in range(22):                         # L hangers (nearer beam) in the two right columns, R in the two left ones:
+        i, s = divmod(n, 2); pid = f"MOCOW_{'LR'[s]}_{i}"; r_ = i // 2; c_ = (i % 2) + (2 if s == 0 else 0)   # R flies over the lying L ones
         put(pid, bx - 0.42 + 0.28 * c_, by + 0.42 - 0.30 * r_, top_board)
     return out
 
@@ -2240,11 +2240,15 @@ def x12_flight_window(pid):
     if pid == "BEAM_LONG_R": return T["long"][1] + (1.1,)
     if pid.startswith("TROJAK"):
         k = int(pid[-1]) - 1; a = T["troj"][0] + T["troj"][1] * k; return a, a + T["troj"][2], 0.8
-    if pid == "BEAM_END_A": return T["ends"][0] + (0.9,)
-    if pid == "BEAM_END_B": return T["ends"][1] + (0.9,)
+    if pid == "BEAM_END_A": return T["ends"][0] + (1.5,)
+    if pid == "BEAM_END_B": return T["ends"][1] + (1.5,)
     if pid.startswith("MOCOW"):
-        i = int(pid.split("_")[2]); s = 0 if "_L_" in pid else 1; a = T["mocow"][0] + T["mocow"][1] * (2 * i + s); return a, a + T["mocow"][2], 0.55 + 0.25 * s
-    i = int(pid.split("_")[1]); a = T["raft"][0] + T["raft"][1] * i; return a, a + T["raft"][2], 0.55
+        i = int(pid.split("_")[2]); s = 0 if "_L_" in pid else 1; a = T["mocow"][0] + T["mocow"][1] * (2 * i + s); return a, a + T["mocow"][2], 0.75 + 0.55 * s
+    i = int(pid.split("_")[1]); a = T["raft"][0] + T["raft"][1] * i; return a, a + T["raft"][2], 2.1
+
+
+X12_PHASE = {"RAFTER": (0.34, 1.0, 0.12, 0.48),       # lift off the pile, turn in the air, then travel already parallel to the others
+             "MOCOW_R": (0.26, 1.0, 0.10, 0.85)}      # R hangers rise first and pass over the L ones
 
 
 def x12_pose(pid, f, kit, M0):
@@ -2257,12 +2261,17 @@ def x12_pose(pid, f, kit, M0):
         return Matrix.Translation(Vector(x12_offsets(f, pid))) @ M0
     t = (f - a) / float(b - a)
     sm = lambda u: u * u * (3 - 2 * u)
-    th = sm(max(0.0, min(1.0, (t - 0.12) / 0.80)))                           # horizontal: after a vertical lift-off
+    h0, h1, r0, r1 = X12_PHASE.get(pid.split("_")[0] + ("_R" if pid.startswith("MOCOW_R") else ""), (0.12, 0.92, 0.10, 0.85))
+    th = sm(max(0.0, min(1.0, (t - h0) / (h1 - h0))))                      # horizontal: after a vertical lift-off
     tv = sm(t)
     p = kc.lerp(c1, th); p.z = kc.z + (c1.z - kc.z) * tv + H * math.sin(math.pi * min(1.0, t / 0.92)) ** 1.2 * (1.0 if t < 0.92 else 0.0)
     p.z = max(p.z, kc.z + (c1.z - kc.z) * tv)
-    tr = sm(max(0.0, min(1.0, (t - 0.10) / 0.75)))
-    q = KR.to_quaternion().slerp(Quaternion(), tr)
+    tr = sm(max(0.0, min(1.0, (t - r0) / (r1 - r0))))
+    if pid.startswith("RAFTER"):          # un-roll about the long axis first (still along Y), then yaw Y -> X: the rafter never tilts
+        u = sm(max(0.0, min(1.0, (t - r0) / (0.45 * (r1 - r0))))); w = sm(max(0.0, min(1.0, (t - r0 - 0.40 * (r1 - r0)) / (0.60 * (r1 - r0)))))
+        q = (Matrix.Rotation(math.radians(90) * (1 - u), 3, "Y") @ Matrix.Rotation(math.radians(90) * (1 - w), 3, "Z")).to_quaternion()
+    else:
+        q = KR.to_quaternion().slerp(Quaternion(), tr)
     return Matrix.Translation(p) @ q.to_matrix().to_4x4() @ Matrix.Translation(-c0) @ M0
 
 
@@ -2471,7 +2480,7 @@ XSHOTS["X12"] = shot_X12; XEXPO["X12"] = 0.15; XBAKED.add("X12")
 
 def x12_collisions(path_out):
     """QA tool (--tags OUT.json): every part during its flight (kit -> start pose) vs every other RIVON part / timber,
-    exact triangle BVH overlap on every 2nd frame (AABB prefilter). Insertions after the flight are the validated X06 moves."""
+    exact triangle BVH overlap on every half frame (AABB prefilter). Insertions after the flight are the validated X06 moves."""
     import json as _j
     from mathutils.bvhtree import BVHTree
     L = FL.load_json("layout.json"); ids = [p["id"] for p in L["parts"]] + [t["id"] for t in L["timber"]]
@@ -2484,8 +2493,8 @@ def x12_collisions(path_out):
             e = c.evaluated_get(dg); me = e.to_mesh(); M = c.matrix_world; o0 = len(V)
             V += [M @ v.co for v in me.vertices]; me.calc_loop_triangles(); F += [[o0 + i for i in t.vertices] for t in me.loop_triangles]; e.to_mesh_clear()
         return V, F
-    for f in range(1, X12_END + 1, 2):
-        S.frame_set(f); bpy.context.view_layer.update()
+    for f in [x / 2.0 for x in range(2, 2 * X12_END + 1)]:                  # every half frame (motion-blur subframes too)
+        S.frame_set(int(f), subframe=f - int(f)); bpy.context.view_layer.update()
         fly = [k for k in ids if x12_flight_window(k)[0] < f < x12_flight_window(k)[1]]
         if not fly:
             continue
