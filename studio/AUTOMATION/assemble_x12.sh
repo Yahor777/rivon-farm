@@ -3,7 +3,11 @@
 # usage: assemble_x12.sh WORKDIR [BRANCH]   (needs studio-out/<BRANCH> on origin, Moodist clone at /home/claude/moodist with nature+animals)
 set -e
 W=${1:-/home/claude/x12final}; BR=${2:-RVN-0012-X12}; R=/home/claude/rivon-farm; RM=$R/studio/MOTION_LIBRARY/remotion
-mkdir -p $W && cd $R && git fetch -q --depth 1 origin studio-out/$BR && git archive FETCH_HEAD | tar -x -C $W
+mkdir -p $W && cd $R
+if [ ! -f $W/shot.mp4 ]; then          # shot.mp4 > 100 MB cannot be pushed to studio-out (25.12): take it from the release studio-<BR>
+  if git fetch -q --depth 1 origin studio-out/$BR 2>/dev/null; then git archive FETCH_HEAD | tar -x -C $W
+  else A=$(gh api repos/Yahor777/rivon-farm/releases/tags/studio-$BR --jq '.assets[] | select(.name=="shot.mp4") | .id'); gh api -H "Accept: application/octet-stream" repos/Yahor777/rivon-farm/releases/assets/$A > $W/shot.mp4; fi
+fi
 cd $R/studio/AUTOMATION/audio
 python3 foley_x12.py --moodist /home/claude/moodist --sfx $R/videos/weekly/sfx --out $W/bed.wav --dur 15.0
 # dense saturated impacts: the TP limit after the sum costs ~1 LU -> aim at -12.6 to land at -14.0 with TP -2.5 (AAC adds ~0.1) (check ebur128)
