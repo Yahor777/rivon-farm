@@ -1888,6 +1888,11 @@ def shot_X07():
         if d > 5000: x07_feather(o, -1.75, -3.10, 0.6, 3.6, 7090)
     for k in range(len(ys) - 1):                                  # grass in the joints of the stepping stones
         o = lawn_blades_v(-0.50, 0.50, ys[k] + 0.27, ys[k + 1] - 0.27, 2200.0, 7040 + k, T_); o.location.z = X07_G + 0.06
+    gl = area("x07_stopa_glint", (-1.25, -4.55, 0.95), (-1.70, -3.00, 0.09), 16.0, 0.9, srgb(236, 240, 250), size_y=0.7)       # soft gradient on the marking face (P2-4), steel of C1 only
+    rc = bpy.data.collections.new("x07_glint_receivers")
+    for c in bpy.data.objects["INST_STOPA_C1"].children_recursive:
+        if c.type == "MESH": rc.objects.link(c)
+    gl.light_linking.receiver_collection = rc
     gf = area("x07_fill", (-1.5, -8.0, 4.0), (-0.5, 0.0, 1.0), 70, 4.0, srgb(222, 232, 250)); gf.visible_glossy = False
     S.frame_start, S.frame_end = 1, X07_END
     pA = smooth_path(flight_path(X07_A, X07_CUT - 1, floor=0.35, sigma=12.0, ease_out=0, mono=True), 6.0)
@@ -1899,4 +1904,4 @@ def shot_X07():
     S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.35
 
 
-XSHOTS["X07"] = shot_X07; XEXPO["X07"] = 0.1; XBAKED.add("X07"); XCUTS["X07"] = (188,)
+XSHOTS["X07"] = shot_X07; XEXPO["X07"] = 0.28; XBAKED.add("X07"); XCUTS["X07"] = (188,)
