@@ -3,7 +3,7 @@
 # usage: assemble_x04.sh WORKDIR   (needs studio-out/RVN-0004-X04 and studio-out/RVN-0004-X04B on origin)
 set -e
 W=${1:-/home/claude/x04final}; R=/home/claude/rivon-farm; RM=$R/studio/MOTION_LIBRARY/remotion; mkdir -p $W && cd $R
-for n in X04 X04B; do git fetch -q --depth 1 origin studio-out/RVN-0004-${n}v2; mkdir -p $W/$n; git archive FETCH_HEAD | tar -x -C $W/$n; done
+for n in X04 X04B; do git fetch -q --depth 1 origin studio-out/RVN-0004-${n}v3; mkdir -p $W/$n; git archive FETCH_HEAD | tar -x -C $W/$n; done
 P=$RM/public; mkdir -p $P/rvn0004 $P/rvn0001 $P/rvn0013
 [ -f $P/rvn0001/timing.json ] || echo '{"cuts":{"A":0,"B":1,"C":2,"D":3,"E":4,"F":5,"G":6},"voice_end":8,"captions":[]}' > $P/rvn0001/timing.json
 [ -f $P/rvn0001/tags_F.json ] || echo '{"press":[[0,0]],"dip":[[0,0]]}' > $P/rvn0001/tags_F.json

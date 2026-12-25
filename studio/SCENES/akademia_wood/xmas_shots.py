@@ -1634,7 +1634,7 @@ def x04_house_details(cx, yf, W, D, H, pitch):
 
 def shot_X04(before=False):
     day_sun(6.2, 55.0, 295.0, sky_strength=0.10, hdri=1.0, clamp=2.0)          # from the front-right: rafter stripes across slabs and table
-    lm = varied_lawn("lawn_x04", X04_TERR); tame_bounce(lm)
+    lm = varied_lawn("lawn_x04", X04_TERR, dry=0.30); tame_bounce(lm)
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
     x0, x1, y0, y1 = X04_TERR
     rbox("x04_terrace", (x1 - x0, y1 - y0, 0.08), ((x0 + x1) / 2, (y0 + y1) / 2, -0.0405),
@@ -1656,9 +1656,10 @@ def shot_X04(before=False):
         sprig_ball(f"x04_shrub_{k}", (x, y, 0.06), r, density=170, flowers=None, seed=4020 + k)
     fur = x04_furniture()                       # after the hedges/shrubs: shared sprig sources are not in the 'before' kill list
     T_ = X04_TERR
-    lawn_blades_v(-6.5, 6.8, -10.5, -3.75, 1500.0, 4011, T_, daisies=0.3)
-    lawn_blades_v(-6.5, -2.65, -3.75, 4.0, 1100.0, 4012, T_)
-    lawn_blades_v(2.65, 6.8, -3.75, 4.0, 1100.0, 4013, T_)
+    lawn_blades_v(-6.5, 6.8, -10.5, -3.75, 4200.0, 4011, T_, daisies=0.25)
+    lawn_blades_v(-5.2, 3.4, -8.3, -3.75, 4500.0, 4014, T_)          # dense near ground of the hero shot (no bald patches)
+    lawn_blades_v(-6.5, -2.65, -3.75, 4.0, 2600.0, 4012, T_)
+    lawn_blades_v(2.65, 6.8, -3.75, 4.0, 2600.0, 4013, T_)
     gf = area("x04_fill", (-2.0, -9.0, 4.0), (0.0, 0.0, 1.2), 60, 4.0, srgb(226, 232, 246)); gf.visible_glossy = False
     tk = area("x04_troj_key", (-2.55, -4.50, 2.75), (-1.72, -3.05, 2.45), 10, 0.9, srgb(255, 246, 234))   # mirror rule for the logo face at f250
     rc = bpy.data.collections.new("x04_key_receivers")                    # final QA D1: only the Trojak sees it (it showed as a white rectangle in the door glass)

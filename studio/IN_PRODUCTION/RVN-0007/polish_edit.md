@@ -114,7 +114,7 @@ Wkopany słup niszczeje najszybciej tuż przy powierzchni gruntu. Gleba stale od
 
 W tej pergoli każdy drewniany słup stoi w łączniku Stopa na betonowym fundamencie, więc drewno w ogóle nie ma kontaktu z ziemią. Łączniki to stal ocynkowana ogniowo, malowana proszkowo na czarno.
 
-Podstawy słupów i tak warto mieć na oku: nie dopuszczaj, żeby zalegał przy nich śnieg albo stała woda.
+Podstawy słupów i tak warto mieć na oku: nie dopuszczajcie, żeby zalegał przy nich śnieg albo stała woda.
 
 Szary słupek starego płotu na początku filmu to zwykły słup wkopany w ziemię, dla porównania.
 
@@ -149,11 +149,11 @@ Słup pergoli nad ziemią, nie w ziemi
 ```
 Opis:
 ```
-Po letnim deszczu dobrze widać, gdzie drewno zostaje mokre. Szary słupek starego płotu jest wkopany w ziemię i tuż nad gruntem ma ciemny, mokry pas. Według poradników o ochronie drewna wkopane drewno niszczeje najszybciej właśnie przy powierzchni gruntu, bo gleba stale trzyma je w wilgoci.
+Ciemny pas przy ziemi pokazuje, gdzie drewno zostaje mokre. Szary słupek starego płotu jest wkopany prosto w grunt. Według poradników o ochronie drewna wkopane drewno niszczeje najszybciej właśnie przy powierzchni gruntu, bo gleba stale trzyma je w wilgoci.
 
-W tej pergoli każdy drewniany słup stoi w łączniku Stopa na betonowym fundamencie, więc drewno nie ma kontaktu z ziemią. Kamera schodzi do łącznika z logo RIVON, a potem odjeżdża na całą pergolę w ogrodzie po deszczu.
+W tej pergoli każdy drewniany słup stoi w łączniku Stopa na betonowym fundamencie, więc drewno nie ma kontaktu z ziemią. Kamera schodzi do łącznika z logo RIVON, a potem odjeżdża na całą pergolę w ogrodzie.
 
-Podstawy słupów i tak warto mieć na oku: nie dopuszczaj, żeby zalegał przy nich śnieg albo stała woda.
+Podstawy słupów i tak warto mieć na oku: nie dopuszczajcie, żeby zalegał przy nich śnieg albo stała woda.
 Stal ocynkowana ogniowo, malowana proszkowo na czarno.
 Możesz zamówić same łączniki, łączniki z naszym drewnem albo całość z montażem.
 Film to wizualizacja 3D. Głos: AI.
@@ -162,7 +162,7 @@ RIVON – łączniki konstrukcyjne do drewna.
 #pergola #ochronadrewna #RIVON
 ```
 
-Okładka: cover.jpg — макро Stopa с маркировкой RIVON (≈ kadr 265–295) albo szeroki plan pergoli po deszczu tuż przed logo (≈ kadr 420–445); bez napisu lub z tytułem „Słup nad ziemią, nie w ziemi” (numer kadru wybiera montaż).
+Okładka: cover.jpg — макро Stopa с маркировкой RIVON (≈ kadr 265–295) albo szeroki plan pergoli tuż przed logo (≈ kadr 420–445); bez napisu lub z tytułem „Słup nad ziemią, nie w ziemi” (numer kadru wybiera montaż).
 ````
 
 ### Заметки к тексту
