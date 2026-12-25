@@ -1953,7 +1953,7 @@ def x61_platform(nm, cx, cy, rotz, seed):
     """Low platform of old grey planks (clearly not RIVON timber) with the connector set."""
     pal = dict(early=srgb(134, 124, 112), late=srgb(96, 88, 80), knot=srgb(70, 62, 54), end_early=srgb(120, 112, 100), end_late=srgb(90, 82, 74), heart=srgb(255, 255, 255))
     old = wood(nm + "_old", pal, seed=seed, rough_side=0.85, heart_r=0.0, checks=True, end_dust=False)
-    leg = wood(nm + "_leg", dict(pal, end_early=srgb(104, 98, 90), end_late=srgb(88, 82, 75)), seed=seed + 0.37, rough_side=0.85, heart_r=0.0, checks=True, end_dust=False, pith=(0.16, -0.11))
+    leg = wood(nm + "_leg", dict(pal, end_early=srgb(104, 98, 90), end_late=srgb(88, 82, 75)), seed=seed + 0.37, rough_side=0.85, heart_r=0.0, checks=False, end_dust=False, pith=(0.16, -0.11))
     blk = wood(nm + "_blk", pal, seed=seed + 0.2, rough_side=0.6, heart_r=0.0, checks=False, end_dust=False)
     R = Matrix.Rotation(rotz, 3, "Z"); H = 0.30
     def W(x, y): v = R @ Vector((x, y, 0)); return (cx + v.x, cy + v.y)
@@ -2123,4 +2123,4 @@ def shot_X61():
     S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.35
 
 
-XSHOTS["X61"] = shot_X61; XEXPO["X61"] = 0.15; XBAKED.add("X61")
+XSHOTS["X61"] = shot_X61; XEXPO["X61"] = 0.25; XBAKED.add("X61")
