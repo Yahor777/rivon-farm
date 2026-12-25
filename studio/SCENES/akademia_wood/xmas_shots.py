@@ -2127,7 +2127,7 @@ XSHOTS["X61"] = shot_X61; XEXPO["X61"] = 0.25; XBAKED.add("X61")
 
 
 # ======================================================================================================================
-# X12 = RVN-0012 «Z kompletu do pergoli w jednym ujęciu» (Motion one-shot, no voice): the whole kit of one pergola lies
+# X12 = RVN-0012 «Części na trawie, pergola w jednym ujęciu» (Motion one-shot, no voice): the whole kit of one pergola lies
 # neatly on a birch-plywood board and on timber stickers in the grass (knolling, seen from above) next to four concrete
 # footings. In ONE continuous camera move (no cut) every part lifts off the kit and flies into its place in the
 # validated X06 assembly order/directions: Stopa -> posts -> frame (long beams, Trojak 3D slide on, end beams, join,
@@ -2147,7 +2147,7 @@ X12_WP = [
     (70,  (-4.70, -3.60, 4.60), (-3.00, 0.10, 0.30), 23.0),     # rise + tilt: the footings and the first posts enter on the right
     (170, (-4.90, -7.60, 5.00), (-0.90, 0.20, 1.40), 21.0),     # high 3/4: frame assembles at 3.1 m
     (300, (-5.20, -8.70, 4.10), (0.10, 0.30, 1.20), 22.0),
-    (450, (-5.00, -8.80, 3.60), (0.55, 0.30, 0.75), 23.0),     # 3/4 from above the frame (rafter rhythm reads), lake behind
+    (450, (-5.00, -8.80, 3.60), (0.85, 0.30, 0.75), 23.0),     # 3/4 from above the frame (rafter rhythm reads), lake behind
 ]
 
 
@@ -2324,8 +2324,8 @@ def x12_kit_props(kit):
     bx, by = X12_KIT["board"]
     ply = pbr("x12_ply", "plywood", scale=0.9, tint=srgb(242, 236, 224), val=2.1, sat=0.50, bump=0.3)
     stick = wood("x12_stick", PINE, seed=0.29, rough_side=0.8, checks=False, end_dust=False)
-    rbox("x12_board", (1.30, 3.60, 0.018), (bx, by + 0.20, 0.039), ply, bevel=0.002)
-    for k, y in enumerate((-1.30, 0.20, 1.70)):
+    rbox("x12_board", (1.30, 3.30, 0.018), (bx, by + 0.38, 0.039), ply, bevel=0.002)
+    for k, y in enumerate((-1.10, 0.38, 1.86)):
         rbox(f"x12_batten{k}", (1.22, 0.07, 0.06), (bx, by + y, 0.0), stick, bevel=0.003)
     for k, y in enumerate((-2.55, -1.10, 0.0, 1.10, 2.55)):
         for nm, x0, x1 in (("t", X12_KIT["timber_x0"] - 0.10, X12_KIT["timber_x0"] + 0.125 * 7 + 0.10), ("r", X12_KIT["raft_x0"] - 0.10, X12_KIT["raft_x0"] + 0.118 * 10 + 0.10)):
@@ -2361,15 +2361,24 @@ def x12_lake():
     m = plain("x12_water", srgb(28, 40, 46), rough=0.04, spec=0.6); T = NT(m); b = T.b; b.inputs["IOR"].default_value = 1.33
     P = T.n("ShaderNodeNewGeometry").outputs["Position"]; n1 = T.noise(T.vmath("MULTIPLY", P, (1.0, 3.0, 1.0)).outputs[0], 1.4, 4.0, 0.6)
     bp = T.n("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.12; bp.inputs["Distance"].default_value = 0.02; T.l(n1.outputs["Fac"], bp.inputs["Height"]); T.l(bp.outputs[0], b.inputs["Normal"])
-    rbox("x12_lake", (400, 160, 0.02), (0, 97.0, -0.14), m, bevel=0)
-    fm = plain("x12_farshore", srgb(38, 52, 34), rough=0.9, col_var=0.35, noise_scale=0.6, noise_bump=0.6)
+    rbox("x12_lake", (500, 100, 0.02), (0, 66.0, -0.14), m, bevel=0)
+    fm = plain("x12_farshore", srgb(40, 54, 36), rough=0.9, col_var=0.30, noise_scale=0.6, noise_bump=0.6)
+    rbox("x12_farbank", (500, 40, 1.0), (0, 112.0, 0.2), fm, bevel=0)                       # far shore bank under the trees
     rr = np.random.default_rng(1212)
-    for k in range(70):
-        x = -150 + 300 * (k + rr.uniform(-0.3, 0.3)) / 70; hh = rr.uniform(9.0, 16.0)
-        FL.sphere(f"x12_far{k}", hh * 0.5, (x, rr.uniform(150, 168), hh * 0.30), fm, COL, seg=12, scale=(rr.uniform(1.4, 2.2), 1.2, 1.0))
+    try:                                                                                     # mixed forest: 3 loose rows, varied sizes
+        fir = import_ph_model("fir_sapling_medium", loc=(0, 0, -300))
+        for k in range(60):
+            x = -120 + 240 * (k + rr.uniform(-0.45, 0.45)) / 60
+            instance(fir, (x, rr.uniform(96.0, 112.0), 0.5), rot=(0, 0, rr.uniform(0, 6.28)), scale=rr.uniform(0.9, 2.2))
+        tr = import_ph_model("island_tree_02", loc=(0, 0, -320))
+        for k in range(26):
+            x = -120 + 240 * (k + rr.uniform(-0.45, 0.45)) / 26
+            instance(tr, (x, rr.uniform(94.0, 108.0), 0.5), rot=(0, 0, rr.uniform(0, 6.28)), scale=rr.uniform(1.4, 2.6))
+    except Exception as e:
+        print("WARN far shore X12", e)
     jw = wood("x12_jetty", dict(early=srgb(128, 112, 92), late=srgb(98, 86, 72), knot=srgb(74, 64, 54), end_early=srgb(120, 106, 88), end_late=srgb(94, 82, 70), heart=srgb(255, 255, 255)),
               seed=0.52, rough_side=0.85, heart_r=0.0, checks=True, end_dust=False)
-    jx, y0, y1 = 5.6, 14.6, 24.0
+    jx, y0, y1 = 7.0, 14.6, 23.0
     for k in range(int((y1 - y0) / 0.16)):
         beam(f"x12_jp{k}", 1.4, (jx, y0 + 0.08 + 0.16 * k, 0.30), jw, rot=(0, math.radians(90), 0), w=0.14, h=0.032, r=0.003)
     for k in range(6):
@@ -2382,7 +2391,7 @@ def x12_cottage():
     """Small summer cottage of dark-stained vertical boards, white window frames, black tin roof (left, behind)."""
     bw = wood("x12_cot", dict(early=srgb(70, 54, 42), late=srgb(52, 40, 32), knot=srgb(40, 30, 24), end_early=srgb(66, 50, 40), end_late=srgb(50, 38, 30), heart=srgb(255, 255, 255)),
               seed=0.81, rough_side=0.7, heart_r=0.0, checks=False, end_dust=False)
-    cx, cy, W, D, H = -10.8, 8.6, 6.4, 5.0, 2.7
+    cx, cy, W, D, H = 17.5, 9.0, 6.4, 5.0, 2.7
     n = int(W / 0.14)
     for i in range(n):
         beam(f"x12_cf{i}", H, (cx - W / 2 + 0.07 + 0.14 * i, cy - D / 2, H / 2), bw, rot=(0, 0, 0), w=0.13, h=0.025, r=0.002)
@@ -2426,26 +2435,28 @@ def shot_X12():
     con = pbr("footing_x12", "concrete_floor_worn_001", scale=0.6, tint=srgb(214, 210, 202), val=2.6, sat=0.45, bump=0.8)
     for k, (x, y) in enumerate(((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95))):
         rbox(f"x12_foot{k}", (0.42, 0.42, 0.30), (x, y, -0.150), con, bevel=0.012)
-    x12_lake(); x12_cottage()
+    x12_lake()
     try:
         fir = import_ph_model("fir_sapling_medium", loc=(0, 0, -200))
-        for k, (x, y, sc, r) in enumerate(((-16.0, 13.0, 1.25, 0.3), (-19.0, 4.0, 1.4, 2.1), (13.5, 11.5, 1.2, 4.0), (17.0, 2.0, 1.35, 1.1), (-22.0, -6.0, 1.5, 5.2), (21.0, -8.0, 1.45, 3.3))):
+        for k, (x, y, sc, r) in enumerate(((-14.0, 12.5, 1.25, 0.3), (-18.0, 4.0, 1.4, 2.1), (22.5, 13.5, 1.2, 4.0), (21.0, 3.5, 1.35, 1.1), (-22.0, -6.0, 1.5, 5.2), (21.0, -8.0, 1.45, 3.3))):
             instance(fir, (x, y, -0.10), rot=(0, 0, r), scale=sc)
     except Exception as e:
         print("WARN firs X12", e)
     try:
         tr = import_ph_model("island_tree_02", loc=(0, 0, -150))
-        for k, (x, y, sc) in enumerate(((10.5, 6.0, 1.1), (-7.5, 15.5, 1.0))):
+        for k, (x, y, sc) in enumerate(((5.2, 13.6, 1.0), (-9.5, 13.0, 1.05))):
             instance(tr, (x, y, -0.12), rot=(0, 0, 1.3 + 2.1 * k), scale=sc)
     except Exception as e:
         print("WARN trees X12", e)
     sprig_hedge("x12_bg_l", (-26.0, -24.0), (-26.0, 13.5), height=3.4, depth=1.4, density=70, seed=1201)
     sprig_hedge("x12_bg_r", (24.0, -24.0), (24.0, 13.5), height=3.4, depth=1.4, density=70, seed=1202)
     T_ = (90.0, 90.4, -90.4, -90.0)
-    lawn_blades_v(-9.5, 4.5, -11.0, -3.6, 3200.0, 1211, T_, daisies=0.2)
+    lawn_blades_v(-9.5, 4.5, -11.0, -3.6, 3200.0, 1211, T_, daisies=1.2)
     lawn_blades_v(-9.5, 5.5, -3.6, 4.5, 2400.0, 1212, T_)
     lawn_blades_v(-9.5, 8.5, 4.5, 13.8, 900.0, 1213, T_)
     lawn_blades_v(4.5, 10.0, -6.0, 4.5, 800.0, 1214, T_)
+    for k, (x, y, r) in enumerate(((0.7, -4.7, 0.34), (1.1, -4.2, 0.26))):       # low shrubs in the foreground (logo zone stays calm lawn)
+        sprig_ball(f"x12_shrub{k}", (x, y, r * 0.55), r, density=380, flowers=None, seed=1230 + k, squash=0.7)
     S.frame_start, S.frame_end = 1, X12_END
     a_ = max(1, A.start - 2); b_ = min(X12_END, A.end + 2)
     names, kit = x12_animate(a_, b_); XLIN.update(names)
@@ -2456,3 +2467,49 @@ def shot_X12():
 
 
 XSHOTS["X12"] = shot_X12; XEXPO["X12"] = 0.15; XBAKED.add("X12")
+
+
+def x12_collisions(path_out):
+    """QA tool (--tags OUT.json): every part during its flight (kit -> start pose) vs every other RIVON part / timber,
+    exact triangle BVH overlap on every 2nd frame (AABB prefilter). Insertions after the flight are the validated X06 moves."""
+    import json as _j
+    from mathutils.bvhtree import BVHTree
+    L = FL.load_json("layout.json"); ids = [p["id"] for p in L["parts"]] + [t["id"] for t in L["timber"]]
+    obj = {k: (bpy.data.objects.get(f"INST_{k}") or bpy.data.objects[k]) for k in ids}
+    mesh = {k: ([c for c in o.children if c.type == "MESH"] if o.type == "EMPTY" else [o]) for k, o in obj.items()}
+    dg = bpy.context.evaluated_depsgraph_get(); hits = []; checked = 0
+    def tris(k):
+        V, F = [], []
+        for c in mesh[k]:
+            e = c.evaluated_get(dg); me = e.to_mesh(); M = c.matrix_world; o0 = len(V)
+            V += [M @ v.co for v in me.vertices]; me.calc_loop_triangles(); F += [[o0 + i for i in t.vertices] for t in me.loop_triangles]; e.to_mesh_clear()
+        return V, F
+    for f in range(1, X12_END + 1, 2):
+        S.frame_set(f); bpy.context.view_layer.update()
+        fly = [k for k in ids if x12_flight_window(k)[0] < f < x12_flight_window(k)[1]]
+        if not fly:
+            continue
+        geo = {}; box = {}
+        for k in ids:
+            V, F = tris(k); geo[k] = (V, F); P = np.array([list(v) for v in V]); box[k] = (P.min(0), P.max(0))
+        for k in fly:
+            for j in ids:
+                if j == k or (j in fly and j < k):
+                    continue
+                (a0, a1), (b0, b1) = box[k], box[j]
+                if np.any(a1 < b0 - 0.002) or np.any(b1 < a0 - 0.002):
+                    continue
+                checked += 1
+                t1 = BVHTree.FromPolygons(*geo[k]); t2 = BVHTree.FromPolygons(*geo[j])
+                ov = t1.overlap(t2)
+                if ov:
+                    hits.append({"frame": f, "a": k, "b": j, "tri_pairs": len(ov)})
+        lowest = {k: box[k][0][2] for k in fly}
+        for k, z in lowest.items():
+            if z < -0.005 and not k.startswith("STOPA"):
+                hits.append({"frame": f, "a": k, "b": "GROUND", "z": round(float(z), 3)})
+    Path(path_out).write_text(_j.dumps({"checked_pairs": checked, "hits": hits}, indent=1))
+    print("X12 collisions:", len(hits), "hits,", checked, "pairs checked")
+
+
+XTAGS["X12"] = x12_collisions

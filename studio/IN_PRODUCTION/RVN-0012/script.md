@@ -1,4 +1,4 @@
-# RVN-0012 «Z kompletu do pergoli w jednym ujęciu» — сценарий v1 (25.12.2026, серия xmas)
+# RVN-0012 «Części na trawie, pergola w jednym ujęciu» — сценарий v1 (25.12.2026, серия xmas)
 
 Рубрика: Motion one-shot · без голоса, без музыки, натуральные звуки (озеро/сад, дерево, сталь) · без текста, кроме логотипа · 1080×1920 · 30 fps · **15,0 с = 450 кадров**.
 Сцена **X12** (`SCENES/akademia_wood/xmas_shots.py`). Одно непрерывное движение камеры, без склеек.
