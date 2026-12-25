@@ -2144,10 +2144,10 @@ X12_T = dict(stopa=(-2, 9, 30), stopa_set=10, post=(30, 11, 36), post_drop=12, a
 X12_LIFT, X12_JOIN, X12_TROJ, X12_ENDS = 0.55, 0.80, 0.45, 0.45
 X12_WP = [                                                      # one move, orbit -140 deg -> -118 deg around the pergola in the 2nd half
     (1,   (-5.10, -1.30, 3.10), (-5.05, 0.25, 0.00), 25.0),     # hook: almost straight down on the board (Stopa / Trojak rows, Mocowanie grid, timber)
-    (70,  (-5.40, -4.20, 4.70), (-3.00, 0.10, 0.30), 23.0),     # rise + tilt: the footings and the first posts enter on the right
-    (170, (-7.00, -6.40, 5.00), (-0.40, 0.20, 1.50), 21.0),     # high 3/4 from the left: frame assembles at 3.1 m, the kit lower left
-    (300, (-6.00, -7.60, 4.20), (0.40, 0.30, 1.25), 21.5),      # orbit right + descent through the hanger / rafter waves
-    (450, (-4.60, -8.30, 3.15), (0.95, 0.40, 0.95), 22.5),      # 3/4 from above the frame (rafter rhythm reads), lake behind
+    (70,  (-6.80, -6.00, 5.20), (-1.60, 0.20, 0.30), 22.0),     # rise + pull back: kit lower left, all four footings in frame for the post landings
+    (170, (-7.50, -7.60, 5.00), (-0.40, 0.20, 1.50), 21.0),     # high 3/4 from the left: frame assembles at 3.1 m, the kit lower left
+    (300, (-6.20, -8.60, 4.20), (0.40, 0.30, 1.25), 21.5),      # orbit right + descent through the hanger / rafter waves
+    (450, (-4.60, -8.80, 3.20), (0.95, 0.40, 0.95), 22.5),      # 3/4 from above the frame (rafter rhythm reads), lake behind
 ]
 
 
