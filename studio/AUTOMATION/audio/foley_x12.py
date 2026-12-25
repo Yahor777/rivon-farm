@@ -100,7 +100,7 @@ def main():
     # 4 Stopa land on the concrete footings (steel on concrete: dull metal knock)
     for k, fr in enumerate(T["stopa_land"]):
         x = hpf(lp(S("impact_metal_medium_00%d" % (k % 5)), 5000), 150)
-        put(x, fr - 1, -9 - 1.2 * k, pan=(-0.1, 0.35, 0.25, -0.2)[k])
+        put(x, fr - 1, -5 - 1.2 * k, pan=(-0.1, 0.35, 0.25, -0.2)[k])
         if k == 0:
             put(attack(x, -10), fr - 1, 0)
     a_, b_ = T["anch"]
@@ -126,19 +126,30 @@ def main():
     for k in range(10):
         put(hpf(S("impact_metal_light_00%d" % (k % 5)), 600), a_ + 6 + k * (b_ - a_ - 6) / 9, -24 + rng.uniform(-2, 1), pan=rng.uniform(-0.4, 0.4))
     for k, fr in enumerate(T["mocow_land"]):                             # 22 hangers seat one after another
-        put(hpf(S("impact_plate_light_00%d" % (k % 5)), 300), fr - 1, -11 - 0.15 * k + rng.uniform(-1.5, 0.5), pan=(-0.45 if k % 2 == 0 else 0.45) * (0.4 + 0.6 * k / 21))
+        put(hpf(S("impact_plate_light_00%d" % (k % 5)), 300), fr - 1, -6.5 - 0.15 * k + rng.uniform(-1.5, 0.5), pan=(-0.45 if k % 2 == 0 else 0.45) * (0.4 + 0.6 * k / 21))
     a_, b_ = T["side_scr"]
     for k in range(12):
         put(hpf(S("impact_metal_light_00%d" % (k % 5)), 600), a_ + 6 + k * (b_ - a_ - 6) / 11, -26 + rng.uniform(-2, 1), pan=rng.uniform(-0.4, 0.4))
     for i, fr in enumerate(T["raft_land"]):                              # rafter wave into the hangers
         x = hpf(lp(S("impact_wood_medium_00%d" % (i % 5)), 3200), 120)
-        put(x, fr - 1, -8.5 - 0.25 * i, pan=-0.3 + 0.6 * i / 10)
+        put(x, fr - 1, -6.5 - 0.25 * i, pan=-0.3 + 0.6 * i / 10)
     put(attack(x, -12), T["raft_land"][-1] - 1, 0)
     a_, b_ = T["up_scr"]
     for k in range(12):
         put(hpf(S("impact_metal_light_00%d" % (k % 5)), 600), a_ + 6 + k * (b_ - a_ - 6) / 11, -27 + rng.uniform(-2, 1), pan=rng.uniform(-0.4, 0.4))
+    # pre-final r1 P1-1: the bed must not mask the contacts - shelf -4 dB above 8 kHz, -4.5 dB duck around every landing
+    bed = bed - (1 - 10 ** (-4 / 20)) * sosfilt(butter(2, 8000, "high", fs=SR, output="sos"), bed, axis=0)
+    ev = (list(T["stopa_land"]) + list(T["post_land"]) + [T["troj"][1], T["ends"][1], T["join"][1], T["drop"][1]]
+          + list(T["mocow_land"]) + list(T["raft_land"]))
+    duck = np.ones(n)
+    for fr in ev:
+        c = (fr - 1) / FPS; w_ = np.clip(1 - np.maximum(0, np.abs(t - (c + 0.045)) - 0.06) / 0.05, 0, 1)
+        duck = np.minimum(duck, 1 - (1 - 10 ** (-4.5 / 20)) * (0.5 - 0.5 * np.cos(np.pi * w_)))
+    bed *= duck[:, None]
     fade = np.ones(n); k = int(0.25 * SR); fade[:k] = np.linspace(0, 1, k); fade[-int(0.6 * SR):] = np.linspace(1, 0, int(0.6 * SR))
     bed *= fade[:, None]
+    pkh = np.abs(hit).max() + 1e-12                                       # P1-1: soft saturation (drive 6) - the contacts carry loudness, not only peaks
+    hit = np.tanh(6.0 * hit / pkh) / np.tanh(6.0) * pkh
     sc = max(np.abs(bed).max(), np.abs(hit).max()) / 0.8
     sf.write(o.out.replace(".wav", "_bed.wav"), (bed / sc).astype(np.float32), SR, subtype="PCM_24")
     sf.write(o.out.replace(".wav", "_hit.wav"), (hit / sc).astype(np.float32), SR, subtype="PCM_24")
