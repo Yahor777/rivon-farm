@@ -26,3 +26,5 @@ texture dark_wooden_planks 2k
 model fir_sapling_medium 1k
 texture patio_tiles 2k
 texture farm_soil 2k
+texture large_red_bricks 2k
+texture cobblestone_square 2k

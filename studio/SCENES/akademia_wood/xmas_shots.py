@@ -1905,3 +1905,179 @@ def shot_X07():
 
 
 XSHOTS["X07"] = shot_X07; XEXPO["X07"] = 0.28; XBAKED.add("X07"); XCUTS["X07"] = (188,)
+
+
+# ======================================================================================================================
+# X61 = RVN-0061 «Trzy sposoby na pergolę z RIVON» (Detail, voice): one lateral camera move along a restored red-brick farm
+# building, cobbled yard, clear morning. Station 1: the connector set of one pergola on a low old platform; station 2: the
+# same set + the timber of the same pergola stacked on stickers; station 3: the finished pergola. Sets/stack come from
+# layout.json (4 Stopa, 4 Trojak 3D, 22 Mocowanie belek 2; 4 posts, 4 beams, 11 rafters) - the same exact STEP meshes.
+X61_END = 546
+X61_S1, X61_S2, X61_ST = (-11.0, -2.55), (-7.35, -2.55), (-4.95, -2.95)           # platform centres; stack front-end centre
+X61_WP = [
+    (1,   (-12.00, -4.75, 1.42), (-11.45, -2.45, 0.20), 34.0),
+    (118, (-10.70, -5.10, 1.55), (-10.60, -2.35, 0.20), 31.0),
+    (172, (-7.85, -5.35, 1.62), (-7.30, -2.35, 0.24), 30.0),
+    (285, (-5.60, -5.90, 1.62), (-5.30, -2.00, 0.34), 28.0),
+    (345, (-3.55, -6.35, 1.66), (-1.70, -2.40, 1.45), 28.0),
+    (405, (-2.65, -6.80, 1.70), (-0.60, -1.40, 1.50), 25.0),
+    (480, (-2.05, -8.05, 1.72), (0.38, 0.00, 0.80), 22.0),
+    (546, (-1.95, -8.40, 1.74), (0.42, 0.00, 0.72), 21.5),
+]
+
+
+X61_SETS = []
+
+
+def x61_place(ref, dst, rotz, z0):
+    """Linked copies of one RIVON part (exact STEP mesh, orientation as mounted), bounding box bottom on z0, centred on dst."""
+    emp = bpy.data.objects[ref]; bpy.context.view_layer.update(); kids = [c for c in emp.children_recursive if c.type == "MESH" and c.name.startswith(ref[5:] + "_s")]
+    P = np.array([list(c.matrix_world @ Vector(b)) for c in kids for b in c.bound_box]); lo, hi = P.min(0), P.max(0); c0 = (lo + hi) / 2
+    M = Matrix.Translation((dst[0], dst[1], z0)) @ Matrix.Rotation(rotz, 4, "Z") @ Matrix.Translation((-c0[0], -c0[1], -lo[2]))
+    out = []
+    for c in kids:
+        me = bpy.data.meshes.get("x61set_" + c.data.name)
+        if me is None:                                                       # same exact geometry, own material slot (satin RAL 9005 readable at 2-3 m)
+            me = c.data.copy(); me.name = "x61set_" + c.data.name
+            for i in range(len(me.materials)): me.materials[i] = bpy.data.materials.get("x61_coat") or x61_coat()
+        o = bpy.data.objects.new(f"x61p_{c.name}", me); o.matrix_world = M @ c.matrix_world; FL.link(o, COL); out.append(o); X61_SETS.append(o)
+    return out, hi - lo
+
+
+def x61_coat():
+    m = powder_coat(neutral=2); m.name = "x61_coat"; b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Specular IOR Level"].default_value = 0.5; b.inputs["Specular Tint"].default_value = (0.86, 0.93, 1.0, 1); return m
+
+
+def x61_platform(nm, cx, cy, rotz, seed):
+    """Low platform of old grey planks (clearly not RIVON timber) with the connector set."""
+    pal = dict(early=srgb(134, 124, 112), late=srgb(96, 88, 80), knot=srgb(70, 62, 54), end_early=srgb(120, 112, 100), end_late=srgb(90, 82, 74), heart=srgb(255, 255, 255))
+    old = wood(nm + "_old", pal, seed=seed, rough_side=0.85, heart_r=0.0, checks=True, end_dust=False)
+    blk = wood(nm + "_blk", pal, seed=seed + 0.2, rough_side=0.6, heart_r=0.0, checks=False, end_dust=False)
+    R = Matrix.Rotation(rotz, 3, "Z"); H = 0.30
+    def W(x, y): v = R @ Vector((x, y, 0)); return (cx + v.x, cy + v.y)
+    for i in range(12):
+        x, y = W(0, -0.82 + 0.15 * i); beam(f"{nm}_pl{i}", 2.16, (x, y, H - 0.0175), old, rot=(0, math.radians(90), rotz), w=0.035, h=0.144, r=0.004)
+    for sx in (-0.82, 0.0, 0.82):
+        x, y = W(sx, 0); beam(f"{nm}_br{sx}", 1.70, (x, y, (H - 0.035) / 2), old, rot=(math.radians(90), 0, rotz), w=0.10, h=H - 0.035, r=0.005)
+    for i in range(4):                                                      # back row: Trojak 3D as mounted (logo face to the camera), arms on small oak blocks
+        dx = -0.75 + 0.50 * i; x, y = W(dx, 0.56); obs, sz = x61_place(f"INST_TROJAK_C1", (x, y), rotz, H)
+        bpy.context.view_layer.update()
+        for bx, by in ((dx + 0.095, 0.56 - sz[1] / 2 + 0.05), (dx - sz[0] / 2 + 0.05, 0.56 + 0.095)):
+            q = W(bx, by); rbox(f"{nm}_b{i}_{bx:.2f}_{by:.2f}", (0.06, 0.06, sz[2] - 0.1005), (q[0], q[1], H + (sz[2] - 0.1005) / 2), blk, bevel=0.003, rot=(0, 0, rotz))
+        x, y = W(dx, 0.06); x61_place("INST_STOPA_C1", (x, y), rotz, H)     # Stopa, marking face to the camera
+    for k in range(22):
+        r_, c_ = divmod(k, 11); x, y = W(-0.90 + 0.18 * c_, -0.36 - 0.28 * r_); x61_place("INST_MOCOW_L_0", (x, y), rotz, H)
+
+
+def x61_stack(cx, cy, rotz):
+    """The pergola's own timber (sizes from layout.json) stacked on stickers, front ends flush."""
+    import json as _j
+    T = {t["id"]: t for t in _j.loads((HERE.parents[2] / "videos/rivon_film/layout.json").read_text())["timber"]}
+    pine = wood("x61_pine", seed=0.61); R = Matrix.Rotation(rotz, 3, "Z"); n = 0
+    st = wood("x61_stick", PINE, seed=0.13, rough_side=0.75, checks=False)
+    def put(L, x, z, w, h):
+        nonlocal n
+        v = R @ Vector((x, L / 2, 0)); beam(f"x61_t{n}", L, (cx + v.x, cy + v.y, z), pine, rot=(math.radians(90), 0, rotz), w=w, h=h, r=0.002); n += 1
+    big = sorted((max(t["size_mm"]) / 1000 for t in T.values() if t["kind"] in ("post", "beam")), reverse=True); raf = [max(t["size_mm"]) / 1000 for t in T.values() if t["kind"] == "rafter"]
+    order = [big[0], big[2], big[4], big[6], big[7], big[5], big[3], big[1]]; bw = 0.094; z = 0.12 + 0.10
+    def stick(y, z_, L=1.06): v = R @ Vector((0, y, 0)); beam(f"x61_s{y:.1f}_{z_:.2f}", L, (cx + v.x, cy + v.y, z_), st, rot=(0, math.radians(90), rotz), w=0.028, r=0.002)
+    for y in (0.35, 1.25, 2.15): v = R @ Vector((0, y, 0)); beam(f"x61_base{y}", 1.10, (cx + v.x, cy + v.y, 0.05), st, rot=(0, math.radians(90), rotz), w=0.10, r=0.004); stick(y, 0.114)
+    for y in (3.1, 4.6): v = R @ Vector((0, y, 0)); beam(f"x61_base{y}", 1.10, (cx + v.x, cy + v.y, 0.05), st, rot=(0, math.radians(90), rotz), w=0.10, r=0.004); stick(y, 0.114)
+    z = 0.128 + bw / 2
+    for i, L in enumerate(order): put(L, -0.42 + 0.12 * i, z, bw, bw)
+    z2 = 0.128 + bw
+    for y in (0.35, 1.25, 2.15): stick(y, z2 + 0.014)
+    z = z2 + 0.028 + 0.0475
+    for i in range(6): put(raf[i], -0.40 + 0.16 * i, z, 0.045, 0.095)
+    for y in (0.35, 1.25, 2.15): stick(y, z + 0.0475 + 0.014, 0.92)
+    z = z + 0.0475 + 0.028 + 0.0475
+    for i in range(5): put(raf[6 + i], -0.32 + 0.16 * i, z, 0.045, 0.095)
+
+
+def x61_barn(y=5.2, x0=-17.0, x1=8.6, H=3.15):
+    """Restored brick farm building: brick wall on a stone plinth, two timber windows, a big plank gate, clay-tile roof."""
+    br = pbr("x61_brick", "large_red_bricks", scale=1.5, tint=srgb(214, 186, 160), val=0.95, sat=0.66, bump=0.9)
+    holes = [(-13.2, 1.0, 1.1, 1.1), (-9.1, 1.0, 1.1, 1.1), (5.1, 1.0, 1.1, 1.1)]; gate = (-4.6, 0.0, 2.7, 2.5); xs = sorted([(h[0] - h[2] / 2, h[0] + h[2] / 2, h[1], h[1] + h[3]) for h in holes + [gate]]); cur = x0
+    def wall(a, b, za, zb, k): rbox(f"x61_w{k}", (b - a, 0.40, zb - za), ((a + b) / 2, y + 0.20, (za + zb) / 2), br, bevel=0)
+    for k, (a, b, za, zb) in enumerate(xs):
+        wall(cur, a, 0.0, H, f"m{k}"); wall(a, b, zb, H, f"t{k}")
+        if za > 0.01: wall(a, b, 0.0, za, f"b{k}")
+        cur = b
+    wall(cur, x1, 0.0, H, "end")
+    rbox("x61_side", (0.40, 7.0, H), (x1 - 0.20, y + 3.7, H / 2), br, bevel=0)
+    st = pbr("x61_plinth", "concrete_floor_worn_001", scale=0.7, tint=srgb(188, 180, 168), val=1.7, sat=0.5, bump=1.2)
+    segs = [(x0, gate[0] - gate[2] / 2), (gate[0] + gate[2] / 2, x1 + 0.03)]
+    for k, (a, b) in enumerate(segs): rbox(f"x61_pl{k}", (b - a, 0.10, 0.62), ((a + b) / 2, y - 0.02, 0.21), st, bevel=0.01)
+    dk = plain("x61_dark", srgb(24, 21, 18), rough=0.95); rbox("x61_inner", (x1 - x0 - 0.9, 0.05, H), ((x0 + x1) / 2, y + 1.6, H / 2), dk, bevel=0)
+    lint = wood("x61_oldoak", dict(early=srgb(112, 84, 60), late=srgb(78, 58, 42), knot=srgb(54, 40, 30), end_early=srgb(110, 82, 58), end_late=srgb(76, 56, 40), heart=srgb(255, 255, 255)), seed=0.9, rough_side=0.75, heart_r=0.0, checks=True, end_dust=False)
+    wf = plain("x61_wframe", srgb(226, 220, 206), rough=0.55, noise_bump=0.2, noise_scale=120, col_var=0.05); gl = window_glass_mat()
+    for k, (cx, z, w, h) in enumerate(holes):
+        beam(f"x61_lin{k}", w + 0.5, (cx, y + 0.09, z + h + 0.09), lint, rot=(0, math.radians(90), 0), w=0.18, h=0.20, r=0.006)
+        rbox(f"x61_sill{k}", (w + 0.16, 0.30, 0.06), (cx, y + 0.06, z - 0.02), st, bevel=0.008)
+        fy = y + 0.17
+        for nm, sz, c in (("l", (0.07, 0.06, h), (cx - w / 2 + 0.035, fy, z + h / 2)), ("r", (0.07, 0.06, h), (cx + w / 2 - 0.035, fy, z + h / 2)), ("b", (w, 0.06, 0.08), (cx, fy, z + 0.04)), ("t", (w, 0.06, 0.07), (cx, fy, z + h - 0.035)),
+                          ("m", (0.06, 0.055, h), (cx, fy, z + h / 2)), ("h1", (w, 0.045, 0.028), (cx, fy, z + h * 0.36)), ("h2", (w, 0.045, 0.028), (cx, fy, z + h * 0.68))):
+            rbox(f"x61_wf{k}{nm}", sz, c, wf, bevel=0.004)
+        g = rbox(f"x61_gl{k}", (w - 0.1, 0.008, h - 0.1), (cx, fy + 0.012, z + h / 2), gl, bevel=0); g.visible_shadow = False
+    gm = wood("x61_gate", dict(early=srgb(96, 104, 88), late=srgb(70, 78, 66), knot=srgb(54, 56, 46), end_early=srgb(92, 100, 84), end_late=srgb(68, 74, 62), heart=srgb(255, 255, 255)), seed=0.33, rough_side=0.7, heart_r=0.0, checks=False, end_dust=False)
+    n = 18
+    for i in range(n): beam(f"x61_g{i}", gate[3] - 0.05, (gate[0] - gate[2] / 2 + gate[2] * (i + 0.5) / n, y + 0.17, gate[3] / 2 + 0.01), gm, rot=(0, 0, 0), w=gate[2] / n - 0.008, h=0.03, r=0.003)
+    for zz in (0.45, 1.95):
+        for sx in (-1, 1): rbox(f"x61_gr{zz}{sx}", (gate[2] / 2 - 0.08, 0.03, 0.14), (gate[0] + sx * gate[2] / 4, y + 0.14, zz), gm, bevel=0.004)
+    rbox("x61_gslit", (0.012, 0.02, gate[3] - 0.05), (gate[0], y + 0.152, gate[3] / 2), dk, bevel=0)
+    beam("x61_glin", gate[2] + 0.6, (gate[0], y + 0.09, gate[3] + 0.11), lint, rot=(0, math.radians(90), 0), w=0.18, h=0.24, r=0.006)
+    m = plain("x61_tiles", srgb(150, 86, 62), rough=0.8, noise_bump=0.3, noise_scale=50); T = NT(m); b = T.b          # clay tiles
+    geo = T.n("ShaderNodeNewGeometry"); sp = T.n("ShaderNodeSeparateXYZ"); T.l(geo.outputs["Position"], sp.inputs[0]); oi = T.n("ShaderNodeObjectInfo")
+    u = T.math("ADD", T.math("DIVIDE", sp.outputs[0], 0.18), 200.0); wn = T.n("ShaderNodeTexWhiteNoise"); wn.noise_dimensions = "2D"; T.l(T.comb(T.math("FLOOR", u), T.math("MULTIPLY", oi.outputs["Random"], 91.0), 0.0), wn.inputs["Vector"])
+    big = T.noise(geo.outputs["Position"], 0.7, 4.0, 0.6); c = T.mix(wn.outputs["Value"], srgb(112, 70, 56), srgb(146, 98, 76)); c = T.mix(T.maprange(big.outputs["Fac"], 0.44, 0.66, 0.0, 0.7), c, srgb(84, 72, 62)); T.l(c, b.inputs["Base Color"])
+    bp = T.n("ShaderNodeBump"); bp.inputs["Strength"].default_value = 1.0; bp.inputs["Distance"].default_value = 0.03
+    T.l(T.math("POWER", T.math("MULTIPLY", T.math("ABSOLUTE", T.math("SUBTRACT", T.math("FRACT", u), 0.5)), 2.0), 2.0), bp.inputs["Height"]); T.l(bp.outputs[0], b.inputs["Normal"])
+    a = math.radians(40.0); ca, sa = math.cos(a), math.sin(a); ye, ze = y - 0.42, H + 0.02 - 0.42 * math.tan(a) + 0.28
+    rbox("x61_roofbase", (x1 - x0 + 0.5, 5.2, 0.10), ((x0 + x1) / 2, ye + 2.6 * ca + 0.06 * sa, ze + 2.6 * sa - 0.06 * ca), lint, bevel=0.004, rot=(a, 0, 0))
+    for i in range(24):
+        s_ = (i + 0.5) * 0.217; rbox(f"x61_c{i}", (x1 - x0 + 0.6, 0.262, 0.020), ((x0 + x1) / 2, ye + s_ * ca - 0.025 * sa, ze + s_ * sa + 0.025 * ca), m, bevel=0.005, rot=(a - 0.06, 0, 0))
+    for i in range(int((x1 - x0) / 0.8)): beam(f"x61_raf{i}", 0.62, (x0 + 0.5 + 0.8 * i, y - 0.16, H - 0.02 + 0.10), lint, rot=(math.radians(90) - 0 + a, 0, 0), w=0.10, r=0.004)
+
+
+def shot_X61():
+    day_sun(5.6, 36.0, 238.0, sky_strength=0.12, col=(255, 234, 208), hdri=1.0, clamp=2.0)          # clear morning, one sun from the front-left
+    cob = pbr("x61_cobble", "cobblestone_square", scale=1.7, tint=srgb(226, 216, 202), val=1.25, sat=0.55, bump=1.6)
+    rbox("x61_yard", (60, 40, 0.02), (0, -4.0, -0.0225), cob, bevel=0)
+    styled_pergola(0.61); pcm = powder_coat_macro()
+    for o in bpy.data.collections["PERGOLA"].all_objects:                    # shared STEP meshes: pergola and the laid-out sets get the same coat
+        if o.type == "MESH" and not o.name.startswith("SCREW"):
+            for i in range(len(o.data.materials)):
+                if o.data.materials[i] and "powder" in o.data.materials[i].name.lower(): o.data.materials[i] = pcm
+    con = pbr("footing_x61", "concrete_floor_worn_001", scale=0.6, tint=srgb(216, 212, 204), val=2.9, sat=0.40, bump=0.8)
+    for k, (x, y) in enumerate(((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95))): rbox(f"x61_foot{k}", (0.44, 0.44, 0.40), (x, y, -0.2003), con, bevel=0.010, seg=4)
+    x61_barn()
+    x61_platform("x61_s1", X61_S1[0], X61_S1[1], 0.0, 0.42)
+    x61_platform("x61_s2", X61_S2[0], X61_S2[1], 0.0, 0.77)
+    x61_stack(X61_ST[0], X61_ST[1], math.radians(12.0))
+    clay = plain("x61_pot", srgb(168, 112, 82), rough=0.8, noise_bump=0.4, noise_scale=80, col_var=0.15); soil = plain("x61_soil", srgb(52, 40, 30), rough=0.95, noise_bump=0.6, noise_scale=300)
+    pot = [(0.0, 0.0), (0.20, 0.0), (0.24, 0.05), (0.29, 0.52), (0.31, 0.56), (0.28, 0.56), (0.26, 0.53), (0.21, 0.06), (0.0, 0.06)]
+    for j, (x, y, sc) in enumerate(((-11.2, 4.55, 1.0), (-7.0, 4.55, 0.9), (-2.75, 4.6, 1.05), (3.3, 4.5, 0.95), (6.9, 4.55, 1.0))):
+        lathe(f"x61_pot{j}", [(r * sc, z * sc) for r, z in pot], (x, y, -0.012), clay, seg=40); lathe(f"x61_soil{j}", [(0.0, 0.50 * sc), (0.27 * sc, 0.50 * sc)], (x, y, -0.012), soil, seg=32)
+        sprig_ball(f"x61_green{j}", (x, y, 0.80 * sc), 0.42 * sc, density=170, flowers=None, seed=6140 + j)
+    tb = wood("x61_table", dict(early=srgb(150, 112, 76), late=srgb(118, 84, 54), knot=srgb(96, 66, 44), end_early=srgb(150, 112, 76), end_late=srgb(118, 84, 54), heart=srgb(255, 255, 255)), seed=0.5, rough_side=0.6, heart_r=0.0, checks=False, end_dust=False)
+    for i in range(3): beam(f"x61_bt{i}", 1.7, (0.55 + 0.145 * i, 0.9, 0.44), tb, rot=(math.radians(90), 0, 0), w=0.138, h=0.045, r=0.004)          # plain bench under the pergola
+    for sy in (-1, 1): beam(f"x61_bl{sy}", 0.39, (0.695, 0.9 + sy * 0.6, 0.185), tb, rot=(0, 0, 0), w=0.36, h=0.06, r=0.004)
+    sprig_hedge("x61_bg_r", (11.5, -14.0), (11.5, 16.0), height=3.6, depth=1.4, density=70, seed=6101); sprig_hedge("x61_bg_l", (-19.5, -14.0), (-19.5, 14.0), height=3.6, depth=1.4, density=70, seed=6102)
+    try:
+        tr = import_ph_model("island_tree_02", loc=(0, 0, -150))
+        for k, (x, y, sc) in enumerate(((-13.0, 14.5, 2.9), (-5.5, 16.0, 3.2), (1.5, 15.0, 3.0), (7.5, 16.5, 3.3), (14.0, 9.0, 2.2), (15.0, -2.0, 1.8))): instance(tr, (x, y, -0.05), rot=(0, 0, 0.8 + 1.9 * k), scale=sc)
+    except Exception as e:
+        print("WARN trees X61", e)
+    rc = bpy.data.collections.new("x61_glint_receivers")                    # soft cards seen only in the coat of the laid-out parts (never in glass / timber)
+    for o in X61_SETS: rc.objects.link(o)
+    for k, (cx, _) in enumerate((X61_S1, X61_S2)):
+        for nm, loc, tgt, e in (("lo", (cx + 0.6, -5.6, 0.35), (cx, -2.6, 0.45), 30.0), ("hi", (cx, 1.4, 2.6), (cx, -2.5, 0.40), 22.0)):
+            g_ = area(f"x61_gl_{nm}{k}", loc, tgt, e, 3.0, srgb(240, 243, 250), size_y=1.0); g_.visible_diffuse = False; g_.light_linking.receiver_collection = rc
+    gf = area("x61_fill", (-4.0, -10.0, 4.5), (-4.0, 0.0, 0.8), 60, 5.0, srgb(224, 232, 248)); gf.visible_glossy = False
+    S.frame_start, S.frame_end = 1, X61_END
+    baked_camera(smooth_path(flight_path(X61_WP, X61_END, floor=0.30, sigma=12.0, ease_out=40, mono=True), 8.0), fstop=5.6)
+    S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.35
+
+
+XSHOTS["X61"] = shot_X61; XEXPO["X61"] = 0.15; XBAKED.add("X61")
