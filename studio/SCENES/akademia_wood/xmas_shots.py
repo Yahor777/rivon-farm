@@ -2336,7 +2336,7 @@ def x12_animate(f0, f1):
 def x12_kit_props(kit):
     """Birch plywood board on three battens (connectors), square timber stickers (posts, beams, rafters)."""
     bx, by = X12_KIT["board"]
-    ply = pbr("x12_ply", "plywood", scale=0.9, tint=srgb(238, 220, 188), val=3.0, sat=0.80, bump=0.3)      # P0-3: light birch, lighter than the pine
+    ply = pbr("x12_ply", "plywood", scale=0.9, tint=srgb(242, 230, 206), val=3.8, sat=0.65, bump=0.3)      # P0-3: light birch, lighter than the pine
     stick = wood("x12_stick", PINE, seed=0.29, rough_side=0.8, checks=False, end_dust=False)
     rbox("x12_board", (1.30, 3.30, 0.018), (bx, by + 0.38, 0.039), ply, bevel=0.002)
     for k, y in enumerate((-1.10, 0.38, 1.86)):
@@ -2458,7 +2458,7 @@ def shot_X12():
         print("WARN firs X12", e)
     try:
         tr = import_ph_model("island_tree_02", loc=(0, 0, -150))
-        for k, (x, y, sc) in enumerate(((5.2, 13.6, 1.0), (-9.5, 13.0, 1.05))):
+        for k, (x, y, sc) in enumerate(((9.5, 13.4, 1.0), (-9.5, 13.0, 1.05))):
             instance(tr, (x, y, -0.12), rot=(0, 0, 1.3 + 2.1 * k), scale=sc)
     except Exception as e:
         print("WARN trees X12", e)
@@ -2476,8 +2476,32 @@ def shot_X12():
     names, kit = x12_animate(a_, b_); XLIN.update(names)
     x12_kit_props(kit)
     gf = area("x12_fill", (-8.0, -10.0, 4.0), (-2.0, 0.0, 1.0), 40, 4.0, srgb(236, 236, 240)); gf.visible_glossy = False      # P0-3: weaker, neutral fill (board was blue in shade)
-    baked_camera(smooth_path(flight_path(X12_WP, X12_END, floor=0.25, sigma=14.0, ease_out=46, mono=True), 8.0), fstop=7.1)
+    path = smooth_path(flight_path(X12_WP, X12_END, floor=0.25, sigma=14.0, ease_out=46, mono=True), 8.0)
+    path, shifts = x12_shift_path(path)
+    cam = baked_camera(path, fstop=7.1)
+    for f, sh in enumerate(shifts, start=1):                                 # pre-final r2 P0-1: lens shift keeps the horizon, verticals straight
+        cam.data.shift_y = sh; cam.data.keyframe_insert("shift_y", frame=f)
     S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.35
+
+
+X12_SHIFT = dict(f0=300, tgt=(1.45, 0.40, 3.54), lens=22.0)
+
+
+def x12_shift_path(path):
+    """From f300 the aim point blends to a near-level target (tilt -27 -> -6 deg) and shift_y moves the frame so that the
+    horizon line stays exactly where the tilted r4 camera had it: s = (y_h_r4 - y_h_new) / 1920, y_h = 960 + f_px * tan(pitch)."""
+    out, sh = [], []
+    T1 = Vector(X12_SHIFT["tgt"]); f0 = X12_SHIFT["f0"]
+    def yh(loc, tgt, lens):
+        d = tgt - loc; pitch = math.atan2(d.z, math.hypot(d.x, d.y))
+        return 960.0 + (lens / 36.0 * 1920.0) * math.tan(pitch)
+    for f, (loc, tgt, lens) in enumerate(path, start=1):
+        if f <= f0:
+            out.append((loc, tgt, lens)); sh.append(0.0); continue
+        u = (f - f0) / float(X12_END - f0); w = u * u * (3 - 2 * u)
+        t2 = tgt.lerp(T1, w); l2 = lens + (X12_SHIFT["lens"] - lens) * w
+        out.append((loc, t2, l2)); sh.append((yh(loc, tgt, lens) - yh(loc, t2, l2)) / 1920.0)
+    return out, sh
 
 
 XSHOTS["X12"] = shot_X12; XEXPO["X12"] = 0.15; XBAKED.add("X12")
