@@ -1516,3 +1516,142 @@ def shot_X10():
 
 XSHOTS["X10"] = shot_X10; XEXPO["X10"] = 0.2; XBAKED.add("X10")
 XCYC = globals().get("XCYC", {}); XCYC["X10"] = dict(transparent_max_bounces=16, transmission_bounces=8, max_bounces=12, sample_clamp_indirect=4.0)   # P0-3: glass read black at 4 transparent bounces
+
+
+# ======================================================================================================================
+# X04 / X04B = RVN-0004 «Pusty taras, a potem pergola» (Projects, voice): the same camera flight over a slab terrace in
+# front of a Polish house - X04B "before" (bare slabs, midday sun, nothing else) and X04 "after" (styled pergola on exact
+# STEP parts, table for four, chairs, potted greenery). The edit wipes before -> after (f100-130) on the moving camera.
+# New set for the series: terrace attached to the house (free-standing pergola, facade 0.85 m behind the back beams,
+# nothing fixed to the wall), patio_tiles slabs, warm sand render, midday sun with rafter-stripe shade, table + chairs.
+X04_END = 480
+X04_TERR = (-2.55, 2.55, -3.70, 4.00)
+X04_WP = [
+    (1,   (2.60, -6.90, 1.75), (0.10, 0.40, 1.00), 26.0),     # hook: already trucking left along the terrace front
+    (130, (0.50, -6.20, 1.85), (-0.30, 0.20, 1.05), 26.0),    #   (wipe before -> after in the edit f100-130)
+    (180, (-0.20, -5.35, 2.05), (-1.20, -2.40, 2.00), 32.0),  #   rise toward the corner
+    (250, (-0.95, -4.58, 2.20), (-1.70, -2.92, 2.42), 40.0),  # arc round the corner C1 (Trojak 3D, logo face -Y): y peaks while x keeps moving left
+    (285, (-1.35, -4.60, 2.14), (-1.70, -2.92, 2.40), 40.0),
+    (315, (-1.70, -4.82, 2.06), (-1.60, -2.70, 2.20), 36.0),
+    (480, (-2.30, -7.70, 1.70), (0.45, 0.25, 1.30), 20.0),    # eye-level 3/4 from the front-left: whole pergola, striped shade on the table, HS door
+]
+
+
+def smooth_path(path, sigma=6.0):
+    """Gaussian low-pass of a per-frame (loc, target, lens) path (RVN-0004): removes the one-frame direction kinks the
+    per-channel monotone limiter leaves at waypoints where y/z peak; ends are extended linearly (motion continues)."""
+    A_ = np.array([list(l) + list(t) + [ln] for l, t, ln in path], float); n = len(A_); r = int(4 * sigma)
+    pre = A_[0] - (A_[1] - A_[0]) * np.arange(r, 0, -1)[:, None]; post = A_[-1] + (A_[-1] - A_[-2]) * np.arange(1, r + 1)[:, None]
+    E = np.vstack([pre, A_, post]); k = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2); k /= k.sum()
+    Sm = np.array([np.convolve(E[:, c], k, mode="same") for c in range(7)]).T[r:r + n]
+    return [(Vector(q[0:3]), Vector(q[3:6]), float(q[6])) for q in Sm]
+
+
+def x04_chair(nm, x, y, rot, mat):
+    """Simple solid-wood dining chair (slatted seat and back), props only."""
+    c, s = math.cos(rot), math.sin(rot)
+    def P(dx, dy):
+        return (x + c * dx - s * dy, y + s * dx + c * dy)
+    for i, dx in enumerate((-0.15, 0.0, 0.15)):
+        px, py = P(dx, 0.0)
+        rbox(f"{nm}_seat{i}", (0.13, 0.44, 0.028), (px, py, 0.455), mat, bevel=0.004, rot=(0, 0, rot))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            px, py = P(sx * 0.19, sy * 0.19)
+            hh = 0.44 if sy < 0 else 0.86
+            rbox(f"{nm}_leg{sx}{sy}", (0.04, 0.04, hh), (px, py, hh / 2), mat, bevel=0.003, rot=(0, 0, rot))
+        px, py = P(sx * 0.0, sx * 0.19)
+        rbox(f"{nm}_rail{sx}", (0.36, 0.03, 0.05), (px, py, 0.415), mat, bevel=0.003, rot=(0, 0, rot))
+    for k, z in enumerate((0.60, 0.70, 0.80)):
+        px, py = P(0.0, 0.205)
+        rbox(f"{nm}_back{k}", (0.40, 0.022, 0.07), (px, py, z), mat, bevel=0.004, rot=(0, 0, rot))
+
+
+def x04_furniture():
+    names0 = set(o.name for o in bpy.data.objects)
+    pal = dict(early=srgb(164, 124, 86), late=srgb(132, 94, 62), knot=srgb(104, 72, 48), end_early=srgb(164, 124, 86), end_late=srgb(132, 94, 62), heart=srgb(255, 255, 255))
+    oak = wood("x04_oak", pal, seed=0.58, rough_side=0.6, heart_r=0.0, checks=False, end_dust=False)
+    cx, cy, L, W, h = 0.0, -0.35, 1.70, 0.92, 0.76
+    ns = 4; sw = W / ns
+    for i in range(ns):
+        beam(f"x04f_top_{i}", L, (cx - W / 2 + sw * (i + 0.5), cy, h - 0.0225), oak, rot=(math.radians(90), 0, 0), w=sw - 0.004, h=0.045, r=0.003)
+    for sy in (-1, 1):
+        beam(f"x04f_apron_{sy}", W - 0.12, (cx, cy + sy * (L / 2 - 0.12), h - 0.09), oak, rot=(0, math.radians(90), 0), w=0.05, h=0.09, r=0.003)
+        for sx in (-1, 1):
+            beam(f"x04f_leg_{sx}{sy}", h - 0.045, (cx + sx * (W / 2 - 0.07), cy + sy * (L / 2 - 0.12), (h - 0.045) / 2), oak, rot=(0, 0, 0), w=0.07, r=0.003)
+    for sx in (-1, 1):
+        beam(f"x04f_rail_{sx}", L - 0.3, (cx + sx * (W / 2 - 0.07), cy, h - 0.09), oak, rot=(math.radians(90), 0, 0), w=0.04, h=0.09, r=0.003)
+    k = 0
+    for sx in (-1, 1):
+        for oy in (-0.42, 0.42):
+            x04_chair(f"x04f_ch{k}", cx + sx * 0.66, cy + oy + 0.02 * sx, (math.pi / 2 if sx < 0 else -math.pi / 2) + math.radians(4 * sx * (1 if oy > 0 else -1)), oak)
+            k += 1
+    cer = plain("x04f_ceramic", srgb(236, 233, 226), rough=0.25, spec=0.5, coat=0.4)
+    cup = [(0.0, 0.0), (0.030, 0.0), (0.034, 0.004), (0.040, 0.060), (0.042, 0.080), (0.039, 0.080), (0.037, 0.064), (0.031, 0.009), (0.0, 0.009)]
+    sau = [(0.0, 0.0), (0.050, 0.0), (0.066, 0.007), (0.070, 0.011), (0.066, 0.012), (0.050, 0.006), (0.0, 0.006)]
+    jug = [(0.0, 0.0), (0.055, 0.0), (0.062, 0.010), (0.066, 0.090), (0.056, 0.160), (0.046, 0.190), (0.050, 0.205), (0.046, 0.207), (0.042, 0.192), (0.052, 0.160), (0.062, 0.090), (0.058, 0.012), (0.0, 0.012)]
+    for j, (px, py) in enumerate(((-0.24, -0.62), (0.22, -0.10))):
+        lathe(f"x04f_saucer{j}", sau, (cx + px, cy + py, h + 0.001), cer, seg=40)
+        lathe(f"x04f_cup{j}", cup, (cx + px, cy + py, h + 0.008), cer, seg=36)
+        rbox(f"x04f_handle{j}", (0.010, 0.026, 0.040), (cx + px + 0.046, cy + py, h + 0.05), cer, bevel=0.004)
+    lathe("x04f_jug", jug, (cx - 0.12, cy + 0.38, h + 0.001), plain("x04f_jugm", srgb(200, 160, 118), rough=0.45, coat=0.2), seg=40)
+    linen = plain("x04f_linen", srgb(214, 206, 190), rough=0.92, noise_bump=0.25, noise_scale=900, col_var=0.06)
+    rbox("x04f_runner", (0.36, L - 0.12, 0.003), (cx, cy, h + 0.0015), linen, bevel=0.001)
+    clay = plain("x04f_pot", srgb(176, 120, 86), rough=0.75, noise_bump=0.4, noise_scale=80, col_var=0.12)
+    soil = plain("x04f_soil", srgb(52, 40, 30), rough=0.95, noise_bump=0.6, noise_scale=300)
+    pot = [(0.0, 0.0), (0.20, 0.0), (0.24, 0.05), (0.29, 0.52), (0.31, 0.56), (0.28, 0.56), (0.26, 0.53), (0.21, 0.06), (0.0, 0.06)]
+    for j, (px, py, sc) in enumerate(((2.25, -1.30, 1.0), (-2.22, 1.55, 0.9), (1.75, 3.55, 0.8))):
+        po = lathe(f"x04f_pot{j}", [(r * sc, z * sc) for r, z in pot], (px, py, 0.0), clay, seg=40)
+        lathe(f"x04f_soil{j}", [(0.0, 0.50 * sc), (0.27 * sc, 0.50 * sc)], (px, py, 0.0), soil, seg=32)
+        sprig_ball(f"x04f_green{j}", (px, py, 0.50 * sc + 0.30 * sc), 0.42 * sc, density=170, flowers=None, seed=4040 + j)
+    return [o.name for o in bpy.data.objects if o.name not in names0]
+
+
+def shot_X04(before=False):
+    day_sun(4.9, 55.0, 295.0, sky_strength=0.10)          # from the front-right: rafter stripes across slabs and table
+    lm = varied_lawn("lawn_x04", X04_TERR); tame_bounce(lm)
+    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
+    x0, x1, y0, y1 = X04_TERR
+    rbox("x04_terrace", (x1 - x0, y1 - y0, 0.08), ((x0 + x1) / 2, (y0 + y1) / 2, -0.0405),
+         pbr("tiles_x04", "patio_tiles", scale=1.6, tint=srgb(236, 230, 220), val=1.35, sat=0.35, bump=0.4), bevel=0.004)
+    rbox("x04_kerb", (x1 - x0 + 0.16, y1 - y0 + 0.08, 0.06), ((x0 + x1) / 2, (y0 + y1) / 2 - 0.04, -0.05),
+         pbr("kerb_x04", "concrete_floor_worn_001", scale=0.7, tint=srgb(206, 200, 190), val=1.0, sat=0.5, bump=0.5), bevel=0.012)
+    styled_pergola(0.61)
+    polish_house("x04_house", 0.0, 4.0 + 4.25, 0.0, W=10.6, D=8.5, H=5.6, pitch=38.0,
+                 openings=[(-3.55, 0.85, 1.40, 1.45), (3.65, 0.95, 0.90, 1.35), (-2.7, 3.35, 1.30, 1.40), (0.0, 3.35, 1.00, 1.40), (2.7, 3.35, 1.30, 1.40)],
+                 door=(0.0, 0.02, 2.80, 2.30), furnish=True, tint=(230, 220, 204), lit=0.0, downpipes=(5.05,))
+    sprig_hedge("x04_hedge_l", (-6.8, -12.0), (-6.8, 3.6), height=2.2, depth=0.95, density=110, seed=4001)
+    sprig_hedge("x04_hedge_r", (7.0, -12.0), (7.0, 3.6), height=2.2, depth=0.95, density=110, seed=4002)
+    sprig_hedge("x04_bg_front", (-16.0, -15.0), (16.0, -15.0), height=3.2, depth=1.2, density=60, seed=4003)
+    neighbourhood(fences=[((-9.0, -14.0), (-9.0, 16.0)), ((9.5, -14.0), (9.5, 16.0))],
+                  trees=[(-11.5, 6.0, 1.3), (-12.5, 16.0, 1.4), (11.5, 9.0, 1.25), (-3.0, 22.0, 1.6), (4.5, 23.0, 1.7), (12.0, -6.0, 1.15)],
+                  houses=[(-22.0, 10.0, -90.0), (22.0, 6.0, 90.0)])
+    for k, (x, y, r) in enumerate(((3.4, 2.6, 0.46), (-3.6, 3.2, 0.50), (-6.2, 1.0, 0.55), (6.4, -1.5, 0.55))):
+        sprig_ball(f"x04_shrub_{k}", (x, y, 0.06), r, density=170, flowers=None, seed=4020 + k)
+    fur = x04_furniture()                       # after the hedges/shrubs: shared sprig sources are not in the 'before' kill list
+    T_ = X04_TERR
+    lawn_blades_v(-6.5, 6.8, -10.5, -3.75, 1500.0, 4011, T_, daisies=0.3)
+    lawn_blades_v(-6.5, -2.65, -3.75, 4.0, 1100.0, 4012, T_)
+    lawn_blades_v(2.65, 6.8, -3.75, 4.0, 1100.0, 4013, T_)
+    gf = area("x04_fill", (-2.0, -9.0, 4.0), (0.0, 0.0, 1.2), 60, 4.0, srgb(226, 232, 246)); gf.visible_glossy = False
+    area("x04_troj_key", (-2.55, -4.50, 2.75), (-1.72, -3.05, 2.45), 10, 0.9, srgb(255, 246, 234))   # mirror rule for the logo face at f250
+    if before:
+        kill = [o for o in bpy.data.collections["PERGOLA"].all_objects] + [bpy.data.objects[n] for n in fur if n in bpy.data.objects]
+        for o in kill:
+            o.hide_render = True; o.hide_viewport = True
+        for o in [o for o in bpy.data.objects if o.name.startswith("x04_troj_key")]:
+            o.hide_render = True
+    S.frame_start, S.frame_end = 1, X04_END
+    baked_camera(smooth_path(flight_path(X04_WP, X04_END, floor=0.15, sigma=10.0, ease_out=30, mono=True), 6.0), fstop=5.6)
+    cam = S.camera
+    for f, fs in ((1, 5.6), (200, 4.0), (300, 4.0), (420, 6.3), (480, 6.3)):
+        cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
+    S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.35
+
+
+def shot_X04B():
+    shot_X04(before=True)
+
+
+XSHOTS["X04"] = shot_X04; XEXPO["X04"] = 0.0; XBAKED.add("X04")
+XSHOTS["X04B"] = shot_X04B; XEXPO["X04B"] = 0.0; XBAKED.add("X04B")

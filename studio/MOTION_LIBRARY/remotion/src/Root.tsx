@@ -8,6 +8,7 @@ import { X16Compositions } from "./X16";
 import { X06Compositions } from "./X06";
 import { X02Compositions } from "./X02";
 import { X10Compositions } from "./X10";
+import { X04Compositions } from "./X04";
 
 export const RemotionRoot: React.FC = () => {
   return (
@@ -22,6 +23,7 @@ export const RemotionRoot: React.FC = () => {
       <X06Compositions />
       <X02Compositions />
       <X10Compositions />
+      <X04Compositions />
     </>
   );
 };
