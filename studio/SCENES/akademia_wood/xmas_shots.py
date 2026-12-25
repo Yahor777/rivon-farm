@@ -1527,13 +1527,14 @@ XCYC = globals().get("XCYC", {}); XCYC["X10"] = dict(transparent_max_bounces=16,
 X04_END = 480
 X04_TERR = (-2.55, 2.55, -3.70, 4.00)
 X04_WP = [
-    (1,   (2.60, -6.90, 1.75), (0.10, 0.40, 1.00), 26.0),     # hook: already trucking left along the terrace front
+    (1,   (3.40, -7.10, 1.55), (0.10, 0.40, 1.00), 26.0),     # hook: already trucking left along the terrace front (pre-final r1 P1-2: longer, faster truck)
     (130, (0.50, -6.20, 1.85), (-0.30, 0.20, 1.05), 26.0),    #   (wipe before -> after in the edit f100-130)
     (180, (-0.20, -5.35, 2.05), (-1.20, -2.40, 2.00), 32.0),  #   rise toward the corner
     (250, (-0.95, -4.58, 2.20), (-1.70, -2.92, 2.42), 40.0),  # arc round the corner C1 (Trojak 3D, logo face -Y): y peaks while x keeps moving left
     (285, (-1.35, -4.60, 2.14), (-1.70, -2.92, 2.40), 40.0),
     (315, (-1.70, -4.82, 2.06), (-1.60, -2.70, 2.20), 36.0),
-    (480, (-2.30, -7.70, 1.70), (0.45, 0.25, 1.30), 20.0),    # eye-level 3/4 from the front-left: whole pergola, striped shade on the table, HS door
+    (415, (-2.27, -8.40, 1.70), (0.44, 0.24, 1.01), 20.2),    # eye-level 3/4 from the front-left: whole pergola, striped shade on the table, HS door
+    (480, (-2.30, -8.60, 1.70), (0.45, 0.25, 1.00), 20.0),    #   pre-final r1 P0-1: kerb >= 80 px above the wordmark (f420-480)
 ]
 
 
