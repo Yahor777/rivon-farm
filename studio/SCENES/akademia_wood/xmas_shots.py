@@ -2551,3 +2551,143 @@ def x12_collisions(path_out):
 
 
 XTAGS["X12"] = x12_collisions
+
+
+# ======================================================================================================================
+# X62 = RVN-0062 «Krokiew równo z belką» (Detail, voice): frosty winter morning. Macro inside the frame on the inner face of
+# BEAM_LONG_L: rafter 5 comes down from above into Mocowanie belek 2 (MOCOW_L_5, exact STEP, screwed on the INNER face -
+# owner rule) and seats; crane up over the top of the frame (rafters flush with the beams); pull back to the whole pergola.
+# Every other part stays exactly per layout.json (0 collisions); rafter 5 drops vertically as in X06/X16 (validated).
+# Set (new for the series): ground frost on the lawn, low sun through haze, thuja hedges, bare trees, larch fence.
+X62_END = 480
+X62_DROP = 0.55                     # rafter 5 start height above its seat
+X62_SEAT = (-30.0, 95.0, 106.0)     # main fall u over (a, b) with (1-u)^2 (moving on f1, no velocity at the end); 3 mm settle to f106
+X62_WP = [                          # hermite_path: arrival frames are exact (flight_path's speed floor raced through the macro)
+    (1,   (-1.02, -0.44, 2.36), (-1.60, 0.00, 2.56), 50.0),     # hook: macro of the hanger, rafter end already falling into frame
+    (75,  (-1.04, -0.47, 2.37), (-1.60, 0.00, 2.557), 51.0),
+    (150, (-1.10, -0.56, 2.42), (-1.61, 0.02, 2.565), 53.0),    # slow arc to the left + push while v1 reads (seat f95)
+    (215, (-1.14, -0.30, 2.95), (-1.62, 0.70, 2.585), 40.0),    # crane up between rafters 4 and 5 (y -0.48 / 0), well over the top
+    (320, (-1.30, -1.15, 2.98), (-1.64, 1.30, 2.60), 35.0),     # along the beam top: the row of hangers on the inner face
+    (400, (-2.40, -6.00, 3.30), (0.35, 0.20, 0.80), 25.0),      # rising pull-back to the front-left (sun from the right/back)
+    (480, (-3.00, -9.00, 3.40), (0.45, 0.20, 0.25), 24.0),      # proj: pergola x ~190-960, post bases y <= 1220 (logo zone = frosty lawn)
+]
+XCYC["X62"] = dict(transparent_max_bounces=8)
+
+
+def x62_rafter_dz(f):
+    a, b, c = X62_SEAT
+    u = max(0.0, min(1.0, (f - a) / (b - a)))
+    return 0.003 * (1 - _x16_e(f, (b, c))) + (X62_DROP - 0.003) * (1 - u) ** 2
+
+
+def x62_frost(m, amt=0.7, zlo=None, zhi=None, scale=40.0, col=(222, 228, 232), rough=0.55):
+    """Hoar frost overlay: base colour -> pale blue-white by noise (and optionally by world height: frosted blade tips)."""
+    T = NT(m); b = T.b
+    bc = b.inputs["Base Color"]
+    src = bc.links[0].from_socket if bc.links else tuple(bc.default_value)
+    geo = T.n("ShaderNodeNewGeometry"); P = geo.outputs["Position"]
+    nz = T.noise(P, scale, 3.0, 0.6)
+    fac = T.maprange(nz.outputs["Fac"], 0.30, 0.62, amt * 0.55, amt)
+    if zlo is not None:
+        sp = T.n("ShaderNodeSeparateXYZ"); T.l(P, sp.inputs[0])
+        fac = T.math("MULTIPLY", fac, T.maprange(sp.outputs[2], zlo, zhi, 0.25, 1.0))
+    T.l(T.mix(fac, src, srgb(*col)), bc)
+    if not b.inputs["Roughness"].links:
+        b.inputs["Roughness"].default_value = rough
+    return m
+
+
+def x62_haze(name, y, w, h, z0, dens, col=(232, 222, 210), strength=1.0):
+    """Morning haze card (vertical plane facing -Y): emission + transparency, denser near the ground."""
+    m, T = new_mat(name); N = T.N; out = N["Material Output"]
+    tc = T.n("ShaderNodeTexCoord"); sp = T.n("ShaderNodeSeparateXYZ"); T.l(tc.outputs["Generated"], sp.inputs[0])
+    nz = T.noise(tc.outputs["Object"], 0.08, 2.0, 0.5)
+    a = T.math("MULTIPLY", T.maprange(sp.outputs[2], 0.0, 1.0, dens, 0.0, "SMOOTHSTEP"), T.maprange(nz.outputs["Fac"], 0.3, 0.7, 0.7, 1.15))
+    em = T.n("ShaderNodeEmission"); em.inputs["Color"].default_value = srgb(*col) + (1,); em.inputs["Strength"].default_value = strength
+    tr = T.n("ShaderNodeBsdfTransparent"); mx = T.n("ShaderNodeMixShader")
+    T.l(a, mx.inputs[0]); T.l(tr.outputs[0], mx.inputs[1]); T.l(em.outputs[0], mx.inputs[2]); T.l(mx.outputs[0], out.inputs["Surface"])
+    for n_ in list(N):
+        if n_.type == "BSDF_PRINCIPLED": N.remove(n_)
+    o = rbox(name, (w, 0.001, h), (0.0, y, z0 + h / 2), m, bevel=0)
+    o.visible_shadow = False; o.visible_diffuse = False; o.visible_glossy = False
+    return o
+
+
+def x62_frost_sprigs():
+    """Thuja-like dark conifer hedge colour + rime on the sprigs (shared sprig material)."""
+    coll = sprig_lib(); m = coll.objects[0].data.materials[0]; T = NT(m); b = T.b
+    src = b.inputs["Base Color"].links[0].from_socket
+    dk = T.mix(1.0, src, srgb(120, 150, 128), "MULTIPLY")
+    geo = T.n("ShaderNodeNewGeometry"); sp = T.n("ShaderNodeSeparateXYZ"); T.l(geo.outputs["Normal"], sp.inputs[0])
+    nz = T.noise(geo.outputs["Position"], 30.0, 3.0, 0.6)
+    fac = T.math("MULTIPLY", T.maprange(sp.outputs[2], 0.1, 0.8, 0.0, 0.55), T.maprange(nz.outputs["Fac"], 0.35, 0.65, 0.4, 1.0))
+    T.l(T.mix(fac, dk, srgb(206, 214, 218)), b.inputs["Base Color"])
+
+
+def x62_animate(f0, f1):
+    L = FL.load_json("layout.json")
+    o = bpy.data.objects["RAFTER_5"]; M0 = o.matrix_world.copy()
+    for i, fd in enumerate(L["fasteners"]):                       # the rafter is just placed: its two up-screws are not in yet
+        if fd["part"] in ("MOCOW_L_5", "MOCOW_R_5") and fd["axis_to_timber"][2] > 0.5:
+            s = bpy.data.objects.get(f"SCREW_{i:03d}")
+            if s: s.hide_render = True; s.hide_viewport = True
+    for f in range(f0, f1 + 1):
+        o.matrix_world = Matrix.Translation(Vector((0.0, 0.0, x62_rafter_dz(f)))) @ M0
+        o.keyframe_insert("location", frame=f)
+    return [o]
+
+
+def shot_X62():
+    day_sun(5.8, 12.0, 8.0, sky_strength=0.10, col=(255, 210, 168), hdri=1.0, clamp=2.0)      # low winter sun from the right (open side: no hedge there)
+    lm = varied_lawn("lawn_x62", (90.0, 90.4, -90.4, -90.0), dry=0.25); tame_bounce(lm); x62_frost(lm, 0.50, scale=6.0, col=(226, 230, 228))
+    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
+    styled_pergola(0.52)
+    x16_footings()
+    for o in bpy.data.objects:
+        if o.name.startswith("x16_foot"):
+            for ms in o.material_slots: x62_frost(ms.material.copy() if False else ms.material, 0.25, scale=30.0)
+            break
+    T_ = (90.0, 90.4, -90.4, -90.0)
+    for k, (a0, a1, b0, b1, d) in enumerate(((-6.0, 7.0, -12.0, -3.4, 2600.0), (-6.0, 7.0, -3.4, 4.0, 1500.0), (-7.0, 8.0, 4.0, 9.0, 700.0))):
+        ob = lawn_blades_v(a0, a1, b0, b1, d, 6200 + k, T_)
+        for m in ob.data.materials: x62_frost(m, 0.70, zlo=-0.06, zhi=-0.01, scale=60.0, col=(230, 234, 232))
+    x62_frost_sprigs()
+    sprig_hedge("x62_thuja_b", (-10.0, 9.5), (12.0, 9.5), height=2.6, depth=0.9, density=130, seed=6201)
+    sprig_hedge("x62_thuja_l", (-9.0, -12.0), (-9.0, 9.0), height=2.4, depth=0.9, density=130, seed=6202)
+    plank_fence("x62_fence_b", (-8.0, 8.6), (6.0, 8.6), h=1.4, seed=62)
+    bp = wood("x62_bench", PINE, seed=0.29, rough_side=0.6, checks=True, end_dust=False); x62_frost(bp, 0.18, scale=80.0)
+    beam("x62_bench_top", 1.6, (0.9, 1.4, 0.45), bp, rot=(math.radians(90), 0, 0), w=0.36, h=0.08, r=0.006)
+    for sy in (-1, 1):
+        beam(f"x62_bench_leg{sy}", 0.42, (0.9, 1.4 + sy * 0.55, 0.20), bp, rot=(0, 0, 0), w=0.28, h=0.10, r=0.005)
+    try:
+        tr = import_ph_model("island_tree_02", loc=(0, 0, -150))
+        x02_bare_trees(tr, [(-11.0, 4.0, 1.3, 0.4), (-12.5, 14.0, 1.6, 1.9), (-4.0, 15.0, 2.2, 3.1), (3.5, 16.5, 2.6, 0.8), (10.5, 14.5, 2.2, 2.4),
+                            (14.0, 3.0, 1.6, 4.0), (16.0, -7.0, 1.5, 5.2), (-14.0, -8.0, 1.4, 2.2), (0.0, 26.0, 2.4, 1.1), (-9.0, 27.0, 2.6, 3.9), (12.0, 27.0, 2.5, 0.2),
+                            (-16.0, 20.0, 2.3, 4.6), (-21.0, 8.0, 2.0, 1.4), (-19.0, -4.0, 1.8, 2.9), (6.0, 32.0, 2.8, 5.5), (-4.0, 36.0, 3.0, 0.9), (18.0, 22.0, 2.4, 3.3)])
+        rr = np.random.default_rng(6262); ring = []                  # boards r4: empty frosty field beyond the hedges -> two rings of bare trees
+        for k in range(46):
+            a_ = 2 * math.pi * (k + rr.uniform(-0.35, 0.35)) / 46; r_ = rr.uniform(24.0, 34.0) if k % 2 else rr.uniform(36.0, 48.0)
+            ring.append((r_ * math.cos(a_), r_ * math.sin(a_), rr.uniform(1.8, 2.9), rr.uniform(0, 6.28)))
+        x02_bare_trees(tr, ring)
+        fir = import_ph_model("fir_sapling_medium", loc=(0, 0, -200))
+        for k, (x, y, sc) in enumerate(((-20.0, 24.0, 1.1), (-6.0, 30.0, 1.25), (9.0, 29.0, 1.15), (24.0, 18.0, 1.2), (-27.0, 9.0, 1.1), (20.0, -14.0, 1.05), (-24.0, -12.0, 1.15))):
+            instance(fir, (x, y, -0.12), rot=(0, 0, 1.3 * k), scale=sc)
+    except Exception as e:
+        print("WARN trees X62", e)
+    gl = area("x62_mocow_glint", (-1.10, -0.95, 3.05), (-1.60, 0.0, 2.56), 6.0, 0.6, srgb(236, 240, 250), size_y=0.4)
+    rc = bpy.data.collections.new("x62_glint_receivers")
+    for c in bpy.data.objects["INST_MOCOW_L_5"].children_recursive:
+        if c.type == "MESH": rc.objects.link(c)
+    gl.light_linking.receiver_collection = rc
+    gf = area("x62_fill", (-4.0, -9.0, 4.0), (0.0, 0.0, 1.5), 60, 4.0, srgb(214, 226, 248)); gf.visible_glossy = False
+    S.frame_start, S.frame_end = 1, X62_END
+    a_ = max(1, A.start - 2); b_ = min(X62_END, A.end + 2)
+    XLIN.update(o.name for o in x62_animate(a_, b_))
+    baked_camera(smooth_path(hermite_path(X62_WP, X62_END), 6.0), fstop=4.0)
+    cam = S.camera
+    for f, fs in ((1, 4.0), (150, 4.5), (215, 5.6), (320, 6.3), (400, 7.0), (480, 7.0)):
+        cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
+    S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.35
+
+
+XSHOTS["X62"] = shot_X62; XEXPO["X62"] = 0.15; XBAKED.add("X62")
