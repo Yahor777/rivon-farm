@@ -2751,8 +2751,8 @@ X63_WP = [
     (305, (1.94, -0.31, 0.95), (1.50, 0.00, 0.925), 59.0),    #   slow push, drops off the lower arris (no overshoot: evenly spaced keys)
     (355, (1.92, -0.29, 0.955), (1.50, 0.00, 0.925), 62.0),
     (390, (2.15, -0.75, 1.05), (1.25, 0.05, 0.90), 48.0),     # pull back to the yard
-    (440, (3.05, -2.45, 1.35), (0.35, 0.15, 0.85), 29.0),
-    (510, (3.40, -3.00, 1.45), (0.20, 0.20, 0.70), 26.0),      # full-res f510: closer, beam + bath fill the frame, less empty floor
+    (440, (2.85, -2.75, 2.05), (0.30, 0.15, 0.50), 29.0),     # 26.12 pm: crane up - the liquid in the bath must read in the end shot (P1-3)
+    (510, (3.00, -3.40, 2.70), (0.20, 0.20, 0.30), 28.0),      #   high 3/4: liquid band >= 55 px, bath bottom >= 100 px above the logo
 ]
 
 
@@ -2783,14 +2783,18 @@ def x63_wet_mat(m):
     wet = T.math("ADD", T.math("MULTIPLY", isend, vals["wet_end"].outputs[0]), T.math("MULTIPLY", T.math("SUBTRACT", 1.0, isend), vals["wet_side"].outputs[0]))
     gl = T.math("ADD", T.math("MULTIPLY", isend, vals["gl_end"].outputs[0]), T.math("MULTIPLY", T.math("SUBTRACT", 1.0, isend), vals["gl_side"].outputs[0]))
     bc = b.inputs["Base Color"]; src = bc.links[0].from_socket
-    dk = T.mix(T.math("MULTIPLY", wet, 0.90), src, srgb(118, 96, 76), "MULTIPLY")       # wet = darker, not more orange (P0-1: darker sides)
+    dk = T.mix(T.math("MULTIPLY", wet, T.math("SUBTRACT", 0.92, T.math("MULTIPLY", isend, 0.24))), src, srgb(84, 64, 48), "MULTIPLY")   # 26.12 pm: end grain dark but rings still read       # wet = darker, not more orange (P0-1: darker sides)
     if b.inputs["Normal"].links:                                                          # P0-1: fine pores on the end grain (|N.x| mask)
         nb = b.inputs["Normal"].links[0].from_socket; pz = T.noise(T.n("ShaderNodeNewGeometry").outputs["Position"], 2600.0, 2.0, 0.5)
         bp2 = T.n("ShaderNodeBump"); bp2.inputs["Distance"].default_value = 0.0002; T.l(pz.outputs["Fac"], bp2.inputs["Height"])
         T.l(T.math("MULTIPLY", isend, 0.35), bp2.inputs["Strength"]); T.l(nb, bp2.inputs["Normal"]); T.l(bp2.outputs[0], b.inputs["Normal"])
     T.l(dk, bc)
     b.inputs["Coat IOR"].default_value = 1.40; b.inputs["Coat Roughness"].default_value = 0.10      # softer sheen (f250: hard white rectangle)
-    T.l(T.math("MULTIPLY", gl, 0.55), b.inputs["Coat Weight"])
+    fz = T.noise(T.n("ShaderNodeNewGeometry").outputs["Position"], 9.0, 3.0, 0.6)          # 26.12 pm: uneven wet film, not varnish
+    film = T.maprange(fz.outputs["Fac"], 0.35, 0.65, 0.55, 1.0)
+    pzs = T.n("ShaderNodeSeparateXYZ"); T.l(T.n("ShaderNodeNewGeometry").outputs["Position"], pzs.inputs[0])
+    above = T.math("GREATER_THAN", pzs.outputs[2], X63_SURF + 0.001)                       # under the liquid the film is the liquid itself: no coat (grey ghost f91-193)
+    T.l(T.math("MULTIPLY", T.math("MULTIPLY", T.math("MULTIPLY", gl, film), 0.78), above), b.inputs["Coat Weight"])
     return vals
 
 
@@ -2805,6 +2809,9 @@ def x63_liquid_mat():
     nz = T.noise(geo.outputs["Position"], 16.0, 3.0, 0.55, dim="4D"); T.l(ph.outputs[0], nz.inputs["W"])
     bp = T.n("ShaderNodeBump"); bp.inputs["Distance"].default_value = 0.002; T.l(nz.outputs["Fac"], bp.inputs["Height"]); T.l(amp.outputs[0], bp.inputs["Strength"])
     T.l(bp.outputs[0], b.inputs["Normal"])
+    lp = T.n("ShaderNodeLightPath"); tr = T.n("ShaderNodeBsdfTransparent"); tr.inputs["Color"].default_value = srgb(250, 236, 206) + (1,)
+    ms = T.n("ShaderNodeMixShader"); T.l(lp.outputs["Is Shadow Ray"], ms.inputs[0]); T.l(b.outputs[0], ms.inputs[1]); T.l(tr.outputs[0], ms.inputs[2])
+    T.l(ms.outputs[0], out.inputs["Surface"])      # 26.12 pm: caustics off -> beam under the surface was unlit (grey ghost f91-193)
     return m, amp, ph
 
 
@@ -2866,7 +2873,8 @@ def x63_yard():
     for s_, (cx, cy) in enumerate(((-2.6, 3.2), (1.2, 3.2), (4.4, 1.4))):
         rotz = 0.0 if s_ < 2 else math.radians(90)
         R = Matrix.Rotation(rotz, 3, "Z")
-        for lay in range(2 if s_ == 1 else 4):                          # P1-3: stack 1 low, the hanging beam does not sit on it
+        if s_ == 1: continue                                            # 26.12 pm: no stack behind the hanging beam (same-colour silhouette)
+        for lay in range(4):                          # P1-3: stack 1 low, the hanging beam does not sit on it
             z = 0.10 + lay * (0.094 + 0.025)
             for yy in (-1.2, 0.0, 1.2):
                 v = R @ Vector((yy, 0, 0)); beam(f"x63_st{s_}_{lay}_{yy}", 1.0, (cx + v.x, cy + v.y, z - 0.0595), st, rot=(math.radians(90), 0, rotz), w=0.025, h=0.025, r=0.002)
@@ -2912,7 +2920,7 @@ def x63_animate(f0, f1, hero, vals, amp, ph, slings, drops):
         vals["wet_end"].outputs[0].default_value = we
         vals["wet_side"].outputs[0].default_value = we * (1.0 - 0.10 * min(1.0, t / 300.0))
         vals["gl_end"].outputs[0].default_value = we * (1.0 - 0.85 * _x16_e(f, (262.0, 284.0)))   # pre-final P0-1: the end grain drinks its film on «chłonie»
-        vals["gl_side"].outputs[0].default_value = we * (0.55 - 0.20 * _x16_e(f, (380.0, 470.0)))  #   while the side faces stay glossy
+        vals["gl_side"].outputs[0].default_value = we * (0.30 - 0.10 * _x16_e(f, (380.0, 470.0)))  #   while the side faces stay glossy
         for v in vals.values(): v.outputs[0].keyframe_insert("default_value", frame=f)
         moving = abs(x63_beam_z(f + 1) - x63_beam_z(f - 1)) / 2.0
         near = abs(z - X63_W / 2 - X63_SURF) < 0.10 or (z + X63_W / 2 > X63_SURF - 0.02 and z - X63_W / 2 < X63_SURF)
@@ -2951,7 +2959,7 @@ def shot_X63():
         rbox(f"x63_hook{sx}", (0.07, 0.05, 0.09), (sx, 0.0, 2.865), gr, bevel=0.006)
     dm = x63_liquid_mat()[0].copy(); dm.name = "x63_drop"
     for n_ in dm.node_tree.nodes:
-        if n_.type == "VOLUME_ABSORPTION": n_.inputs["Density"].default_value = 35.0; n_.inputs["Color"].default_value = srgb(226, 176, 104) + (1,)   # P0-1: amber bead, not chrome
+        if n_.type == "VOLUME_ABSORPTION": n_.inputs["Density"].default_value = 420.0; n_.inputs["Color"].default_value = srgb(214, 150, 70) + (1,)   # P0-1: amber bead, not chrome
     rr = np.random.default_rng(631); drops = []
     em = x63_emerge()
     for k in range(16):
@@ -2965,9 +2973,14 @@ def shot_X63():
     x63_animate(a_, b_, hero, vals, amp, ph, slings, drops)
     XLIN.update(["x63_hero"] + [o.name for o, _, _ in slings] + [o.name for o, *_ in drops])
     gf = area("x63_fill", (-5.0, -2.0, 2.5), (0.5, 0.0, 0.6), 60, 4.0, srgb(232, 236, 244)); gf.visible_glossy = False
-    sl_ = area("x63_skylight", (-0.2, 0.7, 3.1), (0.6, 0.2, 0.48), 240, 2.2, srgb(240, 244, 250), size_y=4.5); sl_.visible_glossy = True   # roof light strip: highlights on the liquid surface
+    sl_ = area("x63_skylight", (-0.2, 0.7, 3.1), (0.6, 0.2, 0.48), 240, 2.2, srgb(240, 244, 250), size_y=4.5); sl_.visible_glossy = False   # roof light strip (lighting only)
+    sr_ = area("x63_sky_refl", (-5.38, 4.09, 3.1), (1.0, 0.17, 0.54), 100, 3.0, srgb(240, 244, 250), size_y=1.4)    # 26.12 pm: smaller glossy-only reflector:
+    sr_.visible_diffuse = False; sr_.visible_transmission = False; sr_.visible_glossy = True                     #   liquid reads, the submerged beam is not hidden under a grey sheen
     ge = area("x63_end_glint", (2.30, 0.60, 0.88), (1.50, 0.0, 0.93), 2.5, 0.45, srgb(250, 246, 240), size_y=0.30)     # full-res f270: 70 W / 0.7 m washed the beam out white
     sgl = area("x63_side_glint", (0.15, -0.55, 0.95), (1.20, 0.0, 0.93), 2.0, 0.40, srgb(250, 246, 240), size_y=0.20)    # P0-1: wet sheen on the side face (mirror rule)
+    for g_, e_ in ((ge, 2.2), (sgl, 2.0)):                     # 26.12 pm: reflection-only glints (diffuse/transmission off) -> can be bright without washing the wood
+        g_.data.size, g_.data.size_y = g_.data.size * 0.6, g_.data.size_y * 0.6
+        g_.data.energy = e_ * AREA_SCALE; g_.visible_diffuse = False; g_.visible_transmission = False; g_.visible_volume_scatter = False; g_.visible_glossy = True
     hrc = bpy.data.collections.new("x63_hero_recv"); hrc.objects.link(hero)
     ge.light_linking.receiver_collection = hrc; sgl.light_linking.receiver_collection = hrc   # camera ray reflected on the end face (normal +x): the wet film reads as a glint
     path = smooth_path(hermite_path(X63_WP, X63_END), 6.0)
@@ -2985,3 +2998,240 @@ def shot_X63():
 
 XSHOTS["X63"] = shot_X63; XEXPO["X63"] = 0.55; XBAKED.add("X63")
 XCYC["X63"] = dict(transparent_max_bounces=12, transmission_bounces=8, max_bounces=10, volume_bounces=1)
+
+
+# ======================================================================================================================
+# X64 = RVN-0064 «Pierwszy śnieg na pergoli» (Motion, no voice): the pergola after the first snowfall, low warm morning sun,
+# blue shadows, light snow falling. Snow caps on every beam/rafter top and on the Trojak 3D top plates (built in numpy,
+# deterministic), snow ground with soft drifts, snowy firs, bare birches, a house with a snowy roof and warm windows.
+# Snowflakes: positions are a pure function of the frame (farm: one process per frame) -> built for F = A.start only.
+X64_END = 450
+X64_WP = [
+    (1,   (-2.02, -3.58, 2.78), (-1.66, -2.97, 2.60), 50.0),    # macro: C1 Trojak (logo face) under its snow cap, flakes in the bokeh
+    (60,  (-1.86, -3.62, 2.80), (-1.58, -2.96, 2.61), 50.0),    #   slow slide to the right along end beam A
+    (120, (-1.62, -3.70, 2.86), (-1.40, -2.95, 2.62), 46.0),
+    (200, (-1.10, -4.60, 3.35), (-1.00, -2.40, 2.45), 34.0),    # crane up/back: the white lines of the rafters
+    (290, (-2.60, -7.20, 4.40), (-0.40, -0.80, 1.70), 28.0),
+    (380, (-4.20, -8.90, 4.20), (-0.10, -0.20, 1.35), 26.0),
+    (450, (-4.55, -9.30, 4.10), (-0.05, -0.10, 1.30), 26.0),    # wide 3/4: pergola, house, firs; snow ground in the logo zone
+]
+X64_SNOW_Z = 0.022                    # snow ground level (2 cm over the footings)
+
+
+def x64_snow_mat(name="x64_snow", sparkle=1.0):
+    m, T = new_mat(name); b = T.b
+    b.inputs["Base Color"].default_value = srgb(236, 240, 246) + (1,)
+    b.inputs["Roughness"].default_value = 0.52
+    try:
+        b.inputs["Subsurface Weight"].default_value = 0.35; b.inputs["Subsurface Radius"].default_value = (0.9, 1.0, 1.15); b.inputs["Subsurface Scale"].default_value = 0.012
+    except Exception:
+        pass
+    P = T.n("ShaderNodeNewGeometry").outputs["Position"]
+    n1 = T.noise(P, 18.0, 4.0, 0.6); n2 = T.noise(P, 220.0, 2.0, 0.5)
+    h = T.math("ADD", T.math("MULTIPLY", n1.outputs["Fac"], 0.7), T.math("MULTIPLY", n2.outputs["Fac"], 0.3))
+    bp = T.n("ShaderNodeBump"); bp.inputs["Distance"].default_value = 0.004; bp.inputs["Strength"].default_value = 0.35
+    T.l(h, bp.inputs["Height"]); T.l(bp.outputs[0], b.inputs["Normal"])
+    if sparkle:                                                        # sparse crystal glints: tiny facets with low roughness
+        vo = T.n("ShaderNodeTexVoronoi"); vo.inputs["Scale"].default_value = 900.0; T.l(P, vo.inputs["Vector"])
+        sp = T.maprange(vo.outputs["Distance"], 0.0, 0.06, 1.0, 0.0)
+        sel = T.math("GREATER_THAN", T.noise(P, 1400.0, 1.0, 0.5).outputs["Fac"], 0.66)
+        g = T.math("MULTIPLY", sp, sel)
+        T.l(T.mixf(T.math("MULTIPLY", g, sparkle), 0.52, 0.05), b.inputs["Roughness"])
+        b.inputs["Specular IOR Level"].default_value = 0.6
+    return m
+
+
+def x64_cap(name, x0, x1, y0, y1, z0, H, mat, axis="x", seed=0, ov=0.008, end_taper=(True, True)):
+    """Snow cap on a horizontal top face [x0,x1]x[y0,y1] at z0: rounded cross-section (superellipse), slight overhang,
+    height varies softly along the length, ends rounded. axis = the long direction."""
+    rr = np.random.default_rng(seed)
+    if axis == "x":
+        L0, L1, W0, W1 = x0, x1, y0, y1
+    else:
+        L0, L1, W0, W1 = y0, y1, x0, x1
+    W0 -= ov; W1 += ov; Wc = (W0 + W1) / 2; Wh = (W1 - W0) / 2
+    nL = max(8, int((L1 - L0) / 0.012)); nW = 18
+    s = np.linspace(0.0, 1.0, nL + 1); u = np.linspace(-1.0, 1.0, nW + 1)
+    # soft variation along the length (sum of sines with random phases), 0.75..1.15
+    var = 0.95 + sum(a * np.sin(2 * np.pi * (k * s * (L1 - L0) / 0.9 + rr.uniform(0, 1))) for k, a in ((1, 0.08), (3, 0.05), (7, 0.025)))
+    lat = 0.012 * np.sin(2 * np.pi * (s * (L1 - L0) / 0.55 + rr.uniform(0, 1)))      # the crest wanders a little across
+    tl = (L1 - L0)
+    taper = np.ones_like(s)
+    d0 = s * tl; d1 = (1 - s) * tl
+    if end_taper[0]: taper = np.minimum(taper, np.clip(d0 / 0.035, 0, 1) ** 0.5)
+    if end_taper[1]: taper = np.minimum(taper, np.clip(d1 / 0.035, 0, 1) ** 0.5)
+    V = []; F = []
+    for i, si in enumerate(s):
+        Lp = L0 + si * tl
+        for j, uj in enumerate(u):
+            uu = np.clip(uj - lat[i] / Wh, -1, 1)
+            prof = (1 - np.abs(uu) ** 2.6) ** (1 / 2.2)
+            hz = H * var[i] * taper[i] * prof
+            w = Wc + uj * Wh
+            V.append((Lp, w, z0 + max(hz, 0.0)) if axis == "x" else (w, Lp, z0 + max(hz, 0.0)))
+    nr = nW + 1
+    for i in range(nL):
+        for j in range(nW):
+            a = i * nr + j; q = [a, a + 1, a + nr + 1, a + nr]
+            F.append(q if axis == "x" else q[::-1])
+    base = len(V)                                                    # flat bottom (closed solid)
+    for i, si in enumerate(s):
+        Lp = L0 + si * tl
+        for w in (W0, W1):
+            V.append((Lp, w, z0 - 0.0005) if axis == "x" else (w, Lp, z0 - 0.0005))
+    me = bpy.data.meshes.new(name); me.from_pydata([tuple(map(float, v)) for v in V], [], F); me.update()
+    for p in me.polygons: p.use_smooth = True
+    me.materials.append(mat)
+    o = bpy.data.objects.new(name, me); FL.link(o, COL)
+    return o
+
+
+def x64_snowify(m, amt=0.9, lo=0.25, hi=0.75, scale=14.0, col=(232, 236, 242)):
+    """Snow on the upward faces of a material (normal.z mask x noise): firs, bark, fence, hedge."""
+    T = NT(m); b = T.b
+    bc = b.inputs["Base Color"]
+    src = bc.links[0].from_socket if bc.links else tuple(bc.default_value)
+    geo = T.n("ShaderNodeNewGeometry"); sp = T.n("ShaderNodeSeparateXYZ"); T.l(geo.outputs["Normal"], sp.inputs[0])
+    nz = T.noise(geo.outputs["Position"], scale, 3.0, 0.6)
+    fac = T.math("MULTIPLY", T.maprange(sp.outputs[2], lo, hi, 0.0, amt), T.maprange(nz.outputs["Fac"], 0.35, 0.6, 0.45, 1.0))
+    T.l(T.mix(fac, src, srgb(*col)), bc)
+    if not b.inputs["Roughness"].links:
+        T.l(T.mixf(fac, b.inputs["Roughness"].default_value, 0.55), b.inputs["Roughness"])
+    return m
+
+
+def x64_pergola_snow():
+    sm = x64_snow_mat("x64_snow_cap", sparkle=0.8)
+    zt = 2.597; L = FL.load_json("layout.json"); k = 0
+    for t in L["timber"]:
+        c = [v / 1000.0 for v in t["centre_mm"]]; sz = [v / 1000.0 for v in t["size_mm"]]
+        if t["kind"] == "post":
+            continue
+        x0, x1 = c[0] - sz[0] / 2, c[0] + sz[0] / 2; y0, y1 = c[1] - sz[1] / 2, c[1] + sz[1] / 2
+        if t["id"].startswith("BEAM_LONG"):
+            y0, y1 = -2.70, 2.70; H = 0.046; ax = "y"
+        elif t["id"].startswith("BEAM_END"):
+            x0, x1 = -1.45, 1.45; H = 0.046; ax = "x"
+        else:
+            x0, x1 = -1.653, 1.653; H = 0.034; ax = "x"
+        x64_cap(f"x64_cap_{t['id']}", x0, x1, y0, y1, zt, H, sm, axis=ax, seed=640 + k, ov=0.007, end_taper=(t["kind"] != "rafter", t["kind"] != "rafter")); k += 1
+    for sx in (-1, 1):                                               # Trojak 3D top plates (L: two arms 0.30 x 0.10 from the corner, z 2.600)
+        for sy in (-1, 1):
+            cx, cy = sx * 1.75, sy * 3.0
+            xa = sorted((cx, cx - sx * 0.30)); ya = sorted((cy, cy - sy * 0.10))
+            x64_cap(f"x64_capT_x{sx}{sy}", xa[0], xa[1], ya[0], ya[1], 2.600, 0.048, sm, axis="x", seed=700 + k, ov=0.006); k += 1
+            xb = sorted((cx, cx - sx * 0.10)); yb = sorted((cy - sy * 0.09, cy - sy * 0.30))
+            x64_cap(f"x64_capT_y{sx}{sy}", xb[0], xb[1], yb[0], yb[1], 2.600, 0.048, sm, axis="y", seed=720 + k, ov=0.006, end_taper=(sy > 0, sy < 0)); k += 1
+
+
+def x64_flakes(F):
+    """Falling snow at frame F: pure function of F (seeded), small octahedra stretched along the fall (fake 1/60 s blur)."""
+    fm, T = new_mat("x64_flake"); b = T.b
+    b.inputs["Base Color"].default_value = srgb(246, 248, 252) + (1,); b.inputs["Roughness"].default_value = 0.6
+    try:
+        b.inputs["Subsurface Weight"].default_value = 0.6; b.inputs["Subsurface Scale"].default_value = 0.002
+    except Exception:
+        pass
+    b.inputs["Alpha"].default_value = 0.85
+    rr = np.random.default_rng(6464)
+    doms = [((-7.0, 5.0), (-12.0, 6.0), (0.0, 6.5), 3400), ((-2.6, -1.0), (-4.2, -2.6), (2.2, 3.4), 260)]   # garden + the macro corner (dense)
+    V, Fc = [], []
+    t = F / 30.0
+    for (xa, ya, za, n) in doms:
+        x0 = rr.uniform(*xa, n); y0 = rr.uniform(*ya, n); z0 = rr.uniform(*za, n)
+        vz = rr.uniform(0.55, 0.95, n); ph = rr.uniform(0, 6.283, n); fr = rr.uniform(0.25, 0.6, n); am = rr.uniform(0.04, 0.14, n)
+        r = rr.uniform(0.0016, 0.0034, n)
+        H = za[1] - za[0]
+        z = za[0] + np.mod(z0 - za[0] - vz * t, H)
+        x = x0 + am * np.sin(ph + 2 * np.pi * fr * t) + 0.10 * t
+        y = y0 + am * np.cos(ph * 1.3 + 2 * np.pi * fr * 0.8 * t)
+        st = 1.0 + vz / 30.0 / 2 / r * 0.5                                # stretch along z ~ half the frame's travel
+        for i in range(n):
+            if z[i] < X64_SNOW_Z + 0.01: continue
+            base = len(V); rx = r[i]; rz = r[i] * min(st[i], 4.0)
+            V += [(x[i] + rx, y[i], z[i]), (x[i] - rx, y[i], z[i]), (x[i], y[i] + rx, z[i]), (x[i], y[i] - rx, z[i]), (x[i], y[i], z[i] + rz), (x[i], y[i], z[i] - rz)]
+            Fc += [(base + a, base + c, base + d) for (a, c, d) in ((0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5))]
+    me = bpy.data.meshes.new("x64_flakes"); me.from_pydata(V, [], Fc); me.update(); me.materials.append(fm)
+    o = bpy.data.objects.new("x64_flakes", me); FL.link(o, COL); o.visible_shadow = False
+    return o
+
+
+def shot_X64():
+    day_sun(5.2, 9.0, 205.0, sky_strength=0.12, col=(255, 206, 160), hdri=1.0, clamp=2.0)      # low warm sun from behind-left: rim on the snow caps
+    sg = x64_snow_mat("x64_snow_ground", sparkle=1.0)
+    rbox("x64_ground", (600, 600, 0.02), (0, 0, X64_SNOW_Z - 0.01), sg, bevel=0)
+    rr = np.random.default_rng(6401)
+    for k in range(26):                                              # soft drifts (flattened spheres) along hedges/house, away from the pergola
+        a_ = rr.uniform(0, 6.283); r_ = rr.uniform(6.5, 14.0)
+        FL.sphere(f"x64_drift{k}", 1.0, (r_ * math.cos(a_), r_ * math.sin(a_) + 2.0, X64_SNOW_Z - 0.55), sg, COL, seg=24, scale=(rr.uniform(1.2, 2.6), rr.uniform(0.8, 1.6), 0.6))
+    styled_pergola(0.47)
+    x16_footings()
+    x64_pergola_snow()
+    pine = bpy.data.materials.get("pine_x")
+    if pine: x64_snowify(pine, amt=0.85, lo=0.92, hi=0.99, scale=30.0)       # only true tops (screw heads, rafter ends) get a dusting
+    polish_house("x64_house", 0.6, 9.8, 0.0, W=11.0, D=8.6, H=5.6, pitch=40.0,
+                 openings=[(-3.6, 0.9, 1.4, 1.45), (3.7, 0.95, 1.0, 1.35), (-2.7, 3.35, 1.3, 1.4), (0.0, 3.35, 1.0, 1.4), (2.7, 3.35, 1.3, 1.4)],
+                 door=(0.2, 0.02, 2.6, 2.3), furnish=True, tint=(236, 232, 224), lit=0.9, downpipes=(5.2,), plinth_z=-0.16)
+    snow_roof = x64_snow_mat("x64_snow_roof", sparkle=0.6)
+    for o in bpy.data.objects:
+        if o.name.startswith("x64_house_roof") and o.type == "MESH":
+            o.data.materials.clear(); o.data.materials.append(snow_roof)
+    x62_frost_sprigs()
+    coll = sprig_lib(); x64_snowify(coll.objects[0].data.materials[0], amt=0.95, lo=0.15, hi=0.6, scale=40.0)
+    sprig_hedge("x64_hedge_l", (-8.0, -14.0), (-8.0, 5.2), height=2.0, depth=0.9, density=110, seed=6411)
+    sprig_hedge("x64_hedge_r", (8.4, -14.0), (8.4, 5.2), height=2.0, depth=0.9, density=110, seed=6412)
+    plank_fence("x64_fence_b", (-8.0, 15.2), (9.0, 15.2), h=1.5, seed=64)
+    for o in bpy.data.objects:
+        if o.name.startswith("x64_fence") and o.type == "MESH":
+            for ms in o.material_slots:
+                if ms.material and not ms.material.name.endswith("_x64s"):
+                    m2 = ms.material.copy(); m2.name = ms.material.name + "_x64s"; x64_snowify(m2, 0.95, 0.6, 0.9); ms.material = m2
+    try:
+        tr = import_ph_model("island_tree_02", loc=(0, 0, -150))
+        bare = x02_bare_trees(tr, [(-11.5, 6.0, 1.3, 0.4), (11.8, 8.0, 1.4, 2.2), (-13.0, -6.0, 1.2, 4.1), (13.5, -4.0, 1.3, 1.0), (-4.0, 20.0, 1.7, 3.1), (6.0, 21.0, 1.8, 0.8),
+                                    (-16.0, 16.0, 1.9, 5.0), (17.0, 18.0, 2.0, 2.7)])
+        done = set()
+        for r_ in bare:
+            for c in r_.children_recursive:
+                if c.type == "MESH":
+                    for ms in c.material_slots:
+                        if ms.material and ms.material.name not in done:
+                            x64_snowify(ms.material, 0.8, 0.3, 0.8, 22.0); done.add(ms.material.name)
+        fir = import_ph_model("fir_sapling_medium", loc=(0, 0, -200))
+        for c in fir.children_recursive:
+            if c.type == "MESH":
+                for ms in c.material_slots:
+                    if ms.material and ms.material.name not in done:
+                        x64_snowify(ms.material, 0.95, 0.1, 0.55, 26.0); done.add(ms.material.name)
+        for k, (x, y, sc) in enumerate(((-6.6, 7.5, 1.0), (7.4, 6.8, 1.1), (-10.5, 13.0, 1.2), (10.0, 13.5, 1.15), (-12.0, -1.0, 1.05), (12.5, 1.5, 1.1),
+                                        (-3.0, 24.0, 1.3), (4.0, 26.0, 1.35), (-20.0, 8.0, 1.2), (20.0, 10.0, 1.25))):
+            instance(fir, (x, y, X64_SNOW_Z - 0.05), rot=(0, 0, 1.7 * k), scale=sc)
+    except Exception as e:
+        print("WARN trees X64", e)
+    neighbourhood(fences=[], trees=[], houses=[(-22.0, 12.0, -90.0), (23.0, 8.0, 90.0)])
+    for o in bpy.data.objects:
+        if "roof" in o.name and o.type == "MESH" and not o.name.startswith("x64_"):
+            o.data.materials.clear(); o.data.materials.append(snow_roof)
+    for k, (y, d) in enumerate(((30.0, 0.35), (46.0, 0.6))):
+        x62_haze(f"x64_haze{k}", y, 160.0, 18.0, -0.2, d, col=(222, 228, 238), strength=1.0)
+    gf = area("x64_fill", (-3.0, -10.0, 4.0), (0.0, 0.0, 1.5), 40, 5.0, srgb(214, 226, 248)); gf.visible_glossy = False     # blue sky fill (shadows on snow go blue)
+    tk = area("x64_troj_key", (-2.30, -3.95, 2.70), (-1.70, -3.02, 2.52), 6, 0.6, srgb(255, 244, 230))           # logo face: mirror rule for f1-120
+    rc = bpy.data.collections.new("x64_key_receivers")
+    for c in bpy.data.objects["INST_TROJAK_C1"].children_recursive:
+        if c.type == "MESH": rc.objects.link(c)
+    tk.light_linking.receiver_collection = rc
+    pcm = powder_coat_macro()
+    for c in bpy.data.objects["INST_TROJAK_C1"].children_recursive:
+        if c.type == "MESH":
+            for ms in c.material_slots: ms.material = pcm
+    x64_flakes(A.start)
+    S.frame_start, S.frame_end = 1, X64_END
+    baked_camera(smooth_path(hermite_path(X64_WP, X64_END), 6.0), fstop=3.2)
+    cam = S.camera
+    for f, fs in ((1, 2.8), (120, 3.2), (200, 5.6), (290, 7.0), (450, 7.0)):
+        cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
+    S.render.use_motion_blur = False
+
+
+XSHOTS["X64"] = shot_X64; XEXPO["X64"] = -0.35; XBAKED.add("X64")
+XCYC["X64"] = dict(transparent_max_bounces=8)
