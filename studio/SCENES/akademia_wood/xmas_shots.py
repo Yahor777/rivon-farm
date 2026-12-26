@@ -3128,11 +3128,14 @@ def x64_pergola_snow():
     top = np.zeros((nx, ny), bool); base = np.full((nx, ny), 2.597); Hm = np.zeros((nx, ny))
     def rect(x0, x1, y0, y1):
         return (XX >= x0) & (XX <= x1) & (YY >= y0) & (YY <= y1)
+    RECTS = []                                                             # QA r1 P0: exact outline from the union of the top-face rectangles
+    PLATES = []
     for t in L["timber"]:
         if t["kind"] == "post": continue
         cc = [v / 1000.0 for v in t["centre_mm"]]; sz = [v / 1000.0 for v in t["size_mm"]]
         r = rect(cc[0] - sz[0] / 2, cc[0] + sz[0] / 2, cc[1] - sz[1] / 2, cc[1] + sz[1] / 2)
         top |= r; Hm[r] = np.maximum(Hm[r], 0.034 if t["kind"] == "rafter" else 0.046)
+        RECTS.append((cc[0] - sz[0] / 2, cc[0] + sz[0] / 2, cc[1] - sz[1] / 2, cc[1] + sz[1] / 2))
     for sx in (-1, 1):
         for sy in (-1, 1):
             cx, cy = sx * 1.75, sy * 3.0
@@ -3140,16 +3143,28 @@ def x64_pergola_snow():
                 x_a, x_b = cx - sx * (0.003 if ax < 0.2 else 0.0), cx - sx * (0.097 if ax < 0.2 else ax)
                 y_a, y_b = cy - sy * (0.003 if ay < 0.2 else 0.0), cy - sy * (0.097 if ay < 0.2 else ay)
                 r = rect(min(x_a, x_b), max(x_a, x_b), min(y_a, y_b), max(y_a, y_b))
-                top |= r; base[r] = 2.600; Hm[r] = 0.048
+                top |= r; base[r] = 2.600; Hm[r] = 0.0445                 # r2: ~same total height as the beam cap (no crease at the plate end)
+                RECTS.append((max(min(x_a, x_b), -1.747), min(max(x_a, x_b), 1.747), max(min(y_a, y_b), -2.997), min(max(y_a, y_b), 2.997)))   # r3: clamp to the timber union (y +-3.000 made a 3 mm jog = crease)
+                PLATES.append(RECTS[-1])
     def dil(m):
         o = m.copy(); o[1:] |= m[:-1]; o[:-1] |= m[1:]; o[:, 1:] |= m[:, :-1]; o[:, :-1] |= m[:, 1:]; return o
     def ero(m):
         o = m.copy(); o[1:] &= m[:-1]; o[:-1] &= m[1:]; o[:, 1:] &= m[:, :-1]; o[:, :-1] &= m[:, 1:]; o[0] = o[-1] = False; o[:, 0] = o[:, -1] = False; return o
     def dil8(m):
         o = dil(m); o[1:, 1:] |= m[:-1, :-1]; o[:-1, :-1] |= m[1:, 1:]; o[1:, :-1] |= m[:-1, 1:]; o[:-1, 1:] |= m[1:, :-1]; return o
-    top = dil8(ero(top))                                                   # opening: no 1-cell steps where the Trojak plate is 3 mm wider than the beam
-    snow = top.copy()
-    for _ in range(2): snow = dil8(snow)                                  # ~7-10 mm overhang (8-neighbour: no notch at the corners)
+    RA = np.array(RECTS)
+    def sdf(px, py, rr_=0.006):                                            # signed distance to the union of (slightly rounded) rectangles (min of box SDFs)
+        out_ = np.full(px.shape, 1e9)
+        for (a0, a1, b0, b1) in RA:
+            rho = min(rr_, (a1 - a0) / 2 - 0.003, (b1 - b0) / 2 - 0.003)          # r3: outline rho 6 mm (steel corner stays covered), profile rho 18 mm (no mitre crease)
+            qx = np.abs(px - (a0 + a1) / 2) - ((a1 - a0) / 2 - rho); qy = np.abs(py - (b0 + b1) / 2) - ((b1 - b0) / 2 - rho)
+            dd = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - rho
+            out_ = np.minimum(out_, dd)
+        return out_
+    OV = 0.008                                                             # overhang past the arris (exact offset curve, round at convex corners)
+    SD = sdf(XX, YY)
+    top = SD <= 0.0
+    snow = SD < OV + 0.5 * c                                               # one cell band; its outer vertices are projected onto SD = OV below
     over = snow & ~top
     Hd = Hm.copy()                                                         # height reference spread into the overhang
     for _ in range(3):
@@ -3163,11 +3178,17 @@ def x64_pergola_snow():
             sl_hi = [slice(None)] * 2; sl_lo = [slice(None)] * 2; sl_hi[ax] = slice(2 * r + 1, None); sl_lo[ax] = slice(0, -2 * r - 1)
             a_ = ca[tuple(sl_hi)] - ca[tuple(sl_lo)]; w = cw[tuple(sl_hi)] - cw[tuple(sl_lo)]
         return np.where(w > 0, a_ / np.maximum(w, 1e-9), f)
-    base = nblur(base, snow); Hd = nblur(Hd, snow)
-    d = np.zeros((nx, ny)); m = snow.copy()
-    for k in range(1, 9):                                                  # chamfer distance to the snow edge, in cells (cap at 8 = 40 mm)
-        m = ero(m); d += m
-    d = nblur(d, snow, 2)                                                  # no crease at concave corners of the outline
+    base = nblur(base, snow, 18); Hd = nblur(Hd, snow, 18)               # r2: 3 mm plate step spread over ~180 mm (r=6 left a visible crease)
+    PX, PY = XX.copy(), YY.copy()                                          # outline vertices -> exactly onto the offset curve SD = OV (no grid steps)
+    band = snow & (SD > OV - 0.5 * c)
+    for _ in range(3):
+        bx, by = PX[band], PY[band]; e_ = 1e-4
+        gx = (sdf(bx + e_, by) - sdf(bx - e_, by)) / (2 * e_); gy = (sdf(bx, by + e_) - sdf(bx, by - e_)) / (2 * e_)
+        gn = np.maximum(np.hypot(gx, gy), 1e-6); dv = sdf(bx, by) - OV
+        PX[band] = bx - dv * gx / gn ** 2; PY[band] = by - dv * gy / gn ** 2
+    SDp = sdf(PX, PY)
+    d = np.clip((OV - sdf(PX, PY, 0.018)) / c, 0, 8)                       # analytic depth from a rounder outline, in cells (soft corners)
+    d = np.where(band, 0.0, d)
     R = 4.5                                                                # rounding radius in cells (~22 mm)
     u = np.clip(d / R, 0, 1); prof = np.sqrt(1 - (1 - u) ** 2)
     rr = np.random.default_rng(6404)
@@ -3179,21 +3200,94 @@ def x64_pergola_snow():
         return acc / tot
     var = 1.0 + 0.10 * fbm(2.2) + 0.05 * fbm(9.0)
     Z = base + Hd * prof * var + 0.0004 * fbm(110.0, 2)
-    Z = np.where(over, Z - 0.004 * (1 - u), Z)                              # the overhang droops over the arris
+    Z = Z - 0.005 * np.clip(SDp / OV, 0, 1)                                 # the overhang droops over the arris (smooth, by the exact distance)
+    inpl = np.zeros_like(SDp, bool)                                        # r2: the thin edge must stay above the steel (plate top 2.600 + 3 mm sleeve walls)
+    for (a0, a1, b0, b1) in PLATES:
+        inpl |= (PX > a0 - 0.0045) & (PX < a1 + 0.0045) & (PY > b0 - 0.0045) & (PY < b1 + 0.0045)
+    TB = np.where(inpl, 2.600, 2.597)
+    s_ = np.clip((SDp - 0.003) / 0.005, 0, 1); s_ = s_ * s_ * (3 - 2 * s_)
+    Z = np.maximum(Z, TB + 0.0025 - 0.008 * s_)
     Z = np.where(snow, Z, base - 0.002)
     idx = -np.ones((nx, ny), int); vid = np.argwhere(snow); idx[snow] = np.arange(len(vid))
-    V = np.stack([XX[snow], YY[snow], Z[snow]], 1)
-    q = snow[:-1, :-1] & snow[1:, :-1] & snow[1:, 1:] & snow[:-1, 1:]
+    V = np.stack([PX[snow], PY[snow], Z[snow]], 1)
+    A_, B_, C_, D_ = snow[:-1, :-1], snow[1:, :-1], snow[1:, 1:], snow[:-1, 1:]
+    q = A_ & B_ & C_ & D_
     ii, jj = np.nonzero(q)
     F = np.stack([idx[ii, jj], idx[ii + 1, jj], idx[ii + 1, jj + 1], idx[ii, jj + 1]], 1)
+    cnt = A_.astype(int) + B_ + C_ + D_                                    # r3: staircase cells with 3 corners -> triangles (no holes after projecting the outline)
+    TR = []
+    for k_miss in range(4):
+        m_ = [A_, B_, C_, D_]; sel = (cnt == 3) & ~m_[k_miss]
+        ti, tj = np.nonzero(sel); cs = [(ti, tj), (ti + 1, tj), (ti + 1, tj + 1), (ti, tj + 1)]
+        TR.append(np.stack([idx[a, b] for k, (a, b) in enumerate(cs) if k != k_miss], 1))
+    TR = np.concatenate(TR, 0)
     me = bpy.data.meshes.new("x64_snow_top")
     me.vertices.add(len(V)); me.vertices.foreach_set("co", V.astype(np.float32).ravel())
-    me.loops.add(len(F) * 4); me.loops.foreach_set("vertex_index", F.astype(np.int32).ravel())
-    me.polygons.add(len(F)); me.polygons.foreach_set("loop_start", (np.arange(len(F)) * 4).astype(np.int32)); me.polygons.foreach_set("loop_total", np.full(len(F), 4, np.int32))
+    loops = np.concatenate([F.ravel(), TR.ravel()]).astype(np.int32); tot = np.concatenate([np.full(len(F), 4), np.full(len(TR), 3)]).astype(np.int32)
+    me.loops.add(len(loops)); me.loops.foreach_set("vertex_index", loops)
+    me.polygons.add(len(tot)); me.polygons.foreach_set("loop_start", np.concatenate([[0], np.cumsum(tot)[:-1]]).astype(np.int32)); me.polygons.foreach_set("loop_total", tot)
     me.update(); me.validate()
+    F = tot
     me.polygons.foreach_set("use_smooth", np.ones(len(F), bool)); me.materials.append(sm)
     o = bpy.data.objects.new("x64_snow_top", me); FL.link(o, COL)
     print("X64 snow top: verts", len(V), "faces", len(F))
+    return o
+
+
+def x64_ground_hf(mat):
+    """QA r1 P1-1: real snow relief instead of a flat plane - a 4 cm heightfield (x -9..9, y -14..15.5): soft undulation,
+    drifts against the hedge / back fence / house wall / shrubs, thinner snow under the pergola (shelter of the beams)
+    and a softened line of footprints from the terrace door to the pergola. Edges fall to X64_SNOW_Z (outer plane)."""
+    c = 0.04; X0, X1, Y0, Y1 = -9.0, 9.0, -14.0, 15.5
+    nx, ny = int(round((X1 - X0) / c)) + 1, int(round((Y1 - Y0) / c)) + 1
+    xs = X0 + c * np.arange(nx); ys = Y0 + c * np.arange(ny)
+    XX, YY = np.meshgrid(xs, ys, indexing="ij")
+    rr = np.random.default_rng(6420)
+    def fbm(scale, oct_=3):
+        acc = np.zeros_like(XX); amp = 1.0; tot = 0
+        for o_ in range(oct_):
+            kx, ky = rr.uniform(0.6, 1.4, 2) * scale * 2 ** o_; ph = rr.uniform(0, 6.28, 2); a_ = rr.uniform(0, 3.14)
+            u_ = XX * math.cos(a_) + YY * math.sin(a_); v_ = -XX * math.sin(a_) + YY * math.cos(a_)
+            acc += amp * np.sin(u_ * kx + ph[0]) * np.cos(v_ * ky + ph[1]); tot += amp; amp *= 0.5
+        return acc / tot
+    sm = lambda e0, e1, v: np.clip((v - e0) / (e1 - e0), 0, 1) ** 2 * (3 - 2 * np.clip((v - e0) / (e1 - e0), 0, 1))
+    h = 0.050 + 0.025 * fbm(0.35) + 0.028 * fbm(0.9) + 0.022 * np.abs(fbm(2.2, 2)) + 0.004 * fbm(6.0, 2)   # r3: 1-12 cm, wind ripples 0.5-1.5 m that the 12 deg sun rakes
+    h = np.maximum(h, 0.012)
+    h += 0.20 * np.exp(-np.maximum(XX + 8.0, 0) / 0.55) * (0.8 + 0.3 * fbm(0.9))       # drift along the left hedge
+    h += 0.16 * np.exp(-np.maximum(15.2 - YY, 0) / 0.50) * (0.8 + 0.3 * fbm(0.8))      # back fence
+    h += 0.07 * np.exp(-np.abs(YY - 5.55) / 0.30) * sm(-5.6, -4.6, XX) * sm(6.6, 5.6, XX)   # drip line under the eaves
+    for (x, y, r) in ((2.9, 3.6, 0.5), (-3.1, 4.2, 0.55), (-4.4, -1.2, 0.6), (4.6, -2.8, 0.5), (-2.6, -5.6, 0.45), (3.4, 6.4, 0.6)):
+        dd = np.hypot(XX - x, YY - y); h += 0.09 * np.exp(-((dd - r * 0.9) / 0.22) ** 2)
+    pin = sm(2.35, 1.75, np.abs(XX)) * sm(3.65, 3.05, np.abs(YY))                    # under the pergola: thinner, beam shelter lines
+    h = h * (1 - 0.55 * pin)
+    for yb in (-2.95, 2.95):
+        h -= 0.010 * pin * np.exp(-((YY - yb) / 0.12) ** 2)
+    for (px, py) in ((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95)):     # nothing new buries the Stopa: flat to the base level near each post
+        dd = np.maximum(np.abs(XX - px), np.abs(YY - py)); h *= sm(0.26, 0.55, dd)
+    fp = np.zeros_like(XX)                                                             # footprints door -> pergola, softened by fresh snow
+    pts = [(0.25 - 1.3 * t + 0.35 * math.sin(t * 5.0), 5.30 - t * 13.8) for t in np.linspace(0, 1, 22)]   # r3: door -> under the pergola -> out into the wide-shot foreground
+    pts2 = [(-6.2 + 4.0 * t + 0.5 * math.sin(t * 2.6), -10.8 + 7.2 * t) for t in np.linspace(0, 1, 13)]   # second trail across the wide-shot foreground to C1
+    for i, (x, y) in enumerate(pts + pts2):
+        if i == len(pts): continue
+        P_ = pts + pts2; nxt = P_[min(i + 1, len(P_) - 1)]; prv = P_[max(i - 1, 0)]
+        tx, ty = nxt[0] - prv[0], nxt[1] - prv[1]; tl = math.hypot(tx, ty) or 1.0; tx, ty = tx / tl, ty / tl
+        sd = 0.11 * (1 if i % 2 else -1); cx, cy = x - ty * sd, y + tx * sd
+        u_ = (XX - cx) * tx + (YY - cy) * ty; v_ = -(XX - cx) * ty + (YY - cy) * tx
+        fp = np.maximum(fp, np.exp(-(u_ / 0.13) ** 4 - (v_ / 0.055) ** 4))
+    fp *= (1 - 0.4 * pin)
+    h = h - 0.042 * fp                                                     # prints ~5 cm deep (fresh snow softened their walls)
+    edge = sm(0.0, 1.2, np.minimum(np.minimum(XX - X0, X1 - XX), np.minimum(YY - Y0, Y1 - YY)))
+    Z = X64_SNOW_Z - 0.031 + (h + 0.031) * edge                            # border meets the outer plane (top at SNOW_Z - 0.031)
+    V = np.stack([XX.ravel(), YY.ravel(), Z.ravel()], 1)
+    ii, jj = np.meshgrid(np.arange(nx - 1), np.arange(ny - 1), indexing="ij"); ii = ii.ravel(); jj = jj.ravel()
+    idx = lambda i, j: i * ny + j
+    F = np.stack([idx(ii, jj), idx(ii + 1, jj), idx(ii + 1, jj + 1), idx(ii, jj + 1)], 1)
+    me = bpy.data.meshes.new("x64_ground_hf")
+    me.vertices.add(len(V)); me.vertices.foreach_set("co", V.astype(np.float32).ravel())
+    me.loops.add(len(F) * 4); me.loops.foreach_set("vertex_index", F.astype(np.int32).ravel())
+    me.polygons.add(len(F)); me.polygons.foreach_set("loop_start", (np.arange(len(F)) * 4).astype(np.int32)); me.polygons.foreach_set("loop_total", np.full(len(F), 4, np.int32))
+    me.update(); me.validate(); me.polygons.foreach_set("use_smooth", np.ones(len(F), bool)); me.materials.append(mat)
+    o = bpy.data.objects.new("x64_ground_hf", me); FL.link(o, COL)
     return o
 
 
@@ -3208,7 +3302,14 @@ def x64_flakes(F):
     b.inputs["Alpha"].default_value = 0.85
     b.inputs["Emission Color"].default_value = srgb(246, 248, 252) + (1,); b.inputs["Emission Strength"].default_value = 0.9   # QA r1 P1: flakes read dark grey ("ash") against the bright facade
     rr = np.random.default_rng(6464)
-    doms = [((-7.0, 5.0), (-12.0, 6.0), (0.0, 6.5), 3400), ((-2.6, -1.0), (-4.2, -2.6), (2.2, 3.4), 650)]   # garden + the macro corner (dense)
+    doms = [((-7.0, 5.0), (-12.0, 6.0), (0.0, 6.5), 4600), ((-2.6, -1.0), (-4.2, -2.6), (2.2, 3.4), 650),   # garden + the macro corner (dense)
+            ((-3.2, 3.0), (-6.8, -2.0), (0.3, 5.2), 2600)]                                                    # QA r1 P1-3: 2-4 m in front of the wide-shot camera
+    cl = smooth_path(hermite_path(X64_WP, X64_END), 6.0)[min(max(F, 1), X64_END) - 1][0]                 # camera at this frame: no flake closer than 0.30 m
+    tops = []
+    for t in FL.load_json("layout.json")["timber"]:
+        if t["kind"] == "post": continue
+        cc = [v / 1000.0 for v in t["centre_mm"]]; sz = [v / 1000.0 for v in t["size_mm"]]
+        tops.append((cc[0] - sz[0] / 2 - 0.01, cc[0] + sz[0] / 2 + 0.01, cc[1] - sz[1] / 2 - 0.01, cc[1] + sz[1] / 2 + 0.01))
     V, Fc = [], []
     t = F / 30.0
     for (xa, ya, za, n) in doms:
@@ -3222,7 +3323,9 @@ def x64_flakes(F):
         st = 1.0 + vz / 30.0 / 2 / r * 0.5                                # stretch along z ~ half the frame's travel
         nrm = rr.normal(0, 1, (n, 3)); nrm[:, 2] += 1.2; nrm /= np.linalg.norm(nrm, axis=1)[:, None]       # flat plates, tumbling
         for i in range(n):
-            if z[i] < X64_SNOW_Z + 0.01: continue
+            if z[i] < X64_SNOW_Z + 0.06: continue
+            if (x[i] - cl.x) ** 2 + (y[i] - cl.y) ** 2 + (z[i] - cl.z) ** 2 < (0.09 if F < 200 else 0.64): continue   # macro keeps near bokeh; wide shot: none closer than 0.8 m
+            if z[i] < 2.66 and any(a0 < x[i] < a1 and b0 < y[i] < b1 for (a0, a1, b0, b1) in tops): continue   # no flake falling through a beam
             nv = nrm[i]; e1 = np.cross(nv, [0.3, 0.7, 0.1]); e1 /= np.linalg.norm(e1); e2 = np.cross(nv, e1)
             base = len(V); V.append((x[i], y[i], z[i]))
             for kk in range(7):
@@ -3237,17 +3340,15 @@ def x64_flakes(F):
 def shot_X64():
     day_sun(5.4, 12.0, 330.0, sky_strength=0.12, col=(255, 208, 164), hdri=1.0, clamp=2.0)     # low warm sun from the right/front (+x,-y): snow caps rim-lit, long blue shadows toward camera-left
     sg = x64_snow_mat("x64_snow_ground", sparkle=1.0)
-    rbox("x64_ground", (600, 600, 0.02), (0, 0, X64_SNOW_Z - 0.01), sg, bevel=0)
+    rbox("x64_ground", (600, 600, 0.02), (0, 0, X64_SNOW_Z - 0.041), sg, bevel=0)
+    x64_ground_hf(sg)
     rr = np.random.default_rng(6401)
     for k, (x, y, r) in enumerate(((2.9, 3.6, 0.5), (-3.1, 4.2, 0.55), (-4.4, -1.2, 0.6), (4.6, -2.8, 0.5), (-2.6, -5.6, 0.45), (3.4, 6.4, 0.6))):
         sprig_ball(f"x64_shrub_{k}", (x, y, X64_SNOW_Z), r, density=160, flowers=None, seed=6430 + k)     # snowy shrubs (shared sprig material is snowified below)
-    bm_ = wood("x64_bench", PINE, seed=0.31, rough_side=0.6, checks=True, end_dust=False)
-    beam("x64_bench_top", 1.7, (0.55, 0.8, 0.45), bm_, rot=(math.radians(90), 0, 0), w=0.38, h=0.07, r=0.006)
-    for sy in (-1, 1): beam(f"x64_bench_leg{sy}", 0.42, (0.55, 0.8 + sy * 0.6, 0.21), bm_, rot=(0, 0, 0), w=0.30, h=0.08, r=0.005)
+    # QA r1 P1-2: bench removed (read as cheap 3D, snow «pillow»)
     styled_pergola(0.47)
     x16_footings()
     x64_pergola_snow()
-    x64_cap("x64_cap_bench", 0.36, 0.74, 0.0, 1.6, 0.485, 0.05, bpy.data.materials["x64_snow_cap"], axis="y", seed=6499, ov=0.006)
     pine = bpy.data.materials.get("pine_x")
     if pine: x64_snowify(pine, amt=0.85, lo=0.92, hi=0.99, scale=30.0)       # only true tops (screw heads, rafter ends) get a dusting
     polish_house("x64_house", 0.6, 9.8, 0.0, W=11.0, D=8.6, H=5.6, pitch=40.0,
@@ -3269,7 +3370,7 @@ def shot_X64():
     try:
         tr = import_ph_model("island_tree_02", loc=(0, 0, -150))
         bare = x02_bare_trees(tr, [(-11.0, -9.0, 1.5, 2.0), (-13.5, -3.0, 1.6, 4.4), (-10.0, -15.0, 1.4, 0.9),      # left of the set: long blue branch shadows over the foreground snow
-                                    (-11.5, 6.0, 1.3, 0.4), (11.8, 8.0, 1.4, 2.2), (-13.0, -6.0, 1.2, 4.1), (-4.0, 20.0, 1.7, 3.1), (6.0, 21.0, 1.8, 0.8),
+                                    (-11.5, 6.0, 1.3, 0.4), (11.8, 8.0, 1.4, 2.2), (-13.0, -6.0, 1.2, 4.1),      # QA r1 P2-4: no bare crowns over the ridge
                                     (-16.0, 16.0, 1.9, 5.0), (17.0, 18.0, 2.0, 2.7)])
         done = set()
         for r_ in bare:
@@ -3340,12 +3441,14 @@ XCYC["X64"] = dict(transparent_max_bounces=8)
 X20_END = 480
 X20_FENCE = 3.60                      # plot half-width (fences)
 X20_TERR = (-2.55, 2.55, -3.75, 4.00)
-X20_WP = [
+X20_WP = [                                                    # r2 (preview X20p): Mocowanie belek 2 must read during «a krokwie Mocowanie belek 2» (f194-246)
     (1,   (0.40, -15.5, 4.60), (0.00, -3.0, 1.30), 24.0),     # hook: high over the back of the plot, already gliding toward the house
-    (90,  (0.20, -10.5, 3.80), (-0.40, -2.6, 1.70), 24.0),
-    (190, (-2.55, -4.65, 2.75), (-1.68, -2.98, 2.48), 36.0),  # down to corner C1
-    (270, (-2.05, -4.40, 2.35), (-1.45, -2.60, 2.52), 40.0),  #   arc toward the logo face; Mocowanie belek 2 of rafters 0-1 in frame
-    (360, (-0.95, -2.10, 1.75), (0.30, 0.20, 1.05), 28.0),    # under the pergola
+    (80,  (0.00, -10.0, 3.60), (-0.60, -2.8, 1.90), 26.0),
+    (150, (-2.50, -4.70, 2.70), (-1.70, -2.98, 2.50), 36.0),  # corner C1, Trojak 3D logo face («Belki trzyma Trojak 3D,» f136-186)
+    (185, (-2.15, -4.35, 2.45), (-1.62, -2.90, 2.52), 40.0),
+    (235, (-0.95, -3.75, 2.18), (-1.66, -2.40, 2.50), 34.0),  # under the end beam: inner face of the long beam, rafters 0-2 in Mocowanie belek 2 (proj: M0 519/889, M1 733/986)
+    (275, (-0.70, -3.20, 2.05), (-1.66, -1.92, 2.50), 32.0),
+    (370, (-0.95, -2.10, 1.75), (0.30, 0.20, 1.05), 28.0),    # under the pergola
     (480, (-1.15, -1.70, 1.70), (0.35, 0.70, 0.95), 26.0),    #   soft stop on the table for two (logo zone = slabs)
 ]
 
@@ -3399,7 +3502,8 @@ def shot_X20():
         plank_fence(f"x20_fence{sx}", (sx * F_, 4.0), (sx * F_, -17.0), h=1.85, seed=20 + sx)
     sprig_hedge("x20_hedge_back", (-F_, -17.4), (F_, -17.4), height=2.2, depth=0.9, density=110, seed=2001)
     T_ = X20_TERR
-    lawn_blades_v(-F_ + 0.1, F_ - 0.1, -17.0, -3.8, 3600.0, 2011, T_)
+    lawn_blades_v(-F_ + 0.1, F_ - 0.1, -17.0, -9.5, 4600.0, 2011, T_, daisies=0.5, tall=1.15)   # hook seen from 4 m: denser, taller, daisies (no carpet)
+    lawn_blades_v(-F_ + 0.1, F_ - 0.1, -9.5, -3.8, 3800.0, 2014, T_, daisies=0.3)
     lawn_blades_v(-F_ + 0.1, -2.6, -3.8, 4.0, 2600.0, 2012, T_)
     lawn_blades_v(2.6, F_ - 0.1, -3.8, 4.0, 2600.0, 2013, T_)
     for k, (x, y, r) in enumerate(((-3.0, -7.0, 0.55), (3.0, -11.5, 0.6), (-2.9, -14.5, 0.7), (2.9, -5.2, 0.45))):
@@ -3421,7 +3525,7 @@ def shot_X20():
     S.frame_start, S.frame_end = 1, X20_END
     baked_camera(smooth_path(hermite_path(X20_WP, X20_END), 6.0), fstop=5.6)
     cam = S.camera
-    for f, fs in ((1, 8.0), (150, 5.6), (230, 4.0), (300, 4.0), (380, 5.6), (480, 5.6)):
+    for f, fs in ((1, 8.0), (140, 5.6), (230, 5.6), (300, 5.6), (380, 5.6), (480, 5.6)):     # r2: f/5.6 inside (rafters 1.5-2.4 m apart in depth)
         cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
     S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.35
 
