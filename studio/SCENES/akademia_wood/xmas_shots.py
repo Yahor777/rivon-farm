@@ -3459,7 +3459,7 @@ X20_WP = [                                                    # r3 after pre-fin
 def x20_furniture():
     pal = dict(early=srgb(170, 132, 92), late=srgb(136, 100, 66), knot=srgb(104, 72, 48), end_early=srgb(170, 132, 92), end_late=srgb(136, 100, 66), heart=srgb(255, 255, 255))
     oak = wood("x20_oak", pal, seed=0.63, rough_side=0.6, heart_r=0.0, checks=False, end_dust=False)
-    cx, cy, h = 0.55, 1.35, 0.75                                        # bistro table 0.8 x 0.8 under the pergola (pre-final r1 P0-1: deeper, logo zone = slabs)
+    cx, cy, h = 0.55, 1.55, 0.75                                        # bistro table 0.8 x 0.8 under the pergola (pre-final r1 P0-1: deeper, logo zone = slabs)
     for i in range(4):
         beam(f"x20_top{i}", 0.80, (cx - 0.30 + 0.20 * i, cy, h - 0.02), oak, rot=(math.radians(90), 0, 0), w=0.196, h=0.04, r=0.003)
     for sx in (-1, 1):
