@@ -2776,19 +2776,26 @@ def x63_wet_mat(m):
     wetness/gloss values (Value nodes 'wet_end', 'wet_side', 'gl_end', 'gl_side', keyed per frame)."""
     T = NT(m); b = T.b
     vals = {}
-    for k in ("wet_end", "wet_side", "gl_end", "gl_side"):
+    for k in ("wet_end", "wet_side", "gl_end", "gl_side", "wline"):
         v = T.n("ShaderNodeValue"); v.name = v.label = k; v.outputs[0].default_value = 0.0; vals[k] = v
     geo = T.n("ShaderNodeNewGeometry"); sn = T.n("ShaderNodeSeparateXYZ"); T.l(geo.outputs["Normal"], sn.inputs[0])
     isend = T.math("MINIMUM", T.math("MAXIMUM", T.maprange(T.math("ABSOLUTE", sn.outputs[0]), 0.6, 0.9, 0.0, 1.0), 0.0), 1.0)       # hero beam lies along world X: end faces = |N.x|
     wet = T.math("ADD", T.math("MULTIPLY", isend, vals["wet_end"].outputs[0]), T.math("MULTIPLY", T.math("SUBTRACT", 1.0, isend), vals["wet_side"].outputs[0]))
+    pz0 = T.n("ShaderNodeSeparateXYZ"); T.l(T.n("ShaderNodeNewGeometry").outputs["Position"], pz0.inputs[0])
+    oz0 = T.n("ShaderNodeSeparateXYZ"); T.l(T.n("ShaderNodeObjectInfo").outputs["Location"], oz0.inputs[0])
+    hloc = T.math("SUBTRACT", pz0.outputs[2], oz0.outputs[2])                                 # height above the beam axis
+    wmask = T.maprange(T.math("SUBTRACT", vals["wline"].outputs[0], hloc), -0.002, 0.004, 0.0, 1.0)   # QA r1 P0-1: wet only below the deepest waterline so far
+    wet = T.math("MULTIPLY", wet, wmask)
+    below = T.math("LESS_THAN", pz0.outputs[2], X63_SURF)
     gl = T.math("ADD", T.math("MULTIPLY", isend, vals["gl_end"].outputs[0]), T.math("MULTIPLY", T.math("SUBTRACT", 1.0, isend), vals["gl_side"].outputs[0]))
     bc = b.inputs["Base Color"]; src = bc.links[0].from_socket
-    dk = T.mix(T.math("MULTIPLY", wet, T.math("SUBTRACT", 0.92, T.math("MULTIPLY", isend, 0.24))), src, srgb(84, 64, 48), "MULTIPLY")   # 26.12 pm: end grain dark but rings still read       # wet = darker, not more orange (P0-1: darker sides)
+    dk = T.mix(T.math("MULTIPLY", T.math("MULTIPLY", wet, T.math("SUBTRACT", 0.97, T.math("MULTIPLY", isend, 0.29))), T.math("SUBTRACT", 1.0, T.math("MULTIPLY", below, 0.85))), src, srgb(58, 42, 30), "MULTIPLY")   # QA r1: sides darker above, lighter under the liquid (P1-1/P1-2)   # 26.12 pm: end grain dark but rings still read       # wet = darker, not more orange (P0-1: darker sides)
     if b.inputs["Normal"].links:                                                          # P0-1: fine pores on the end grain (|N.x| mask)
         nb = b.inputs["Normal"].links[0].from_socket; pz = T.noise(T.n("ShaderNodeNewGeometry").outputs["Position"], 2600.0, 2.0, 0.5)
         bp2 = T.n("ShaderNodeBump"); bp2.inputs["Distance"].default_value = 0.0002; T.l(pz.outputs["Fac"], bp2.inputs["Height"])
         T.l(T.math("MULTIPLY", isend, 0.35), bp2.inputs["Strength"]); T.l(nb, bp2.inputs["Normal"]); T.l(bp2.outputs[0], b.inputs["Normal"])
     T.l(dk, bc)
+    T.l(T.math("MULTIPLY", 0.45, T.math("SUBTRACT", 1.0, T.math("MULTIPLY", wet, 0.85))), b.inputs["Specular IOR Level"])   # QA r1 P1-2: the wet film takes over (sharp coat), no broad grazing sheen
     b.inputs["Coat IOR"].default_value = 1.40; b.inputs["Coat Roughness"].default_value = 0.10      # softer sheen (f250: hard white rectangle)
     fz = T.noise(T.n("ShaderNodeNewGeometry").outputs["Position"], 9.0, 3.0, 0.6)          # 26.12 pm: uneven wet film, not varnish
     film = T.maprange(fz.outputs["Fac"], 0.35, 0.65, 0.55, 1.0)
@@ -2914,13 +2921,15 @@ def x63_animate(f0, f1, hero, vals, amp, ph, slings, drops):
                 top = 2.83; bot = z - X63_W / 2 - 0.004          # full-res f1: strand must reach the U under the beam
                 o.location.z = (top + bot) / 2 - 0.5 * (top - bot) + 0.5 * (top - bot); o.location.z = (top + bot) / 2
                 o.scale.z = (top - bot); o.keyframe_insert("location", frame=f); o.keyframe_insert("scale", frame=f)
-        sub = z - X63_W / 2 < X63_SURF          # any part under the surface -> fully wet
+        zmin = min(x63_beam_z(ff) for ff in range(1, f + 1))     # deepest the beam has been so far
+        wl = X63_SURF - zmin + 0.003                              # waterline in beam-local height (meniscus 3 mm)
+        vals["wline"].outputs[0].default_value = max(-0.2, min(0.2, wl))
         t = max(0.0, f - em)
-        we = 1.0 if (sub or t > 0) else 0.0
+        we = 1.0 if wl > -X63_W / 2 else 0.0
         vals["wet_end"].outputs[0].default_value = we
         vals["wet_side"].outputs[0].default_value = we * (1.0 - 0.10 * min(1.0, t / 300.0))
         vals["gl_end"].outputs[0].default_value = we * (1.0 - 0.85 * _x16_e(f, (262.0, 284.0)))   # pre-final P0-1: the end grain drinks its film on «chłonie»
-        vals["gl_side"].outputs[0].default_value = we * (0.30 - 0.10 * _x16_e(f, (380.0, 470.0)))  #   while the side faces stay glossy
+        vals["gl_side"].outputs[0].default_value = we * (0.50 - 0.15 * _x16_e(f, (380.0, 470.0)))   # QA r1 P1-2  #   while the side faces stay glossy
         for v in vals.values(): v.outputs[0].keyframe_insert("default_value", frame=f)
         moving = abs(x63_beam_z(f + 1) - x63_beam_z(f - 1)) / 2.0
         near = abs(z - X63_W / 2 - X63_SURF) < 0.10 or (z + X63_W / 2 > X63_SURF - 0.02 and z - X63_W / 2 < X63_SURF)
@@ -2982,6 +2991,12 @@ def shot_X63():
         g_.data.size, g_.data.size_y = g_.data.size * 0.6, g_.data.size_y * 0.6
         g_.data.energy = e_ * AREA_SCALE; g_.visible_diffuse = False; g_.visible_transmission = False; g_.visible_volume_scatter = False; g_.visible_glossy = True
     hrc = bpy.data.collections.new("x63_hero_recv"); hrc.objects.link(hero)
+    hx = bpy.data.collections.new("x63_hero_excl"); hx.objects.link(hero)          # QA r1 P1-2: the bright open front mirrored in the wet sides made them read light/dry
+    sk.light_linking.receiver_collection = hx
+    try:
+        hx.collection_objects[0].light_linking.link_state = "EXCLUDE"
+    except Exception as e:
+        print("WARN light link exclude", e)
     ge.light_linking.receiver_collection = hrc; sgl.light_linking.receiver_collection = hrc   # camera ray reflected on the end face (normal +x): the wet film reads as a glint
     path = smooth_path(hermite_path(X63_WP, X63_END), 6.0)
     for i, (l_, t_, ln) in enumerate(path):                      # x63_follow: aim height follows the rising beam f172-300
@@ -3012,8 +3027,8 @@ X64_WP = [
     (120, (-1.62, -3.70, 2.86), (-1.40, -2.95, 2.62), 46.0),
     (200, (-1.10, -4.60, 3.35), (-1.00, -2.40, 2.45), 34.0),    # crane up/back: the white lines of the rafters
     (290, (-2.30, -5.60, 3.65), (-0.25, -0.50, 1.80), 26.0),
-    (380, (-3.02, -6.05, 3.30), (0.00, 0.15, 1.75), 24.0),
-    (450, (-3.15, -6.25, 3.25), (0.05, 0.20, 1.75), 24.0),    # boards r1: closer wide 3/4 - pergola fills the frame, less empty snow
+    (380, (-0.86, -7.25, 3.08), (0.45, 0.45, 1.35), 24.0),     # boards r3: frontal, slightly from the left: posts at the frame edges,
+    (450, (-0.65, -7.47, 3.00), (0.50, 0.50, 1.30), 24.0),     #   house centred, logo zone = clean snow between C1 and C2    # boards r1: closer wide 3/4 - pergola fills the frame, less empty snow
 ]
 X64_SNOW_Z = 0.022                    # snow ground level (2 cm over the footings)
 
@@ -3121,25 +3136,38 @@ def x64_pergola_snow():
     for sx in (-1, 1):
         for sy in (-1, 1):
             cx, cy = sx * 1.75, sy * 3.0
-            for (ax, ay) in ((0.30, 0.10), (0.10, 0.30)):
-                r = rect(min(cx, cx - sx * ax), max(cx, cx - sx * ax), min(cy, cy - sy * ay), max(cy, cy - sy * ay))
+            for (ax, ay) in ((0.30, 0.10), (0.10, 0.30)):                # mask flush with the beam faces (the 3 mm plate walls would make a 1-cell step)
+                x_a, x_b = cx - sx * (0.003 if ax < 0.2 else 0.0), cx - sx * (0.097 if ax < 0.2 else ax)
+                y_a, y_b = cy - sy * (0.003 if ay < 0.2 else 0.0), cy - sy * (0.097 if ay < 0.2 else ay)
+                r = rect(min(x_a, x_b), max(x_a, x_b), min(y_a, y_b), max(y_a, y_b))
                 top |= r; base[r] = 2.600; Hm[r] = 0.048
     def dil(m):
         o = m.copy(); o[1:] |= m[:-1]; o[:-1] |= m[1:]; o[:, 1:] |= m[:, :-1]; o[:, :-1] |= m[:, 1:]; return o
     def ero(m):
         o = m.copy(); o[1:] &= m[:-1]; o[:-1] &= m[1:]; o[:, 1:] &= m[:, :-1]; o[:, :-1] &= m[:, 1:]; o[0] = o[-1] = False; o[:, 0] = o[:, -1] = False; return o
-    snow = top.copy()
     def dil8(m):
         o = dil(m); o[1:, 1:] |= m[:-1, :-1]; o[:-1, :-1] |= m[1:, 1:]; o[1:, :-1] |= m[:-1, 1:]; o[:-1, 1:] |= m[1:, :-1]; return o
+    top = dil8(ero(top))                                                   # opening: no 1-cell steps where the Trojak plate is 3 mm wider than the beam
+    snow = top.copy()
     for _ in range(2): snow = dil8(snow)                                  # ~7-10 mm overhang (8-neighbour: no notch at the corners)
     over = snow & ~top
     Hd = Hm.copy()                                                         # height reference spread into the overhang
     for _ in range(3):
         sh = np.maximum.reduce([np.roll(Hd, 1, 0), np.roll(Hd, -1, 0), np.roll(Hd, 1, 1), np.roll(Hd, -1, 1)]); Hd = np.where(Hd > 0, Hd, sh)
         bs = np.maximum.reduce([np.roll(base, 1, 0), np.roll(base, -1, 0), np.roll(base, 1, 1), np.roll(base, -1, 1)]); base = np.where(top, base, np.maximum(base, bs))
+    def nblur(f, msk, r=6):                                                # normalised box blur inside the snow (no step at the Trojak/beam joint)
+        w = msk.astype(float); a_ = f * w
+        for ax in (0, 1):
+            ca = np.cumsum(np.pad(a_, [(r + 1, r) if k == ax else (0, 0) for k in (0, 1)]), axis=ax)
+            cw = np.cumsum(np.pad(w, [(r + 1, r) if k == ax else (0, 0) for k in (0, 1)]), axis=ax)
+            sl_hi = [slice(None)] * 2; sl_lo = [slice(None)] * 2; sl_hi[ax] = slice(2 * r + 1, None); sl_lo[ax] = slice(0, -2 * r - 1)
+            a_ = ca[tuple(sl_hi)] - ca[tuple(sl_lo)]; w = cw[tuple(sl_hi)] - cw[tuple(sl_lo)]
+        return np.where(w > 0, a_ / np.maximum(w, 1e-9), f)
+    base = nblur(base, snow); Hd = nblur(Hd, snow)
     d = np.zeros((nx, ny)); m = snow.copy()
     for k in range(1, 9):                                                  # chamfer distance to the snow edge, in cells (cap at 8 = 40 mm)
         m = ero(m); d += m
+    d = nblur(d, snow, 2)                                                  # no crease at concave corners of the outline
     R = 4.5                                                                # rounding radius in cells (~22 mm)
     u = np.clip(d / R, 0, 1); prof = np.sqrt(1 - (1 - u) ** 2)
     rr = np.random.default_rng(6404)
@@ -3179,7 +3207,7 @@ def x64_flakes(F):
         pass
     b.inputs["Alpha"].default_value = 0.85
     rr = np.random.default_rng(6464)
-    doms = [((-7.0, 5.0), (-12.0, 6.0), (0.0, 6.5), 3400), ((-2.6, -1.0), (-4.2, -2.6), (2.2, 3.4), 260)]   # garden + the macro corner (dense)
+    doms = [((-7.0, 5.0), (-12.0, 6.0), (0.0, 6.5), 3400), ((-2.6, -1.0), (-4.2, -2.6), (2.2, 3.4), 650)]   # garden + the macro corner (dense)
     V, Fc = [], []
     t = F / 30.0
     for (xa, ya, za, n) in doms:
@@ -3210,9 +3238,6 @@ def shot_X64():
     sg = x64_snow_mat("x64_snow_ground", sparkle=1.0)
     rbox("x64_ground", (600, 600, 0.02), (0, 0, X64_SNOW_Z - 0.01), sg, bevel=0)
     rr = np.random.default_rng(6401)
-    for k in range(26):                                              # soft drifts (flattened spheres) along hedges/house, away from the pergola
-        a_ = rr.uniform(0, 6.283); r_ = rr.uniform(6.5, 14.0)
-        FL.sphere(f"x64_drift{k}", 1.0, (r_ * math.cos(a_), r_ * math.sin(a_) + 2.0, X64_SNOW_Z - 0.55), sg, COL, seg=24, scale=(rr.uniform(1.2, 2.6), rr.uniform(0.8, 1.6), 0.6))
     for k, (x, y, r) in enumerate(((2.9, 3.6, 0.5), (-3.1, 4.2, 0.55), (-4.4, -1.2, 0.6), (4.6, -2.8, 0.5), (-2.6, -5.6, 0.45), (3.4, 6.4, 0.6))):
         sprig_ball(f"x64_shrub_{k}", (x, y, X64_SNOW_Z), r, density=160, flowers=None, seed=6430 + k)     # snowy shrubs (shared sprig material is snowified below)
     bm_ = wood("x64_bench", PINE, seed=0.31, rough_side=0.6, checks=True, end_dust=False)
