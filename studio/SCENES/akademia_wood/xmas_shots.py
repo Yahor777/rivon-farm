@@ -3101,27 +3101,72 @@ def x64_snowify(m, amt=0.9, lo=0.25, hi=0.75, scale=14.0, col=(232, 236, 242)):
 
 
 def x64_pergola_snow():
+    """One continuous snow blanket over every timber top and the Trojak 3D top plates: a 5 mm heightfield over the union of
+    the top faces (no cut lines at the joints), rounded edges (distance to the edge), ~7 mm overhang that droops over the
+    arris, soft lengthwise variation + fine grain. Deterministic (numpy, fixed seed)."""
     sm = x64_snow_mat("x64_snow_cap", sparkle=0.8)
-    zt = 2.597; L = FL.load_json("layout.json"); k = 0
+    L = FL.load_json("layout.json"); c = 0.005
+    X0, X1, Y0, Y1 = -1.80, 1.80, -3.05, 3.05
+    nx, ny = int((X1 - X0) / c) + 1, int((Y1 - Y0) / c) + 1
+    xs = X0 + c * np.arange(nx); ys = Y0 + c * np.arange(ny)
+    XX, YY = np.meshgrid(xs, ys, indexing="ij")
+    top = np.zeros((nx, ny), bool); base = np.full((nx, ny), 2.597); Hm = np.zeros((nx, ny))
+    def rect(x0, x1, y0, y1):
+        return (XX >= x0) & (XX <= x1) & (YY >= y0) & (YY <= y1)
     for t in L["timber"]:
-        c = [v / 1000.0 for v in t["centre_mm"]]; sz = [v / 1000.0 for v in t["size_mm"]]
-        if t["kind"] == "post":
-            continue
-        x0, x1 = c[0] - sz[0] / 2, c[0] + sz[0] / 2; y0, y1 = c[1] - sz[1] / 2, c[1] + sz[1] / 2
-        if t["id"].startswith("BEAM_LONG"):
-            y0, y1 = -2.715, 2.715; H = 0.046; ax = "y"
-        elif t["id"].startswith("BEAM_END"):
-            x0, x1 = -1.465, 1.465; H = 0.046; ax = "x"
-        else:
-            x0, x1 = -1.653, 1.653; H = 0.034; ax = "x"
-        x64_cap(f"x64_cap_{t['id']}", x0, x1, y0, y1, zt, H, sm, axis=ax, seed=640 + k, ov=0.007, end_taper=(False, False)); k += 1          # caps run into the Trojak caps / beam caps: no valley at the joints
-    for sx in (-1, 1):                                               # Trojak 3D top plates (L: two arms 0.30 x 0.10 from the corner, z 2.600)
+        if t["kind"] == "post": continue
+        cc = [v / 1000.0 for v in t["centre_mm"]]; sz = [v / 1000.0 for v in t["size_mm"]]
+        r = rect(cc[0] - sz[0] / 2, cc[0] + sz[0] / 2, cc[1] - sz[1] / 2, cc[1] + sz[1] / 2)
+        top |= r; Hm[r] = np.maximum(Hm[r], 0.034 if t["kind"] == "rafter" else 0.046)
+    for sx in (-1, 1):
         for sy in (-1, 1):
             cx, cy = sx * 1.75, sy * 3.0
-            xa = sorted((cx, cx - sx * 0.30)); ya = sorted((cy, cy - sy * 0.10))
-            x64_cap(f"x64_capT_x{sx}{sy}", xa[0], xa[1], ya[0], ya[1], 2.600, 0.048, sm, axis="x", seed=700 + k, ov=0.006, end_taper=(sx < 0, sx > 0)); k += 1
-            xb = sorted((cx, cx - sx * 0.10)); yb = sorted((cy, cy - sy * 0.30))          # boards r2: overlap the x-arm cap (no V at the corner)
-            x64_cap(f"x64_capT_y{sx}{sy}", xb[0], xb[1], yb[0], yb[1], 2.600, 0.048, sm, axis="y", seed=720 + k, ov=0.006, end_taper=(False, False)); k += 1
+            for (ax, ay) in ((0.30, 0.10), (0.10, 0.30)):
+                r = rect(min(cx, cx - sx * ax), max(cx, cx - sx * ax), min(cy, cy - sy * ay), max(cy, cy - sy * ay))
+                top |= r; base[r] = 2.600; Hm[r] = 0.048
+    def dil(m):
+        o = m.copy(); o[1:] |= m[:-1]; o[:-1] |= m[1:]; o[:, 1:] |= m[:, :-1]; o[:, :-1] |= m[:, 1:]; return o
+    def ero(m):
+        o = m.copy(); o[1:] &= m[:-1]; o[:-1] &= m[1:]; o[:, 1:] &= m[:, :-1]; o[:, :-1] &= m[:, 1:]; o[0] = o[-1] = False; o[:, 0] = o[:, -1] = False; return o
+    snow = top.copy()
+    def dil8(m):
+        o = dil(m); o[1:, 1:] |= m[:-1, :-1]; o[:-1, :-1] |= m[1:, 1:]; o[1:, :-1] |= m[:-1, 1:]; o[:-1, 1:] |= m[1:, :-1]; return o
+    for _ in range(2): snow = dil8(snow)                                  # ~7-10 mm overhang (8-neighbour: no notch at the corners)
+    over = snow & ~top
+    Hd = Hm.copy()                                                         # height reference spread into the overhang
+    for _ in range(3):
+        sh = np.maximum.reduce([np.roll(Hd, 1, 0), np.roll(Hd, -1, 0), np.roll(Hd, 1, 1), np.roll(Hd, -1, 1)]); Hd = np.where(Hd > 0, Hd, sh)
+        bs = np.maximum.reduce([np.roll(base, 1, 0), np.roll(base, -1, 0), np.roll(base, 1, 1), np.roll(base, -1, 1)]); base = np.where(top, base, np.maximum(base, bs))
+    d = np.zeros((nx, ny)); m = snow.copy()
+    for k in range(1, 9):                                                  # chamfer distance to the snow edge, in cells (cap at 8 = 40 mm)
+        m = ero(m); d += m
+    R = 4.5                                                                # rounding radius in cells (~22 mm)
+    u = np.clip(d / R, 0, 1); prof = np.sqrt(1 - (1 - u) ** 2)
+    rr = np.random.default_rng(6404)
+    def fbm(scale, oct_=3):
+        acc = np.zeros((nx, ny)); amp = 1.0; tot = 0
+        for o_ in range(oct_):
+            kx, ky = rr.uniform(0.6, 1.4, 2) * scale * 2 ** o_; ph = rr.uniform(0, 6.28, 2)
+            acc += amp * np.sin(XX * kx + ph[0]) * np.cos(YY * ky + ph[1]); tot += amp; amp *= 0.5
+        return acc / tot
+    var = 1.0 + 0.10 * fbm(2.2) + 0.05 * fbm(9.0)
+    Z = base + Hd * prof * var + 0.0004 * fbm(110.0, 2)
+    Z = np.where(over, Z - 0.004 * (1 - u), Z)                              # the overhang droops over the arris
+    Z = np.where(snow, Z, base - 0.002)
+    idx = -np.ones((nx, ny), int); vid = np.argwhere(snow); idx[snow] = np.arange(len(vid))
+    V = np.stack([XX[snow], YY[snow], Z[snow]], 1)
+    q = snow[:-1, :-1] & snow[1:, :-1] & snow[1:, 1:] & snow[:-1, 1:]
+    ii, jj = np.nonzero(q)
+    F = np.stack([idx[ii, jj], idx[ii + 1, jj], idx[ii + 1, jj + 1], idx[ii, jj + 1]], 1)
+    me = bpy.data.meshes.new("x64_snow_top")
+    me.vertices.add(len(V)); me.vertices.foreach_set("co", V.astype(np.float32).ravel())
+    me.loops.add(len(F) * 4); me.loops.foreach_set("vertex_index", F.astype(np.int32).ravel())
+    me.polygons.add(len(F)); me.polygons.foreach_set("loop_start", (np.arange(len(F)) * 4).astype(np.int32)); me.polygons.foreach_set("loop_total", np.full(len(F), 4, np.int32))
+    me.update(); me.validate()
+    me.polygons.foreach_set("use_smooth", np.ones(len(F), bool)); me.materials.append(sm)
+    o = bpy.data.objects.new("x64_snow_top", me); FL.link(o, COL)
+    print("X64 snow top: verts", len(V), "faces", len(F))
+    return o
 
 
 def x64_flakes(F):
@@ -3146,11 +3191,15 @@ def x64_flakes(F):
         x = x0 + am * np.sin(ph + 2 * np.pi * fr * t) + 0.10 * t
         y = y0 + am * np.cos(ph * 1.3 + 2 * np.pi * fr * 0.8 * t)
         st = 1.0 + vz / 30.0 / 2 / r * 0.5                                # stretch along z ~ half the frame's travel
+        nrm = rr.normal(0, 1, (n, 3)); nrm[:, 2] += 1.2; nrm /= np.linalg.norm(nrm, axis=1)[:, None]       # flat plates, tumbling
         for i in range(n):
             if z[i] < X64_SNOW_Z + 0.01: continue
-            base = len(V); rx = r[i]; rz = r[i] * min(st[i], 4.0)
-            V += [(x[i] + rx, y[i], z[i]), (x[i] - rx, y[i], z[i]), (x[i], y[i] + rx, z[i]), (x[i], y[i] - rx, z[i]), (x[i], y[i], z[i] + rz), (x[i], y[i], z[i] - rz)]
-            Fc += [(base + a, base + c, base + d) for (a, c, d) in ((0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5))]
+            nv = nrm[i]; e1 = np.cross(nv, [0.3, 0.7, 0.1]); e1 /= np.linalg.norm(e1); e2 = np.cross(nv, e1)
+            base = len(V); V.append((x[i], y[i], z[i]))
+            for kk in range(7):
+                a6 = 2 * np.pi * kk / 7; rk = r[i] * (0.75 + 0.25 * ((kk * 37 + i) % 3) / 2)
+                p_ = np.array([x[i], y[i], z[i]]) + rk * (np.cos(a6) * e1 + np.sin(a6) * e2); V.append(tuple(p_))
+            Fc += [(base, base + 1 + kk, base + 1 + (kk + 1) % 7) for kk in range(7)]
     me = bpy.data.meshes.new("x64_flakes"); me.from_pydata(V, [], Fc); me.update(); me.materials.append(fm)
     o = bpy.data.objects.new("x64_flakes", me); FL.link(o, COL); o.visible_shadow = False
     return o
