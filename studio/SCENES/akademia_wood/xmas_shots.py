@@ -3307,8 +3307,21 @@ def shot_X64():
             for ms in c.material_slots: ms.material = pcm
     x64_flakes(A.start)
     S.frame_start, S.frame_end = 1, X64_END
-    baked_camera(smooth_path(hermite_path(X64_WP, X64_END), 6.0), fstop=3.2)
+    path = smooth_path(hermite_path(X64_WP, X64_END), 6.0)
+    def y_of(loc, tgt, lens, p_):
+        fw = (tgt - loc).normalized(); r_ = fw.cross(Vector((0, 0, 1))).normalized(); u_ = r_.cross(fw); d_ = p_ - loc
+        return 960.0 - 960.0 * (d_.dot(u_) / d_.dot(fw)) * lens / 18.0
+    out, sh = [], []
+    for f, (loc, tgt, lens) in enumerate(path, start=1):          # QA r1 P1: 24 mm looking down splayed the posts 6-8 deg -> near-level aim + shift_y
+        w = _x16_e(f, (250.0, 330.0))
+        hz = math.hypot(tgt.x - loc.x, tgt.y - loc.y)
+        lvl = Vector((tgt.x, tgt.y, loc.z + math.tan(math.radians(-6.0)) * hz))
+        t2 = tgt.lerp(lvl, w)
+        out.append((loc, t2, lens)); sh.append(((960.0 - y_of(loc, t2, lens, tgt)) / 1920.0) * (1.0 if w > 0 else 0.0))
+    baked_camera(out, fstop=3.2)
     cam = S.camera
+    for f, sv in enumerate(sh, start=1):
+        cam.data.shift_y = sv; cam.data.keyframe_insert("shift_y", frame=f)
     for f, fs in ((1, 2.8), (120, 3.2), (200, 5.6), (290, 7.0), (450, 7.0)):
         cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
     S.render.use_motion_blur = False
