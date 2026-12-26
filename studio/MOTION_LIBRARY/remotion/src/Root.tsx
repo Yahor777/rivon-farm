@@ -12,6 +12,7 @@ import { X10Compositions } from "./X10";
 import { X04Compositions } from "./X04";
 import { X07Compositions } from "./X07";
 import { X62Compositions } from "./X62";
+import { X63Compositions } from "./X63";
 import { X61Compositions } from "./X61";
 import { X05Compositions } from "./X05";
 
@@ -32,6 +33,7 @@ export const RemotionRoot: React.FC = () => {
       <X04Compositions />
       <X07Compositions />
       <X62Compositions />
+      <X63Compositions />
       <X61Compositions />
       <X05Compositions />
     </>
