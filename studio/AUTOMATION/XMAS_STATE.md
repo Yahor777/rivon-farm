@@ -4,7 +4,7 @@
 
 **ЧТО ДЕЛАТЬ ПЕРВЫМ (запуск 26.12 13:41):**
 1. RVN-0062 «Krokiew nie leży na belce» (Detail, голос, 480 f, сцена X62 — морозное утро) — **REWORK** после 3 кругов финального QA: 84 (вспышка shift_y f337) → 88 → **89**. Кандидат mp4 + чистый шот + cover — ветка `rework/RVN-0062`; тексты пакета — `IN_PRODUCTION/RVN-0062/package_draft`. По правилу серии не трогать; это резерв: путь к 90 по рецензенту — только монтаж (цветокоррекция бирюзового газона f170–330, `qa_report.md` круг 3 §5) + новый независимый QA.
-2. RVN-0063 «Cała belka, razem z końcami» (Akademia, импрегнация погружением) — STORYBOARD: досье 18 источников, сценарий, Polish Editor, SCRIPT_APPROVED, голос записан (`IN_PRODUCTION/RVN-0063/voice`, WER 0). Сцена `shot_X63` — жидкость в ванне ещё не читается (см. `IN_PRODUCTION/RVN-0063/STATUS.md`). Довести доски → превью → pre-final → финал.
+2. **RVN-0063 «Cała belka, razem z końcami»** (Akademia, импрегнация погружением, 510 f, сцена X63 — склад, ванна) — стадия REVIEW: превью фермы готово (`studio-out/RVN-0063-X63p`), аниматик + pre-final r1 = CONDITIONAL GO 76 (прогноз 90 после P0+P1); P0/P1 в основном внесены (см. `IN_PRODUCTION/RVN-0063/STATUS.md`, раздел «после pre-final r1»). Голос и микс готовы (`voice/voice.wav`, `audio/mix.wav`, −14,0/−2,5). ОСТАЛОСЬ до финала: блеск мокрого торца (сейчас серый/матовый), серая балка под поверхностью, ≥ 5 полноразмерных кадров через Read → ферма 1080/40 spp (≈ 70–90 мин) → сборка `assemble_one.sh RVN-0063 RVN-0063-X63` → финальный QA.
 3. 14-й слот: Projects RVN-0020 или Motion (зима/снег без кровли) / Detail «Trojak 3D: dwie belki w jednym gnieździe» (рентген уже был в RVN-0005 — осторожно с повтором).
 
 Кандидаты на оставшиеся слоты (не сборка той же перголы; факты только из PLAN_XMAS / CLAUDE.md):
@@ -29,7 +29,7 @@
 | ✅ | RVN-0012 | Części na trawie, pergola w jednym ujęciu (Motion one-shot, 450 f, озеро) | **READY 90** (pre-final 74 NO-GO → r4 → r2 CONDITIONAL GO → финал r1 89 → E-1 level 4.2/аудио 15,000 с → r1b 90), cover f22 | `READY/RVN-0012`, ветка `ready/RVN-0012` (файл = RVN-0012_v2.mp4) | на ноутбук не доставлен; владельцу на слух: насыщение ударов drive 6 vs 3 |
 | ✅ | RVN-0005 | Drewno na pergolę maluj przed montażem (Akademia, голос v1, 774 f) | **READY 90** (pre-final 75 → r2 89 → финал 88 → S5/S6 v2 → r1b 90), cover f300 (рентген Stopa) | `READY/RVN-0005`, ветка `ready/RVN-0005` | на ноутбук не доставлен; P2: левая стенка рукава в S6 синевата, S1 f62–120 кисть почти стоит |
 | — | RVN-0062 | Krokiew nie leży na belce (Detail, голос, 480 f, иней) | **REWORK** (QA 84 → 88 → 89) | ветка `rework/RVN-0062`, `IN_PRODUCTION/RVN-0062/qa_report.md` | резерв: грейд газона → QA |
-| ⏳ | RVN-0063 | Cała belka, razem z końcami (Akademia, голос) | STORYBOARD | `IN_PRODUCTION/RVN-0063/STATUS.md` | жидкость, превью |
+| ⏳ | RVN-0063 | Cała belka, razem z końcami (Akademia, голос, 510 f) | REVIEW (pre-final r1 76 → P0/P1 внесены) | `IN_PRODUCTION/RVN-0063/STATUS.md` | блеск торца, кадры 1080, финал |
 | — | RVN-0013 | Gdzie są łączniki w gotowej pergoli? | **REWORK** (79 → 82 → 87) | `IN_PRODUCTION/RVN-0013/qa_report_r3.md` | резерв |
 
 Уроки 26.12 (утренний запуск 06:41, RVN-0062 / 0063):

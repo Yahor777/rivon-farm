@@ -2789,7 +2789,7 @@ def x63_wet_mat(m):
         bp2 = T.n("ShaderNodeBump"); bp2.inputs["Distance"].default_value = 0.0002; T.l(pz.outputs["Fac"], bp2.inputs["Height"])
         T.l(T.math("MULTIPLY", isend, 0.35), bp2.inputs["Strength"]); T.l(nb, bp2.inputs["Normal"]); T.l(bp2.outputs[0], b.inputs["Normal"])
     T.l(dk, bc)
-    b.inputs["Coat IOR"].default_value = 1.40; b.inputs["Coat Roughness"].default_value = 0.03
+    b.inputs["Coat IOR"].default_value = 1.40; b.inputs["Coat Roughness"].default_value = 0.10      # softer sheen (f250: hard white rectangle)
     T.l(T.math("MULTIPLY", gl, 0.55), b.inputs["Coat Weight"])
     return vals
 
@@ -2966,8 +2966,8 @@ def shot_X63():
     XLIN.update(["x63_hero"] + [o.name for o, _, _ in slings] + [o.name for o, *_ in drops])
     gf = area("x63_fill", (-5.0, -2.0, 2.5), (0.5, 0.0, 0.6), 60, 4.0, srgb(232, 236, 244)); gf.visible_glossy = False
     sl_ = area("x63_skylight", (-0.2, 0.7, 3.1), (0.6, 0.2, 0.48), 240, 2.2, srgb(240, 244, 250), size_y=4.5); sl_.visible_glossy = True   # roof light strip: highlights on the liquid surface
-    ge = area("x63_end_glint", (2.30, 0.60, 0.88), (1.50, 0.0, 0.93), 70.0, 0.7, srgb(250, 246, 240), size_y=0.45)
-    sgl = area("x63_side_glint", (0.15, -0.55, 0.95), (1.20, 0.0, 0.93), 40.0, 0.8, srgb(250, 246, 240), size_y=0.3)    # P0-1: wet sheen on the side face (mirror rule)
+    ge = area("x63_end_glint", (2.30, 0.60, 0.88), (1.50, 0.0, 0.93), 2.5, 0.45, srgb(250, 246, 240), size_y=0.30)     # full-res f270: 70 W / 0.7 m washed the beam out white
+    sgl = area("x63_side_glint", (0.15, -0.55, 0.95), (1.20, 0.0, 0.93), 2.0, 0.40, srgb(250, 246, 240), size_y=0.20)    # P0-1: wet sheen on the side face (mirror rule)
     hrc = bpy.data.collections.new("x63_hero_recv"); hrc.objects.link(hero)
     ge.light_linking.receiver_collection = hrc; sgl.light_linking.receiver_collection = hrc   # camera ray reflected on the end face (normal +x): the wet film reads as a glint
     path = smooth_path(hermite_path(X63_WP, X63_END), 6.0)
