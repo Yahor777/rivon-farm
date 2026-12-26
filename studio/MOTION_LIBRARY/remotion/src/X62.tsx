@@ -14,7 +14,7 @@ export const X62_CFG = {
     { text: "Ta krokiew nie leży na belce.", start: 0.40, end: 2.10 },
     { text: "Od góry wchodzi w łącznik\nMocowanie belek 2.", start: 2.36, end: 5.05 },
     { text: "Łącznik przykręcasz\npo wewnętrznej stronie belki.", start: 5.52, end: 8.22 },
-    { text: "I tak przy każdej krokwi.", start: 8.62, end: 10.15 },
+    { text: "I tak przy każdej krokwi.", start: 8.62, end: 10.15, top: 1420 },
   ],
 };
 const FADE = Easing.bezier(0.45, 0, 0.2, 1);
@@ -31,15 +31,15 @@ const Fonts: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return <>{children}</>;
 };
 
-const Caption: React.FC<{ text: string; dur: number }> = ({ text, dur }) => {
+const Caption: React.FC<{ text: string; dur: number; top?: number }> = ({ text, dur, top = 1258 }) => {
   const f = useCurrentFrame();
-  const o = Math.min(k(f, [0, 6], [0, 1]), k(f, [dur - 9, dur], [1, 0]));
+  const o = Math.min(k(f, [0, 14], [0, 1]), k(f, [dur - 9, dur], [1, 0]));     // QA r1 P2: 14-frame fade-in (brand standard)
   return (
     <>
-      <div style={{ position: "absolute", left: 60, top: 1200, width: 960, height: 240, opacity: o * 0.30, background: "radial-gradient(ellipse 50% 50% at 50% 50%, rgba(11,12,13,.56), rgba(11,12,13,0) 100%)" }} />
-      <div style={{ position: "absolute", top: 1258, left: 100, width: 880, textAlign: "center", fontFamily: FONT, fontWeight: 600, fontSize: 44, lineHeight: 1.25,
+      <div style={{ position: "absolute", left: 60, top: top - 58, width: 960, height: 240, opacity: o * 0.30, background: "radial-gradient(ellipse 50% 50% at 50% 50%, rgba(11,12,13,.56), rgba(11,12,13,0) 100%)" }} />
+      <div style={{ position: "absolute", top, left: 100, width: 880, textAlign: "center", fontFamily: FONT, fontWeight: 600, fontSize: 44, lineHeight: 1.25,
         color: "white", whiteSpace: "pre-line", letterSpacing: "-0.01em", textShadow: "0 2px 18px rgba(0,0,0,.72), 0 0 3px rgba(0,0,0,.55), 0 1px 1px rgba(0,0,0,.35)", opacity: o,
-        translate: `0px ${k(f, [0, 8], [10, 0])}px`, filter: `blur(${(1 - Math.min(1, k(f, [0, 6], [0, 1]))) * 6}px)` }}>
+        translate: `0px ${k(f, [0, 8], [10, 0])}px`, filter: `blur(${(1 - Math.min(1, k(f, [0, 14], [0, 1]))) * 6}px)` }}>
         {text}
       </div>
     </>
@@ -62,15 +62,15 @@ const EndLogo: React.FC = () => {
 
 export const X62: React.FC = () => {
   const cfg = X62_CFG;
-  const caps = cfg.captions as { text: string; start: number; end: number }[];
+  const caps = cfg.captions as { text: string; start: number; end: number; top?: number }[];
   const fr = (s: number) => Math.round(s * 30);
   return (
     <Fonts>
       <AbsoluteFill style={{ background: "#0b0c0d" }}>
         <Video src={staticFile("rvn0062/shot.mp4")} muted style={{ width: 1080, height: 1920 }} />
         {caps.map((c, i) => {
-          const a = fr(c.start) - 2; const b = Math.min(fr(c.end) + 8, caps[i + 1] ? fr(caps[i + 1].start) - 2 : cfg.logo - 2);
-          return <Sequence key={i} from={a} durationInFrames={b - a} name={`cap${i}`}><Caption text={c.text} dur={b - a} /></Sequence>;
+          const a = fr(c.start) - 6; const b = Math.min(fr(c.end) + 8, caps[i + 1] ? fr(caps[i + 1].start) - 6 : cfg.logo - 2);     // 14-frame fade: start 6 frames early
+          return <Sequence key={i} from={a} durationInFrames={b - a} name={`cap${i}`}><Caption text={c.text} dur={b - a} top={c.top} /></Sequence>;
         })}
         <Sequence from={cfg.logo} durationInFrames={X62_TOTAL - cfg.logo} name="logo"><EndLogo /></Sequence>
         <Audio src={staticFile("rvn0062/mix.wav")} />

@@ -2596,9 +2596,11 @@ def x62_level_shift(path):
         out.append((loc, t2, lens)); sh.append(sB + (need - sB) * w)
     # final QA r1 P0: f337-371 the front footings are behind/level with the camera (depth <= 0) -> need explodes
     # (shift -0.14 -> -4.5). Replace that window by a smooth cubic from the f336 value to the f372 value.
-    a, b = 336, 372; s0, s1 = sh[a - 1], sh[b - 1]
+    # final QA r2: cubic Hermite with the neighbours' slopes at both ends (no velocity kink at f372/373)
+    a, b = 336, 372; s0, s1 = sh[a - 1], sh[b - 1]; m0 = sh[a - 1] - sh[a - 2]; m1 = sh[b] - sh[b - 1]; L_ = float(b - a)
     for f in range(a + 1, b):
-        u = (f - a) / float(b - a); sh[f - 1] = s0 + (s1 - s0) * (u * u * (3 - 2 * u))
+        u = (f - a) / L_
+        sh[f - 1] = (2 * u ** 3 - 3 * u * u + 1) * s0 + (u ** 3 - 2 * u * u + u) * L_ * m0 + (-2 * u ** 3 + 3 * u * u) * s1 + (u ** 3 - u * u) * L_ * m1
     return out, sh
 
 
@@ -2796,7 +2798,7 @@ def x63_liquid_mat():
     T.l(va.outputs[0], out.inputs["Volume"])
     geo = T.n("ShaderNodeNewGeometry"); amp = T.n("ShaderNodeValue"); amp.name = amp.label = "ripple"; amp.outputs[0].default_value = 0.15
     ph = T.n("ShaderNodeValue"); ph.name = ph.label = "phase"
-    nz = T.noise(geo.outputs["Position"], 9.0, 3.0, 0.55, dim="4D"); T.l(ph.outputs[0], nz.inputs["W"])
+    nz = T.noise(geo.outputs["Position"], 16.0, 3.0, 0.55, dim="4D"); T.l(ph.outputs[0], nz.inputs["W"])
     bp = T.n("ShaderNodeBump"); bp.inputs["Distance"].default_value = 0.002; T.l(nz.outputs["Fac"], bp.inputs["Height"]); T.l(amp.outputs[0], bp.inputs["Strength"])
     T.l(bp.outputs[0], b.inputs["Normal"])
     return m, amp, ph
@@ -2904,7 +2906,7 @@ def x63_animate(f0, f1, hero, vals, amp, ph, slings, drops):
         for v in vals.values(): v.outputs[0].keyframe_insert("default_value", frame=f)
         moving = abs(x63_beam_z(f + 1) - x63_beam_z(f - 1)) / 2.0
         near = abs(z - X63_W / 2 - X63_SURF) < 0.10 or (z + X63_W / 2 > X63_SURF - 0.02 and z - X63_W / 2 < X63_SURF)
-        amp.outputs[0].default_value = 0.10 + (0.55 if near else 0.0) * min(1.0, moving / 0.004) + 0.10 * math.exp(-max(0.0, f - em) / 40.0) * (f > em)
+        amp.outputs[0].default_value = 0.22 + (0.60 if near else 0.0) * min(1.0, moving / 0.004) + 0.10 * math.exp(-max(0.0, f - em) / 40.0) * (f > em)
         ph.outputs[0].default_value = f * 0.045
         amp.outputs[0].keyframe_insert("default_value", frame=f); ph.outputs[0].keyframe_insert("default_value", frame=f)
         for (o, x0, y0, t0) in drops:
@@ -2945,6 +2947,7 @@ def shot_X63():
     x63_animate(a_, b_, hero, vals, amp, ph, slings, drops)
     XLIN.update(["x63_hero"] + [o.name for o, _, _ in slings] + [o.name for o, *_ in drops])
     gf = area("x63_fill", (-5.0, -2.0, 2.5), (0.5, 0.0, 0.6), 60, 4.0, srgb(232, 236, 244)); gf.visible_glossy = False
+    sl_ = area("x63_skylight", (1.0, 0.2, 3.1), (1.0, 0.0, 0.48), 120, 1.2, srgb(240, 244, 250), size_y=3.0); sl_.visible_glossy = True   # roof light strip: highlights on the liquid surface
     ge = area("x63_end_glint", (2.30, 0.52, 1.00), (1.50, 0.0, 0.93), 14.0, 0.7, srgb(250, 246, 240), size_y=0.45)   # camera ray reflected on the end face (normal +x): the wet film reads as a glint
     path = smooth_path(hermite_path(X63_WP, X63_END), 6.0)
     for i, (l_, t_, ln) in enumerate(path):                      # x63_follow: aim height follows the rising beam f172-300
