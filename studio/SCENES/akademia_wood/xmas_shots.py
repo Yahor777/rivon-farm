@@ -2563,21 +2563,44 @@ X62_END = 480
 X62_DROP = 0.55                     # rafter 5 start height above its seat
 X62_SEAT = (-30.0, 95.0, 106.0)     # main fall u over (a, b) with (1-u)^2 (moving on f1, no velocity at the end); 3 mm settle to f106
 X62_WP = [                          # hermite_path: arrival frames are exact (flight_path's speed floor raced through the macro)
-    (1,   (-1.02, -0.42, 2.36), (-1.60, 0.00, 2.56), 50.0),     # hook: macro of the hanger, rafter end already falling into frame
-    (75,  (-1.04, -0.41, 2.375), (-1.60, 0.00, 2.557), 51.5),
-    (150, (-1.07, -0.39, 2.43), (-1.61, 0.02, 2.565), 54.0),    # slow push (lens) while v1 reads (seat f95); preview r1: y stays in -0.42..-0.28,
-    (215, (-1.14, -0.28, 2.95), (-1.62, 0.70, 2.585), 40.0),    # between rafter 4 (edge y -0.4575) and rafter 5 (-0.0225): f168 was inside rafter 4
+    (1,   (-0.99, -0.43, 2.355), (-1.60, 0.00, 2.56), 50.0),     # hook: macro of the hanger, rafter end already falling into frame
+    (75,  (-1.04, -0.40, 2.38), (-1.60, 0.00, 2.557), 51.5),
+    (150, (-1.09, -0.37, 2.43), (-1.61, 0.02, 2.565), 54.0),    # slow push (lens) while v1 reads (seat f95); preview r1: y stays in -0.42..-0.28,
+    (215, (-1.14, -0.28, 2.95), (-1.62, 0.45, 2.58), 40.0),     # pre-final r1 P1-2 (b): L5 stays in frame longer    # between rafter 4 (edge y -0.4575) and rafter 5 (-0.0225): f168 was inside rafter 4
     (320, (-1.30, -1.15, 2.98), (-1.64, 1.30, 2.60), 35.0),     # along the beam top: the row of hangers on the inner face
-    (400, (-2.40, -6.00, 3.30), (0.35, 0.20, 0.80), 25.0),      # rising pull-back to the front-left (sun from the right/back)
-    (480, (-3.00, -9.00, 3.40), (0.45, 0.20, 0.25), 24.0),      # proj: pergola x ~190-960, post bases y <= 1220 (logo zone = frosty lawn)
+    (390, (-2.50, -6.60, 3.32), (0.35, 0.20, 0.70), 25.0),      # rising pull-back to the front-left (sun from the right/back)
+    (445, (-2.96, -8.85, 3.40), (0.45, 0.20, 0.27), 24.0),      # r5 boards: f420 still cropped at the right -> land by ~f440 (logo f420 fades in)
+    (480, (-3.00, -9.00, 3.40), (0.45, 0.20, 0.25), 24.0),      # proj: pergola x ~190-960, footings y 1190 (logo zone = frosty lawn)
 ]
 XCYC["X62"] = dict(transparent_max_bounces=8)
+
+
+def x62_level_shift(path):
+    """pre-final r1 P0-2 / P1-1: f175-200 shift_y 0 -> -0.07 (captions 3-4 below the hangers); from f330 the aim blends to a
+    near-level pitch (-5 deg: posts vertical) and shift_y moves the frame so the lowest footing edge lands at y 1190 by f420
+    (logo zone y 1346-1490 stays lawn). Pinhole maths as AUTOMATION/tools/proj.py (sensor 36 mm = frame height)."""
+    feet = [Vector((sx * 1.87, sy, -0.07)) for sx in (-1, 1) for sy in (-3.12, 2.78)]
+    def y_of(loc, tgt, lens, p):
+        fw = (tgt - loc).normalized(); r = fw.cross(Vector((0, 0, 1))).normalized(); u = r.cross(fw); d = p - loc
+        return 960.0 - 960.0 * (d.dot(u) / d.dot(fw)) * lens / 18.0
+    out, sh = [], []
+    for f, (loc, tgt, lens) in enumerate(path, start=1):
+        sB = -0.07 * _x16_e(f, (175, 200)) - 0.07 * _x16_e(f, (215, 245))      # r5: hangers of the row above the captions (<= y 1230)
+        if f <= 330:
+            out.append((loc, tgt, lens)); sh.append(sB); continue
+        w = _x16_e(f, (330, 420))
+        hz = math.hypot(tgt.x - loc.x, tgt.y - loc.y)
+        lvl = Vector((tgt.x, tgt.y, loc.z + math.tan(math.radians(-5.0)) * hz))
+        t2 = tgt.lerp(lvl, w)
+        need = (1190.0 - max(y_of(loc, t2, lens, p) for p in feet)) / 1920.0
+        out.append((loc, t2, lens)); sh.append(sB + (need - sB) * w)
+    return out, sh
 
 
 def x62_rafter_dz(f):
     a, b, c = X62_SEAT
     u = max(0.0, min(1.0, (f - a) / (b - a)))
-    return 0.003 * (1 - _x16_e(f, (b, c))) + (X62_DROP - 0.003) * (1 - u) ** 2
+    return 0.003 * (1 - _x16_e(f, (b, c))) + (X62_DROP - 0.003) * (1 - u) ** 1.6       # pre-final r1 P2-3: ~2 mm/frame at the seat (a knock, not a soft set-down)
 
 
 def x62_frost(m, amt=0.7, zlo=None, zhi=None, scale=40.0, col=(222, 228, 232), rough=0.55):
@@ -2639,7 +2662,7 @@ def x62_animate(f0, f1):
 
 def shot_X62():
     day_sun(5.8, 12.0, 8.0, sky_strength=0.10, col=(255, 210, 168), hdri=1.0, clamp=2.0)      # low winter sun from the right (open side: no hedge there)
-    lm = varied_lawn("lawn_x62", (90.0, 90.4, -90.4, -90.0), dry=0.25); tame_bounce(lm); x62_frost(lm, 0.50, scale=6.0, col=(226, 230, 228))
+    lm = varied_lawn("lawn_x62", (90.0, 90.4, -90.4, -90.0), dry=0.25); tame_bounce(lm); x62_frost(lm, 0.60, scale=6.0, col=(226, 230, 228))
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
     styled_pergola(0.52)
     x16_footings()
@@ -2648,9 +2671,9 @@ def shot_X62():
             for ms in o.material_slots: x62_frost(ms.material.copy() if False else ms.material, 0.25, scale=30.0)
             break
     T_ = (90.0, 90.4, -90.4, -90.0)
-    for k, (a0, a1, b0, b1, d) in enumerate(((-6.0, 7.0, -12.0, -3.4, 2600.0), (-6.0, 7.0, -3.4, 4.0, 1500.0), (-7.0, 8.0, 4.0, 9.0, 700.0))):
+    for k, (a0, a1, b0, b1, d) in enumerate(((-6.0, 7.0, -12.0, -3.4, 2600.0), (-6.0, 7.0, -3.4, 4.0, 4500.0), (-7.0, 8.0, 4.0, 9.0, 700.0))):
         ob = lawn_blades_v(a0, a1, b0, b1, d, 6200 + k, T_)
-        for m in ob.data.materials: x62_frost(m, 0.70, zlo=-0.06, zhi=-0.01, scale=60.0, col=(230, 234, 232))
+        for m in ob.data.materials: x62_frost(m, 0.85, zlo=-0.06, zhi=-0.01, scale=60.0, col=(230, 234, 232))
     x62_frost_sprigs()
     sprig_hedge("x62_thuja_b", (-10.0, 9.5), (12.0, 9.5), height=2.6, depth=0.9, density=130, seed=6201)
     sprig_hedge("x62_thuja_l", (-9.0, -12.0), (-9.0, 9.0), height=2.4, depth=0.9, density=130, seed=6202)
@@ -2667,8 +2690,8 @@ def shot_X62():
         rr = np.random.default_rng(6262); ring = []                  # boards r4: empty frosty field beyond the hedges -> two rings of bare trees
         for k in range(46):
             a_ = 2 * math.pi * (k + rr.uniform(-0.35, 0.35)) / 46; r_ = rr.uniform(24.0, 34.0) if k % 2 else rr.uniform(36.0, 48.0)
-            ring.append((r_ * math.cos(a_), r_ * math.sin(a_), rr.uniform(1.8, 2.9), rr.uniform(0, 6.28)))
-        x02_bare_trees(tr, ring)
+            ring.append((r_ * math.cos(a_), r_ * math.sin(a_), rr.uniform(1.2, 3.0), rr.uniform(0, 6.28)))
+        x02_bare_trees(tr, [q for k, q in enumerate(ring) if k % 2 or k % 4 == 0])            # P2-1: fewer clones, wider scale range
         fir = import_ph_model("fir_sapling_medium", loc=(0, 0, -200))
         for k, (x, y, sc) in enumerate(((-20.0, 24.0, 1.1), (-6.0, 30.0, 1.25), (9.0, 29.0, 1.15), (24.0, 18.0, 1.2), (-27.0, 9.0, 1.1), (20.0, -14.0, 1.05), (-24.0, -12.0, 1.15))):
             instance(fir, (x, y, -0.12), rot=(0, 0, 1.3 * k), scale=sc)
@@ -2682,13 +2705,20 @@ def shot_X62():
     for c in bpy.data.objects["INST_MOCOW_L_5"].children_recursive:
         if c.type == "MESH": rc.objects.link(c)
     gl.light_linking.receiver_collection = rc
-    gf = area("x62_fill", (-4.0, -9.0, 4.0), (0.0, 0.0, 1.5), 60, 4.0, srgb(214, 226, 248)); gf.visible_glossy = False
+    gf = area("x62_fill", (-4.0, -9.0, 4.0), (0.0, 0.0, 1.5), 35, 4.0, srgb(226, 228, 232)); gf.visible_glossy = False      # P0-3: warmer, weaker
+    gi = area("x62_mocow_in", (-1.05, -0.50, 2.30), (-1.58, 0.0, 2.55), 2.5, 0.35, srgb(236, 238, 244))      # P2-4: inside of the hanger channel not a black hole
+    gi.light_linking.receiver_collection = rc
+    for k, (y, d, st) in enumerate(((26.0, 0.30, 1.0), (44.0, 0.60, 1.05))):                                   # P0-1: haze hides the flat field between the trees
+        x62_haze(f"x62_haze{k}", y, 140.0, 16.0, -0.2, d, col=(226, 224, 220), strength=st)
     S.frame_start, S.frame_end = 1, X62_END
     a_ = max(1, A.start - 2); b_ = min(X62_END, A.end + 2)
     XLIN.update(o.name for o in x62_animate(a_, b_))
-    baked_camera(smooth_path(hermite_path(X62_WP, X62_END), 6.0), fstop=4.0)
+    path, shifts = x62_level_shift(smooth_path(hermite_path(X62_WP, X62_END), 6.0))
+    baked_camera(path, fstop=4.0)
     cam = S.camera
-    for f, fs in ((1, 4.0), (150, 4.5), (215, 5.6), (320, 6.3), (400, 7.0), (480, 7.0)):
+    for f, sv in enumerate(shifts, start=1):
+        cam.data.shift_y = sv; cam.data.keyframe_insert("shift_y", frame=f)
+    for f, fs in ((1, 4.0), (150, 4.5), (160, 8.0), (200, 8.0), (215, 5.6), (320, 6.3), (400, 7.0), (480, 7.0)):     # P1-2: f/8 while rafter 5 passes the lens
         cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
     S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.35
 

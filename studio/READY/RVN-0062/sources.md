@@ -9,4 +9,4 @@
 | «Stal ocynkowana ogniowo, malowana proszkowo na czarno»; три способа покупки (в посте) | `studio/AUTOMATION/PLAN_XMAS.md` («Можно»), факты руководства 15.12.2026 |
 
 Не утверждаем: что верх krokwi вровень с belką (сечение krokwi в модели не подтверждено владельцем), размеры, нагрузки, сроки монтажа, цены, сертификаты, породу дерева. Шурупы снизу krokwi 5 в ролике ещё не вкручены (krokiew только что положена) — это не утверждение о крепеже.
-Ассеты: Poly Haven CC0 (coated_pine, leafy_grass, concrete_floor_worn_001, brick_factory_01 HDRI, island_tree_02 без листьев, fir_sapling_medium, shrub_04), Kenney CC0 impacts (`videos/weekly/sfx`), Moodist (wind, crows — лицензия Pixabay/CC0 проекта), подпись S1 — собственная, голос VoxCPM2 (Apache-2.0).
+Ассеты: Poly Haven CC0 (coated_pine, leafy_grass, concrete_floor_worn_001 — фундаменты, brick_factory_01 — только HDRI-освещение, island_tree_02 без листьев, fir_sapling_medium, shrub_04 — веточки живой изгороди), Kenney CC0 impacts (`videos/weekly/sfx`), Moodist (wind, crows — лицензия Pixabay/CC0 проекта), подпись S1 — собственная, голос VoxCPM2 (Apache-2.0).
