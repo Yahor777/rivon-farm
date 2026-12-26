@@ -3503,12 +3503,13 @@ XCYC["X64"] = dict(transparent_max_bounces=32)    # gust puffs overlap
 X20_END = 480
 X20_FENCE = 3.60                      # plot half-width (fences)
 X20_TERR = (-2.55, 2.55, -3.75, 4.00)
-X20_WP = [                                                    # r3 after pre-final r1: hook reads as a corridor, higher over C1, no stop-and-go f255-330
+X20_WP = [                                                    # r4 after final QA r1 (D1/D2): one even glide C1 -> under the end beam (sim: peak 5.7 px/f @270, Mocowanie unoccluded from f194)
     (1,   (0.30, -16.8, 6.30), (0.00, -4.0, 0.50), 24.0),     # hook: high over the back of the plot, lawn >= 55 % of the frame
     (80,  (0.00, -10.5, 4.20), (-0.60, -2.8, 1.60), 26.0),
-    (150, (-2.50, -4.70, 3.05), (-1.70, -2.98, 2.50), 36.0),  # corner C1 from above the node: Trojak 3D reads as a 3D sleeve («Belki trzyma Trojak 3D,» f136-186)
-    (185, (-2.15, -4.35, 2.80), (-1.62, -2.90, 2.52), 40.0),
-    (235, (-0.95, -3.75, 2.18), (-1.66, -2.40, 2.50), 34.0),  # under the end beam: inner face of the long beam, rafters 0-2 in Mocowanie belek 2
+    (140, (-2.50, -4.70, 3.05), (-1.70, -2.98, 2.50), 36.0),  # corner C1 from above the node: Trojak 3D reads as a 3D sleeve («Belki trzyma Trojak 3D,» f136-186)
+    (170, (-2.00, -4.40, 2.72), (-1.66, -2.80, 2.52), 38.0),
+    (207, (-1.30, -4.00, 2.30), (-1.66, -2.50, 2.51), 35.0),  # dipping under the end beam: Mocowanie belek 2 in view from f194 («a krokwie Mocowanie belek 2.» f194-246)
+    (242, (-0.95, -3.75, 2.18), (-1.66, -2.40, 2.50), 34.0),  # inner face of the long beam, rafters 0-2 in Mocowanie belek 2
     (290, (-0.78, -3.05, 2.00), (-1.05, -1.20, 2.05), 31.0),
     (335, (-0.88, -2.55, 1.85), (-0.15, -0.35, 1.40), 29.0),
     (395, (-0.95, -2.10, 1.75), (0.30, 0.20, 1.05), 28.0),    # under the pergola
@@ -3564,6 +3565,8 @@ def shot_X20():
     polish_house("x20_house", 0.0, 4.0 + 4.25, 0.0, W=21.6, D=8.5, H=5.8, pitch=40.0, openings=ops,
                  door=(1.0, 0.02, 2.3, 2.25), furnish=True, tint=(236, 229, 216), lit=0.0, downpipes=(-3.62, 3.62), plinth_z=-0.16)
     x04_house_details(0.0, 4.0, W=21.6, D=8.5, H=5.8, pitch=40.0, clad=False)
+    shm = bpy.data.materials.get("x20_house_shade")                       # QA r1 D3: the floor-lamp shade glowed in the HS door on a sunny morning -> off
+    if shm: shm.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.0
     for sx in (-1, 1):                                                     # neighbours' high plank fences along the plot
         plank_fence(f"x20_fence{sx}", (sx * F_, 4.0), (sx * F_, -17.0), h=1.85, seed=20 + sx)
     sprig_hedge("x20_hedge_back", (-F_, -17.4), (F_, -17.4), height=2.2, depth=0.9, density=110, seed=2001)
