@@ -1,10 +1,11 @@
 # Серия xmas — рабочее состояние для следующих запусков (обновляет каждый запуск)
 
-## Счёт: READY 10/14 (на 25.12 19:30 Варшава, конец дневного запуска 25.12 13:41)
+## Счёт: READY 11/14 (на 26.12 04:25 Варшава, конец вечернего запуска 25.12 20:41)
 
 **ЧТО ДЕЛАТЬ ПЕРВЫМ (запуск 26.12 06:41):**
-1. RVN-0005 (Akademia «Drewno na pergolę maluj przed montażem») — финальный рендер 1080 на ферме запущен 26.12 00:25 (8 шотов `studio/RVN-0005-A05_1 / _3 / _4 / _4B / _5 / _6A / _6 / _7`, 40 spp, 39 частей). Если вечерний запуск не успел собрать: `AUTOMATION/assemble_a05.sh /home/claude/a05final` (без суффикса = финал) → проверить S5 первым (условие r2: торец темнеет ≥ 20 уровней без серой дымки, пласть светлее торца и с бликом) → независимый финальный QA (≥ 90) → пакет `READY/RVN-0005` (post.md, captions.srt, sources.md уже лежат; нужны mp4, cover.jpg, qa_report.md, package.json) + ветка `ready/RVN-0005`.
-2. Затем следующий ролик (нужно ещё 3–4): кандидаты ниже.
+1. Ферма пуста, в работе ничего нет. RVN-0005 — READY 90 (пакет `READY/RVN-0005`, ветка `ready/RVN-0005`). Нужно ещё 3 ролика.
+2. Следующий — из «Кандидатов» ниже (не Akademia про покрытие подряд: RVN-0005 уже про лазурь/торцы → «Impregnacja zanurzeniowa» отложить на потом). Предпочтительно Detail или Projects (в READY: Motion 6, Projects 2, Detail 2, Akademia 1). Новый голос — VoxCPM2 (swap 6 ГБ, см. уроки 24.12), до 40 мин.
+3. Механика RVN-0005 пригодна для новых роликов: `a05_shots.py` (кисть hair-curves по кадру, ghost-«рентген» стали с контуром, stroke_mask2), сборка `assemble_a05.sh` (несколько шотов фермы → concat → Remotion), голос — статическое усиление.
 
 Кандидаты на оставшиеся слоты (не сборка той же перголы; факты только из PLAN_XMAS / CLAUDE.md):
 - **RVN-0005 (Akademia, пилот, уже почти готов к аниматику!)** «Drewno na pergolę maluj przed montażem»: досье 21 источник, script v2 + Polish Editor + fact-check, голос v1 записан (метод v3, `IN_PRODUCTION/RVN-0005/voice/voice_v1.wav`, WER 0, spk_sim 0,90–0,92), сцены P1–P7 в `SCENES/akademia_wood/protect_scenes.py`, доски r2 + ревью досок GO (прогноз 87, 90–92 с желательными). Стоял в SCRIPT_APPROVAL с 09.12 — по разрешению 22.12 можно писать SCRIPT_APPROVED (факты — общие советы с источниками + геометрия STEP). Дальше по `RVN-0005/STATUS.md` «Дальше (аниматик)». Проверить «Najstaranniej… bo chłoną» транскрипцией (не на слух).
@@ -26,7 +27,7 @@
 | ✅ | RVN-0007 | Słup nad ziemią, nie w ziemi (Detail, голос, 495 f) | **READY 90** (финал r1), cover f280 чистого шота | `READY/RVN-0007`, ветка `ready/RVN-0007` | на ноутбук не доставлен; рецензент: «Możecie» в FB/YT поправлено |
 | ✅ | RVN-0061 | Trzy sposoby na pergolę z RIVON (Detail, голос, 516 f) | **READY 90** (финал r1), cover f170 | `READY/RVN-0061`, ветка `ready/RVN-0061` | на ноутбук не доставлен |
 | ✅ | RVN-0012 | Części na trawie, pergola w jednym ujęciu (Motion one-shot, 450 f, озеро) | **READY 90** (pre-final 74 NO-GO → r4 → r2 CONDITIONAL GO → финал r1 89 → E-1 level 4.2/аудио 15,000 с → r1b 90), cover f22 | `READY/RVN-0012`, ветка `ready/RVN-0012` (файл = RVN-0012_v2.mp4) | на ноутбук не доставлен; владельцу на слух: насыщение ударов drive 6 vs 3 |
-| ⏳ | RVN-0005 | Drewno na pergolę maluj przed montażem (Akademia, голос v1, 774 f) | **FINAL_RENDER** (pre-final r1 75 NO-GO → r2 89 CONDITIONAL GO) | ферма `studio/RVN-0005-A05_*`, сборка `assemble_a05.sh` | финальный QA |
+| ✅ | RVN-0005 | Drewno na pergolę maluj przed montażem (Akademia, голос v1, 774 f) | **READY 90** (pre-final 75 → r2 89 → финал 88 → S5/S6 v2 → r1b 90), cover f300 (рентген Stopa) | `READY/RVN-0005`, ветка `ready/RVN-0005` | на ноутбук не доставлен; P2: левая стенка рукава в S6 синевата, S1 f62–120 кисть почти стоит |
 | — | RVN-0013 | Gdzie są łączniki w gotowej pergoli? | **REWORK** (79 → 82 → 87) | `IN_PRODUCTION/RVN-0013/qa_report_r3.md` | резерв |
 
 Уроки 25.12 (вечерний запуск 20:41, RVN-0005):
@@ -36,6 +37,9 @@
 - Мокрое → впитывание: только блеском (wet_rough/coat), альбедо монотонно темнеет; светлый wet_mul при смешивании дал «посветление» в середине (r1 P0-3). Glossy-карта на сохнущем торце даёт серую дымку.
 - `stroke_mask` даёт регулярные «зубцы» → `stroke_mask2` (длины штрихов модулированы шумом).
 - Голос: только статическое усиление до −16 LUFS + `alimiter level=disabled` (однопроходный loudnorm — динамический, запрещён `rivon_voice.json`).
+- Ферма: 39 частей одновременно шли без очереди (лимит выше 20); 1080/40 spp макро ≈ 3,5 мин/кадр на раннер, 8 шотов 774 кадра ≈ 2 ч 20 мин вместе с финализацией. Перерендер одного шота — 12 частей ≈ 60 мин.
+- coat(): количество покрытия = max(dry, wet) → мокрая плёнка не должна превышать сухую долю, иначе «впитывание» начинается с уже тёмного.
+- faster-whisper в контейнере: `av` несовместим → подавать numpy (soundfile + resample_poly 16 кГц); medium распознал «Najstaranniej» верно, «bo chłoną» → «bochłoną» (граница слов).
 
 Уроки 25.12 (дневной запуск 13:41, RVN-0004 / 0007 / 0061 / 0012):
 - Клон: старый `/home/claude/rivon-farm` (shallow) при `git pull` тянет всю историю и висит > 2 мин → клонировать заново `git clone --filter=blob:none --single-branch --branch main`.
