@@ -19,7 +19,7 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("--moodist", required=True); a.add_argument("--out", required=True); a.add_argument("--dur", type=float, default=15.0)
     a.add_argument("--wind-db", type=float, default=-25.0); a.add_argument("--trees-db", type=float, default=-31.0)
-    a.add_argument("--crows-db", type=float, default=-31.0); a.add_argument("--whoosh-db", type=float, default=-24.0)
+    a.add_argument("--crows-db", type=float, default=-31.0); a.add_argument("--whoosh-db", type=float, default=-31.0)   # QA r1 P2: whoosh was ~6 LU over S1
     o = a.parse_args()
     rng = np.random.default_rng(64); n = int(o.dur * SR)
     snd = os.path.join(o.moodist, "public", "sounds")

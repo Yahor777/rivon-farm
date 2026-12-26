@@ -3206,6 +3206,7 @@ def x64_flakes(F):
     except Exception:
         pass
     b.inputs["Alpha"].default_value = 0.85
+    b.inputs["Emission Color"].default_value = srgb(246, 248, 252) + (1,); b.inputs["Emission Strength"].default_value = 0.9   # QA r1 P1: flakes read dark grey ("ash") against the bright facade
     rr = np.random.default_rng(6464)
     doms = [((-7.0, 5.0), (-12.0, 6.0), (0.0, 6.5), 3400), ((-2.6, -1.0), (-4.2, -2.6), (2.2, 3.4), 650)]   # garden + the macro corner (dense)
     V, Fc = [], []
