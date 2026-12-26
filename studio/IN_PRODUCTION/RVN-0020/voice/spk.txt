@@ -1,0 +1,6 @@
+/home/claude/v20/A_s1.wav    cos=0.910
+/home/claude/v20/A_s2.wav    cos=0.921
+/home/claude/v20/A_s3.wav    cos=0.913
+/home/claude/v20/B_s1.wav    cos=0.911
+/home/claude/v20/B_s2.wav    cos=0.911
+/home/claude/v20/B_s3.wav    cos=0.910

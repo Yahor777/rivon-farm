@@ -1,0 +1,62 @@
+[
+ {
+  "out": "/home/claude/v20/A_s1.wav",
+  "seed": 1,
+  "text": "Ogród za szeregowcem bywa wąski jak korytarz. Belki trzyma Trojak trzy de, a krokwie Mocowanie belek dwa.",
+  "prompt_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_prompt_live_16k.wav",
+  "prompt_text": "Zanim zamówisz drewno na pergolę, zadaj sprzedawcy trzy proste pytania. Łącznik musi pasować do prawdziwego przekroju, nie do tego z cennika.",
+  "reference_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_ref_16k.wav",
+  "cfg": 2.0,
+  "steps": 10
+ },
+ {
+  "out": "/home/claude/v20/A_s2.wav",
+  "seed": 2,
+  "text": "Ogród za szeregowcem bywa wąski jak korytarz. Belki trzyma Trojak trzy de, a krokwie Mocowanie belek dwa.",
+  "prompt_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_prompt_live_16k.wav",
+  "prompt_text": "Zanim zamówisz drewno na pergolę, zadaj sprzedawcy trzy proste pytania. Łącznik musi pasować do prawdziwego przekroju, nie do tego z cennika.",
+  "reference_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_ref_16k.wav",
+  "cfg": 2.0,
+  "steps": 10
+ },
+ {
+  "out": "/home/claude/v20/A_s3.wav",
+  "seed": 3,
+  "text": "Ogród za szeregowcem bywa wąski jak korytarz. Belki trzyma Trojak trzy de, a krokwie Mocowanie belek dwa.",
+  "prompt_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_prompt_live_16k.wav",
+  "prompt_text": "Zanim zamówisz drewno na pergolę, zadaj sprzedawcy trzy proste pytania. Łącznik musi pasować do prawdziwego przekroju, nie do tego z cennika.",
+  "reference_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_ref_16k.wav",
+  "cfg": 2.0,
+  "steps": 10
+ },
+ {
+  "out": "/home/claude/v20/B_s1.wav",
+  "seed": 1,
+  "text": "Ogród za szeregowcem bywa wąski jak korytarz. Pod pergolą ten kawałek tarasu to już kącik na kawę.",
+  "prompt_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_prompt_live_16k.wav",
+  "prompt_text": "Zanim zamówisz drewno na pergolę, zadaj sprzedawcy trzy proste pytania. Łącznik musi pasować do prawdziwego przekroju, nie do tego z cennika.",
+  "reference_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_ref_16k.wav",
+  "cfg": 2.0,
+  "steps": 10
+ },
+ {
+  "out": "/home/claude/v20/B_s2.wav",
+  "seed": 2,
+  "text": "Ogród za szeregowcem bywa wąski jak korytarz. Pod pergolą ten kawałek tarasu to już kącik na kawę.",
+  "prompt_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_prompt_live_16k.wav",
+  "prompt_text": "Zanim zamówisz drewno na pergolę, zadaj sprzedawcy trzy proste pytania. Łącznik musi pasować do prawdziwego przekroju, nie do tego z cennika.",
+  "reference_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_ref_16k.wav",
+  "cfg": 2.0,
+  "steps": 10
+ },
+ {
+  "out": "/home/claude/v20/B_s3.wav",
+  "seed": 3,
+  "text": "Ogród za szeregowcem bywa wąski jak korytarz. Pod pergolą ten kawałek tarasu to już kącik na kawę.",
+  "prompt_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_prompt_live_16k.wav",
+  "prompt_text": "Zanim zamówisz drewno na pergolę, zadaj sprzedawcy trzy proste pytania. Łącznik musi pasować do prawdziwego przekroju, nie do tego z cennika.",
+  "reference_wav_path": "/home/claude/rivon-farm/studio/AUDIO_LIBRARY/voice/rivon_voice_ref_16k.wav",
+  "cfg": 2.0,
+  "steps": 10
+ }
+]
