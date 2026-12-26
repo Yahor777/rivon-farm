@@ -3011,9 +3011,9 @@ X64_WP = [
     (60,  (-1.86, -3.62, 2.80), (-1.58, -2.96, 2.61), 50.0),    #   slow slide to the right along end beam A
     (120, (-1.62, -3.70, 2.86), (-1.40, -2.95, 2.62), 46.0),
     (200, (-1.10, -4.60, 3.35), (-1.00, -2.40, 2.45), 34.0),    # crane up/back: the white lines of the rafters
-    (290, (-2.60, -7.20, 4.40), (-0.40, -0.80, 1.70), 28.0),
-    (380, (-4.20, -8.90, 4.20), (-0.10, -0.20, 1.35), 26.0),
-    (450, (-4.55, -9.30, 4.10), (-0.05, -0.10, 1.30), 26.0),    # wide 3/4: pergola, house, firs; snow ground in the logo zone
+    (290, (-2.30, -5.60, 3.65), (-0.25, -0.50, 1.80), 26.0),
+    (380, (-3.02, -6.05, 3.30), (0.00, 0.15, 1.75), 24.0),
+    (450, (-3.15, -6.25, 3.25), (0.05, 0.20, 1.75), 24.0),    # boards r1: closer wide 3/4 - pergola fills the frame, less empty snow
 ]
 X64_SNOW_Z = 0.022                    # snow ground level (2 cm over the footings)
 
@@ -3027,8 +3027,8 @@ def x64_snow_mat(name="x64_snow", sparkle=1.0):
     except Exception:
         pass
     P = T.n("ShaderNodeNewGeometry").outputs["Position"]
-    n1 = T.noise(P, 18.0, 4.0, 0.6); n2 = T.noise(P, 220.0, 2.0, 0.5)
-    h = T.math("ADD", T.math("MULTIPLY", n1.outputs["Fac"], 0.7), T.math("MULTIPLY", n2.outputs["Fac"], 0.3))
+    n0 = T.noise(P, 0.9, 3.0, 0.5); n1 = T.noise(P, 18.0, 4.0, 0.6); n2 = T.noise(P, 220.0, 2.0, 0.5)
+    h = T.math("ADD", T.math("ADD", T.math("MULTIPLY", n0.outputs["Fac"], 6.0), T.math("MULTIPLY", n1.outputs["Fac"], 0.7)), T.math("MULTIPLY", n2.outputs["Fac"], 0.3))   # + wind ripples / soft drifts
     bp = T.n("ShaderNodeBump"); bp.inputs["Distance"].default_value = 0.004; bp.inputs["Strength"].default_value = 0.35
     T.l(h, bp.inputs["Height"]); T.l(bp.outputs[0], b.inputs["Normal"])
     if sparkle:                                                        # sparse crystal glints: tiny facets with low roughness
@@ -3053,8 +3053,8 @@ def x64_cap(name, x0, x1, y0, y1, z0, H, mat, axis="x", seed=0, ov=0.008, end_ta
     nL = max(8, int((L1 - L0) / 0.012)); nW = 18
     s = np.linspace(0.0, 1.0, nL + 1); u = np.linspace(-1.0, 1.0, nW + 1)
     # soft variation along the length (sum of sines with random phases), 0.75..1.15
-    var = 0.95 + sum(a * np.sin(2 * np.pi * (k * s * (L1 - L0) / 0.9 + rr.uniform(0, 1))) for k, a in ((1, 0.08), (3, 0.05), (7, 0.025)))
-    lat = 0.012 * np.sin(2 * np.pi * (s * (L1 - L0) / 0.55 + rr.uniform(0, 1)))      # the crest wanders a little across
+    var = 0.97 + sum(a * np.sin(2 * np.pi * (k * s * (L1 - L0) / 2.4 + rr.uniform(0, 1))) for k, a in ((1, 0.06), (2.3, 0.03), (11.0, 0.008)))   # boards r1: no regular humps
+    lat = 0.10 * Wh * np.sin(2 * np.pi * (s * (L1 - L0) / 0.55 + rr.uniform(0, 1)))      # the crest wanders a little across
     tl = (L1 - L0)
     taper = np.ones_like(s)
     d0 = s * tl; d1 = (1 - s) * tl
@@ -3109,19 +3109,19 @@ def x64_pergola_snow():
             continue
         x0, x1 = c[0] - sz[0] / 2, c[0] + sz[0] / 2; y0, y1 = c[1] - sz[1] / 2, c[1] + sz[1] / 2
         if t["id"].startswith("BEAM_LONG"):
-            y0, y1 = -2.70, 2.70; H = 0.046; ax = "y"
+            y0, y1 = -2.715, 2.715; H = 0.046; ax = "y"
         elif t["id"].startswith("BEAM_END"):
-            x0, x1 = -1.45, 1.45; H = 0.046; ax = "x"
+            x0, x1 = -1.465, 1.465; H = 0.046; ax = "x"
         else:
             x0, x1 = -1.653, 1.653; H = 0.034; ax = "x"
-        x64_cap(f"x64_cap_{t['id']}", x0, x1, y0, y1, zt, H, sm, axis=ax, seed=640 + k, ov=0.007, end_taper=(t["kind"] != "rafter", t["kind"] != "rafter")); k += 1
+        x64_cap(f"x64_cap_{t['id']}", x0, x1, y0, y1, zt, H, sm, axis=ax, seed=640 + k, ov=0.007, end_taper=(False, False)); k += 1          # caps run into the Trojak caps / beam caps: no valley at the joints
     for sx in (-1, 1):                                               # Trojak 3D top plates (L: two arms 0.30 x 0.10 from the corner, z 2.600)
         for sy in (-1, 1):
             cx, cy = sx * 1.75, sy * 3.0
             xa = sorted((cx, cx - sx * 0.30)); ya = sorted((cy, cy - sy * 0.10))
-            x64_cap(f"x64_capT_x{sx}{sy}", xa[0], xa[1], ya[0], ya[1], 2.600, 0.048, sm, axis="x", seed=700 + k, ov=0.006); k += 1
-            xb = sorted((cx, cx - sx * 0.10)); yb = sorted((cy - sy * 0.09, cy - sy * 0.30))
-            x64_cap(f"x64_capT_y{sx}{sy}", xb[0], xb[1], yb[0], yb[1], 2.600, 0.048, sm, axis="y", seed=720 + k, ov=0.006, end_taper=(sy > 0, sy < 0)); k += 1
+            x64_cap(f"x64_capT_x{sx}{sy}", xa[0], xa[1], ya[0], ya[1], 2.600, 0.048, sm, axis="x", seed=700 + k, ov=0.006, end_taper=(sx < 0, sx > 0)); k += 1
+            xb = sorted((cx, cx - sx * 0.10)); yb = sorted((cy, cy - sy * 0.30))          # boards r2: overlap the x-arm cap (no V at the corner)
+            x64_cap(f"x64_capT_y{sx}{sy}", xb[0], xb[1], yb[0], yb[1], 2.600, 0.048, sm, axis="y", seed=720 + k, ov=0.006, end_taper=(False, False)); k += 1
 
 
 def x64_flakes(F):
@@ -3157,16 +3157,22 @@ def x64_flakes(F):
 
 
 def shot_X64():
-    day_sun(5.2, 9.0, 205.0, sky_strength=0.12, col=(255, 206, 160), hdri=1.0, clamp=2.0)      # low warm sun from behind-left: rim on the snow caps
+    day_sun(5.4, 12.0, 330.0, sky_strength=0.12, col=(255, 208, 164), hdri=1.0, clamp=2.0)     # low warm sun from the right/front (+x,-y): snow caps rim-lit, long blue shadows toward camera-left
     sg = x64_snow_mat("x64_snow_ground", sparkle=1.0)
     rbox("x64_ground", (600, 600, 0.02), (0, 0, X64_SNOW_Z - 0.01), sg, bevel=0)
     rr = np.random.default_rng(6401)
     for k in range(26):                                              # soft drifts (flattened spheres) along hedges/house, away from the pergola
         a_ = rr.uniform(0, 6.283); r_ = rr.uniform(6.5, 14.0)
         FL.sphere(f"x64_drift{k}", 1.0, (r_ * math.cos(a_), r_ * math.sin(a_) + 2.0, X64_SNOW_Z - 0.55), sg, COL, seg=24, scale=(rr.uniform(1.2, 2.6), rr.uniform(0.8, 1.6), 0.6))
+    for k, (x, y, r) in enumerate(((2.9, 3.6, 0.5), (-3.1, 4.2, 0.55), (-4.4, -1.2, 0.6), (4.6, -2.8, 0.5), (-2.6, -5.6, 0.45), (3.4, 6.4, 0.6))):
+        sprig_ball(f"x64_shrub_{k}", (x, y, X64_SNOW_Z), r, density=160, flowers=None, seed=6430 + k)     # snowy shrubs (shared sprig material is snowified below)
+    bm_ = wood("x64_bench", PINE, seed=0.31, rough_side=0.6, checks=True, end_dust=False)
+    beam("x64_bench_top", 1.7, (0.55, 0.8, 0.45), bm_, rot=(math.radians(90), 0, 0), w=0.38, h=0.07, r=0.006)
+    for sy in (-1, 1): beam(f"x64_bench_leg{sy}", 0.42, (0.55, 0.8 + sy * 0.6, 0.21), bm_, rot=(0, 0, 0), w=0.30, h=0.08, r=0.005)
     styled_pergola(0.47)
     x16_footings()
     x64_pergola_snow()
+    x64_cap("x64_cap_bench", 0.36, 0.74, 0.0, 1.6, 0.485, 0.05, bpy.data.materials["x64_snow_cap"], axis="y", seed=6499, ov=0.006)
     pine = bpy.data.materials.get("pine_x")
     if pine: x64_snowify(pine, amt=0.85, lo=0.92, hi=0.99, scale=30.0)       # only true tops (screw heads, rafter ends) get a dusting
     polish_house("x64_house", 0.6, 9.8, 0.0, W=11.0, D=8.6, H=5.6, pitch=40.0,
@@ -3179,7 +3185,6 @@ def shot_X64():
     x62_frost_sprigs()
     coll = sprig_lib(); x64_snowify(coll.objects[0].data.materials[0], amt=0.95, lo=0.15, hi=0.6, scale=40.0)
     sprig_hedge("x64_hedge_l", (-8.0, -14.0), (-8.0, 5.2), height=2.0, depth=0.9, density=110, seed=6411)
-    sprig_hedge("x64_hedge_r", (8.4, -14.0), (8.4, 5.2), height=2.0, depth=0.9, density=110, seed=6412)
     plank_fence("x64_fence_b", (-8.0, 15.2), (9.0, 15.2), h=1.5, seed=64)
     for o in bpy.data.objects:
         if o.name.startswith("x64_fence") and o.type == "MESH":
@@ -3188,7 +3193,8 @@ def shot_X64():
                     m2 = ms.material.copy(); m2.name = ms.material.name + "_x64s"; x64_snowify(m2, 0.95, 0.6, 0.9); ms.material = m2
     try:
         tr = import_ph_model("island_tree_02", loc=(0, 0, -150))
-        bare = x02_bare_trees(tr, [(-11.5, 6.0, 1.3, 0.4), (11.8, 8.0, 1.4, 2.2), (-13.0, -6.0, 1.2, 4.1), (13.5, -4.0, 1.3, 1.0), (-4.0, 20.0, 1.7, 3.1), (6.0, 21.0, 1.8, 0.8),
+        bare = x02_bare_trees(tr, [(-11.0, -9.0, 1.5, 2.0), (-13.5, -3.0, 1.6, 4.4), (-10.0, -15.0, 1.4, 0.9),      # left of the set: long blue branch shadows over the foreground snow
+                                    (-11.5, 6.0, 1.3, 0.4), (11.8, 8.0, 1.4, 2.2), (-13.0, -6.0, 1.2, 4.1), (-4.0, 20.0, 1.7, 3.1), (6.0, 21.0, 1.8, 0.8),
                                     (-16.0, 16.0, 1.9, 5.0), (17.0, 18.0, 2.0, 2.7)])
         done = set()
         for r_ in bare:
@@ -3203,7 +3209,7 @@ def shot_X64():
                 for ms in c.material_slots:
                     if ms.material and ms.material.name not in done:
                         x64_snowify(ms.material, 0.95, 0.1, 0.55, 26.0); done.add(ms.material.name)
-        for k, (x, y, sc) in enumerate(((-6.6, 7.5, 1.0), (7.4, 6.8, 1.1), (-10.5, 13.0, 1.2), (10.0, 13.5, 1.15), (-12.0, -1.0, 1.05), (12.5, 1.5, 1.1),
+        for k, (x, y, sc) in enumerate(((-6.6, 7.5, 1.0), (7.4, 6.8, 1.1), (-10.5, 13.0, 1.2), (10.0, 13.5, 1.15), (-12.0, -1.0, 1.05), (14.5, 9.5, 1.1),
                                         (-3.0, 24.0, 1.3), (4.0, 26.0, 1.35), (-20.0, 8.0, 1.2), (20.0, 10.0, 1.25))):
             instance(fir, (x, y, X64_SNOW_Z - 0.05), rot=(0, 0, 1.7 * k), scale=sc)
     except Exception as e:
@@ -3233,5 +3239,5 @@ def shot_X64():
     S.render.use_motion_blur = False
 
 
-XSHOTS["X64"] = shot_X64; XEXPO["X64"] = -0.35; XBAKED.add("X64")
+XSHOTS["X64"] = shot_X64; XEXPO["X64"] = -0.12; XBAKED.add("X64")
 XCYC["X64"] = dict(transparent_max_bounces=8)
