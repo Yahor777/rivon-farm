@@ -3027,8 +3027,8 @@ X64_WP = [
     (120, (-1.62, -3.70, 2.86), (-1.40, -2.95, 2.62), 46.0),
     (200, (-1.10, -4.60, 3.35), (-1.00, -2.40, 2.45), 34.0),    # crane up/back: the white lines of the rafters
     (290, (-2.30, -5.60, 3.65), (-0.25, -0.50, 1.80), 26.0),
-    (380, (-0.86, -7.25, 3.08), (0.45, 0.45, 1.35), 24.0),     # boards r3: frontal, slightly from the left: posts at the frame edges,
-    (450, (-0.65, -7.47, 3.00), (0.50, 0.50, 1.30), 24.0),     #   house centred, logo zone = clean snow between C1 and C2    # boards r1: closer wide 3/4 - pergola fills the frame, less empty snow
+    (380, (-0.86, -7.25, 3.95), (0.45, 0.45, 1.20), 24.0),     # boards r3: frontal, slightly from the left: posts at the frame edges,
+    (450, (-0.65, -7.47, 3.90), (0.50, 0.50, 1.15), 24.0),     #   house centred, logo zone = clean snow between C1 and C2    # boards r1: closer wide 3/4 - pergola fills the frame, less empty snow
 ]
 X64_SNOW_Z = 0.022                    # snow ground level (2 cm over the footings)
 
