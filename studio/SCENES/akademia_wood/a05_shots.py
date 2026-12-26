@@ -336,13 +336,16 @@ def shot_A05_5():
         endf = face(T, nxw, -1.0); front = face(T, nyw, -1.0)
         frp = m_and(T, front, stroke_mask2(T, xw, zw, B["x0"] - 0.01, B["x0"] + 0.045, B["top"] - 0.01, B["top"] + BEAM + 0.01, Pw,
                                            streak=420.0, feather=0.022, seed=9.0))
-        endwet = T.math("MULTIPLY", endf, 1.0 - soak)
-        dry = m_or(T, endf, frp)
+        # final QA r1 D-1: the end grain starts as a fresh, lighter coat and drinks it in (darkens >= 20 levels, monotonic);
+        # coat() uses max(dry, wet) as the coat amount, so the end's wet film is kept <= its dry amount
+        e_amt = 0.78 + 0.22 * soak
+        endwet = T.math("MULTIPLY", endf, (1.0 - soak) * e_amt)
+        dry = m_or(T, T.math("MULTIPLY", endf, e_amt), frp)
         wet = m_or(T, endwet, frp)
         return dry, wet
-    k = 1.0 - 0.38 * soak
+    k = 1.0 - 0.34 * soak
     endc = srgb(150, 138, 128); endc = tuple(c * k for c in endc)
-    coat(m, bld, wet_coat=0.30, wet_rough=0.12, wet_mul=srgb(238, 232, 226), end_mul=endc, coat_rough=0.10)
+    coat(m, bld, wet_coat=0.20, wet_rough=0.14, wet_mul=srgb(238, 232, 226), end_mul=endc, coat_rough=0.16)
     beam("beam_ws", L, (xc, B["y"], B["top"] + BEAM / 2), m, r=0.0018)
     tgt = (B["x0"] + 0.020, B["y"] - 0.030, B["top"] + 0.038)
     camera([(1, (B["x0"] - 0.235, B["y"] - 0.43, B["top"] + 0.18), tgt, 100), (A05_5_END, (B["x0"] - 0.175, B["y"] - 0.36, B["top"] + 0.14), tgt, 100)], fstop=6.3)
@@ -352,7 +355,7 @@ def shot_A05_5():
     camm = Vector((B["x0"] - 0.205, B["y"] - 0.395, B["top"] + 0.16))
     for nm_, p_, ax in (("p5_face", (B["x0"] + 0.035, B["y"] - BEAM / 2, B["top"] + 0.050), 1),):                     # (no end-grain card: on the drying end it read as a grey haze, full-res f48)
         d = Vector(p_) - camm; d[ax] = -d[ax]
-        glint_card(nm_, tuple(Vector(p_) + d.normalized() * 1.0), p_, float(os.environ.get("A5_S5G", "3")), 0.20, 0.06, receivers=[bm_])
+        glint_card(nm_, tuple(Vector(p_) + d.normalized() * 1.0), p_, float(os.environ.get("A5_S5G", "1.1")), 0.12, 0.04, receivers=[bm_])   # QA r1 D-2: no milky blob
     S.frame_start, S.frame_end = 1, A05_5_END
 
 
@@ -384,6 +387,12 @@ def shot_A05_6():
     """Camera on the beam axis: the dry, matte coated end beam slides along its axis into the open arm of Trojak C1
     and seats (soft 3 mm settle) on «skręcaj»."""
     garden_set(dict(energy=4.6, elev=30.0, az=-5.0))
+    # final QA r1 D-3: the HDRI sky reflected blue in the RAL 9005 top faces -> desaturate the HDRI (non-camera rays)
+    wn = S.world.node_tree; env = [n for n in wn.nodes if n.type == "TEX_ENVIRONMENT"][0]
+    hs = wn.nodes.new("ShaderNodeHueSaturation"); hs.inputs["Saturation"].default_value = 0.35
+    for lk in list(env.outputs[0].links):
+        to = lk.to_socket; wn.links.remove(lk); wn.links.new(hs.outputs[0], to)
+    wn.links.new(env.outputs[0], hs.inputs["Color"])
     pergola(lambda nm: obj_coat_all(nm, 0.61))
     bpy.data.objects.remove(bpy.data.objects["BEAM_END_A"], do_unlink=True)
     remove_screws_near([(-1.500, -2.950, 2.501), (-1.550, -2.901, 2.55025)], tol=0.01)
