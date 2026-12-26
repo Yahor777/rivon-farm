@@ -2594,6 +2594,11 @@ def x62_level_shift(path):
         t2 = tgt.lerp(lvl, w)
         need = (1190.0 - max(y_of(loc, t2, lens, p) for p in feet)) / 1920.0
         out.append((loc, t2, lens)); sh.append(sB + (need - sB) * w)
+    # final QA r1 P0: f337-371 the front footings are behind/level with the camera (depth <= 0) -> need explodes
+    # (shift -0.14 -> -4.5). Replace that window by a smooth cubic from the f336 value to the f372 value.
+    a, b = 336, 372; s0, s1 = sh[a - 1], sh[b - 1]
+    for f in range(a + 1, b):
+        u = (f - a) / float(b - a); sh[f - 1] = s0 + (s1 - s0) * (u * u * (3 - 2 * u))
     return out, sh
 
 
@@ -2724,3 +2729,233 @@ def shot_X62():
 
 
 XSHOTS["X62"] = shot_X62; XEXPO["X62"] = 0.15; XBAKED.add("X62")
+
+
+# ======================================================================================================================
+# X63 = RVN-0063 «Cała belka, razem z końcami» (Akademia, voice): a covered timber yard, an open galvanised dip bath.
+# A planed beam hangs on two textile slings (they leave the top of the frame), goes down into the preservative - the end
+# grain goes under too - stays submerged, comes back up wet: macro of the wet end grain (gloss soaks in faster than on the
+# side faces), drops fall back into the bath; pull back to the yard. No RIVON steel in this film (nothing black).
+# Every moving thing is keyed on each integer frame in A.start-2..A.end+2 (farm: one process per frame).
+X63_END = 510
+X63_SURF = 0.48                     # liquid surface z
+X63_HALF = 1.50                     # beam 3.0 m along x, ends at +-1.5
+X63_W = 0.094
+X63_WP = [
+    (1,   (2.50, -0.78, 1.22), (1.28, 0.00, 0.50), 30.0),     # hook: above the bath end looking down at the surface, beam already going down
+    (110, (2.32, -0.64, 1.08), (1.36, 0.00, 0.47), 34.0),     #   push in while the end goes under the surface
+    (175, (2.26, -0.60, 1.04), (1.40, 0.00, 0.48), 35.0),
+    (255, (1.98, -0.36, 0.95), (1.50, 0.00, 0.92), 55.0),     # beam comes up (target follows the beam, x63_follow): macro of the wet end grain
+    (305, (1.94, -0.31, 0.95), (1.50, 0.00, 0.925), 59.0),    #   slow push, drops off the lower arris (no overshoot: evenly spaced keys)
+    (355, (1.92, -0.29, 0.955), (1.50, 0.00, 0.925), 62.0),
+    (390, (2.15, -0.75, 1.05), (1.25, 0.05, 0.90), 48.0),     # pull back to the yard
+    (440, (3.15, -2.55, 1.38), (0.45, 0.20, 0.80), 30.0),
+    (510, (3.70, -3.30, 1.55), (0.20, 0.30, 0.75), 28.0),
+]
+
+
+def x63_beam_z(f):
+    """beam centre z: down into the bath (moving on f1), submerged, up, hangs dripping."""
+    u = max(0.0, min(1.0, (f + 25.0) / 185.0)); down = 0.20 + 0.88 * (1 - u) ** 1.7       # end face goes under ~f56-75 ("razem z końcami")
+    up = _x16_e(f, (172.0, 240.0))
+    return down + (0.93 - 0.20) * up + 0.002 * math.sin(f * 0.11) * _x16_e(f, (240.0, 290.0))
+
+
+def x63_emerge():
+    """first frame the beam bottom is above the surface (end face fully out)"""
+    for f10 in range(1720, 3000):
+        f = f10 / 10.0
+        if x63_beam_z(f) - X63_W / 2 > X63_SURF + 0.002: return f
+    return 300.0
+
+
+def x63_wet_mat(m):
+    """Wet overlay on the hero beam: darker + glossier; end grain (object |N.z|) and side faces have their own
+    wetness/gloss values (Value nodes 'wet_end', 'wet_side', 'gl_end', 'gl_side', keyed per frame)."""
+    T = NT(m); b = T.b
+    vals = {}
+    for k in ("wet_end", "wet_side", "gl_end", "gl_side"):
+        v = T.n("ShaderNodeValue"); v.name = v.label = k; v.outputs[0].default_value = 0.0; vals[k] = v
+    geo = T.n("ShaderNodeNewGeometry"); sn = T.n("ShaderNodeSeparateXYZ"); T.l(geo.outputs["Normal"], sn.inputs[0])
+    isend = T.math("MINIMUM", T.math("MAXIMUM", T.maprange(T.math("ABSOLUTE", sn.outputs[0]), 0.6, 0.9, 0.0, 1.0), 0.0), 1.0)       # hero beam lies along world X: end faces = |N.x|
+    wet = T.math("ADD", T.math("MULTIPLY", isend, vals["wet_end"].outputs[0]), T.math("MULTIPLY", T.math("SUBTRACT", 1.0, isend), vals["wet_side"].outputs[0]))
+    gl = T.math("ADD", T.math("MULTIPLY", isend, vals["gl_end"].outputs[0]), T.math("MULTIPLY", T.math("SUBTRACT", 1.0, isend), vals["gl_side"].outputs[0]))
+    bc = b.inputs["Base Color"]; src = bc.links[0].from_socket
+    dk = T.mix(T.math("MULTIPLY", wet, 0.85), src, srgb(140, 118, 96), "MULTIPLY")      # boards r3: wet = darker, not more orange
+    T.l(dk, bc)
+    b.inputs["Coat IOR"].default_value = 1.40; b.inputs["Coat Roughness"].default_value = 0.03
+    T.l(T.math("MULTIPLY", gl, 0.55), b.inputs["Coat Weight"])
+    return vals
+
+
+def x63_liquid_mat():
+    m, T = new_mat("x63_liquid"); b = T.b; N = T.N; out = N["Material Output"]
+    b.inputs["Base Color"].default_value = (1, 1, 1, 1); b.inputs["Transmission Weight"].default_value = 1.0
+    b.inputs["Roughness"].default_value = 0.02; b.inputs["IOR"].default_value = 1.36
+    va = T.n("ShaderNodeVolumeAbsorption"); va.inputs["Color"].default_value = srgb(214, 178, 120) + (1,); va.inputs["Density"].default_value = 3.0
+    T.l(va.outputs[0], out.inputs["Volume"])
+    geo = T.n("ShaderNodeNewGeometry"); amp = T.n("ShaderNodeValue"); amp.name = amp.label = "ripple"; amp.outputs[0].default_value = 0.15
+    ph = T.n("ShaderNodeValue"); ph.name = ph.label = "phase"
+    nz = T.noise(geo.outputs["Position"], 9.0, 3.0, 0.55, dim="4D"); T.l(ph.outputs[0], nz.inputs["W"])
+    bp = T.n("ShaderNodeBump"); bp.inputs["Distance"].default_value = 0.002; T.l(nz.outputs["Fac"], bp.inputs["Height"]); T.l(amp.outputs[0], bp.inputs["Strength"])
+    T.l(bp.outputs[0], b.inputs["Normal"])
+    return m, amp, ph
+
+
+def x63_galv():
+    m = plain("x63_galv", srgb(176, 181, 184), rough=0.36, metal=0.95, noise_bump=0.15, noise_scale=90.0, col_var=0.10)
+    T = NT(m); b = T.b; P = T.n("ShaderNodeNewGeometry").outputs["Position"]
+    vo = T.n("ShaderNodeTexVoronoi"); vo.inputs["Scale"].default_value = 55.0; T.l(P, vo.inputs["Vector"])        # hot-dip spangle (subtle)
+    T.l(T.maprange(vo.outputs["Distance"], 0.0, 0.6, 0.31, 0.40), b.inputs["Roughness"])
+    return m
+
+
+def x63_bath():
+    g = x63_galv(); L, W, H, t = 4.0, 0.64, 0.56, 0.003
+    zb = 0.06
+    rbox("x63_bath_bot", (L, W, t), (0, 0, zb), g, bevel=0)
+    for sy in (-1, 1): rbox(f"x63_bath_y{sy}", (L, t, H), (0, sy * W / 2, zb + H / 2), g, bevel=0)
+    for sx in (-1, 1): rbox(f"x63_bath_x{sx}", (t, W, H), (sx * L / 2, 0, zb + H / 2), g, bevel=0)
+    for sy in (-1, 1): beam(f"x63_rim_y{sy}", L + 0.04, (0, sy * (W / 2 + 0.012), zb + H), g, rot=(0, math.radians(90), 0), w=0.025, h=0.025, r=0.010)
+    for sx in (-1, 1): beam(f"x63_rim_x{sx}", W + 0.05, (sx * (L / 2 + 0.012), 0, zb + H), g, rot=(math.radians(90), 0, 0), w=0.025, h=0.025, r=0.010)
+    sl = wood("x63_sleeper", PINE, seed=0.71, rough_side=0.8, checks=True, end_dust=False)
+    for x in (-1.5, -0.5, 0.5, 1.5): beam(f"x63_sleeper{x}", 0.90, (x, 0, 0.03), sl, rot=(math.radians(90), 0, 0), w=0.10, h=0.06, r=0.004)
+    lm, amp, ph = x63_liquid_mat()
+    rbox("x63_liquid", (L - 2 * t - 0.001, W - 2 * t - 0.001, X63_SURF - zb - t), (0, 0, zb + t / 2 + (X63_SURF - zb - t) / 2), lm, bevel=0)
+    return amp, ph
+
+
+def x63_slings():
+    """Two green textile round slings: a U under the beam (moves with it) + two strands up out of frame (scaled per frame)."""
+    sm = plain("x63_sling", srgb(58, 104, 62), rough=0.8, noise_bump=0.5, noise_scale=1400.0, col_var=0.12)
+    parts = []
+    hw = X63_W / 2 + 0.004
+    for sx in (-0.92, 0.92):
+        u = bpy.data.objects.new(f"x63_slU{sx}", None); FL.link(u, COL)
+        rbox(f"x63_slB{sx}", (0.05, 2 * hw, 0.006), (sx, 0, -hw), sm, bevel=0.002).parent = u
+        for sy in (-1, 1):
+            st = rbox(f"x63_slS{sx}{sy}", (0.05, 0.006, 1.0), (sx, sy * hw, 0.5), sm, bevel=0.002); parts.append((st, sx, sy))
+        parts.append((u, sx, 0))
+    return parts
+
+
+def x63_yard():
+    con = pbr("x63_floor", "concrete_floor_worn_001", scale=1.2, tint=srgb(214, 210, 204), val=1.5, sat=0.5, bump=0.6)
+    rbox("x63_floor", (14.0, 9.0, 0.10), (-1.0, 1.0, -0.05), con, bevel=0)
+    bd = wood("x63_clad", dict(early=srgb(150, 118, 86), late=srgb(118, 90, 64), knot=srgb(80, 60, 42), end_early=srgb(140, 110, 80), end_late=srgb(112, 86, 60), heart=srgb(255, 255, 255)), seed=0.33, rough_side=0.75, heart_r=0.0, checks=False, end_dust=False)
+    nb = int(14.0 / 0.14)
+    for i in range(nb):                                                    # back wall: vertical boards with shadow gaps
+        beam(f"x63_wb{i}", 3.3, (-8.0 + 0.14 * (i + 0.5), 4.2, 1.65), bd, rot=(0, 0, 0), w=0.132, h=0.022, r=0.002)
+    for i in range(int(8.0 / 0.14)):                                       # right wall
+        beam(f"x63_wr{i}", 3.3, (6.0, -3.6 + 0.14 * (i + 0.5), 1.65), bd, rot=(0, 0, math.radians(90)), w=0.132, h=0.022, r=0.002)
+    post = wood("x63_post", PINE, seed=0.27, rough_side=0.6, checks=True, end_dust=False)
+    for x in (-7.6, -3.8, 0.0, 3.8):                                       # open front/left side: timber posts of the shed
+        beam(f"x63_post{x}", 3.3, (x, -3.4, 1.65), post, rot=(0, 0, 0), w=0.14, h=0.14, r=0.004)
+    roof = plain("x63_roof", srgb(64, 56, 48), rough=0.85, noise_bump=0.6, noise_scale=40.0, col_var=0.25)
+    rbox("x63_roof", (15.0, 9.4, 0.06), (-1.0, 0.6, 3.33), roof, bevel=0)
+    for y in (-3.4, -1.2, 1.0, 3.2): beam(f"x63_purlin{y}", 14.6, (-1.0, y, 3.24), post, rot=(0, math.radians(90), 0), w=0.16, h=0.10, r=0.004)
+    # timber stacks on stickers along the back wall (no steel)
+    pine = wood("x63_stackpine", seed=0.52, checks=True); st = wood("x63_stick", PINE, seed=0.17, rough_side=0.8, checks=False)
+    rr = np.random.default_rng(63)
+    for s_, (cx, cy) in enumerate(((-2.6, 3.2), (1.2, 3.2), (4.4, 1.4))):
+        rotz = 0.0 if s_ < 2 else math.radians(90)
+        R = Matrix.Rotation(rotz, 3, "Z")
+        for lay in range(4):
+            z = 0.10 + lay * (0.094 + 0.025)
+            for yy in (-1.2, 0.0, 1.2):
+                v = R @ Vector((yy, 0, 0)); beam(f"x63_st{s_}_{lay}_{yy}", 1.0, (cx + v.x, cy + v.y, z - 0.0595), st, rot=(math.radians(90), 0, rotz), w=0.025, h=0.025, r=0.002)
+            for i in range(8 - lay % 2):
+                v = R @ Vector((rr.normal(0, 0.01), -0.42 + 0.12 * i, 0)); Lb = 3.0 + rr.uniform(-0.02, 0.02)
+                beam(f"x63_b{s_}_{lay}_{i}", Lb, (cx + v.x, cy + v.y, z), pine, rot=(0, math.radians(90), rotz), w=0.094, h=0.094, r=0.002)
+        for yy in (-1.2, 0.0, 1.2):
+            v = R @ Vector((yy, 0, 0)); beam(f"x63_base{s_}{yy}", 1.0, (cx + v.x, cy + v.y, 0.03), st, rot=(math.radians(90), 0, rotz), w=0.10, h=0.06, r=0.003)
+    # outside (left, through the open side): lawn, hedge, trees
+    lm = varied_lawn("lawn_x63", (90.0, 90.4, -90.4, -90.0), dry=0.35); tame_bounce(lm)
+    rbox("lawn", (600, 600, 0.02), (0, 0, -0.06), lm, bevel=0)
+    sprig_hedge("x63_hedge", (-16.0, -12.0), (-16.0, 10.0), height=2.2, depth=0.9, density=110, seed=6301)
+    try:
+        tr = import_ph_model("island_tree_02", loc=(0, 0, -150))
+        for k, (x, y, sc) in enumerate(((-20.0, -6.0, 1.6), (-22.0, 4.0, 1.9), (-19.0, 12.0, 1.5), (-12.0, -14.0, 1.4), (-26.0, -14.0, 2.0))):
+            instance(tr, (x, y, -0.06), rot=(0, 0, 1.1 * k), scale=sc)
+    except Exception as e:
+        print("WARN trees X63", e)
+
+
+def x63_animate(f0, f1, hero, vals, amp, ph, slings, drops):
+    em = x63_emerge()
+    H0 = hero.matrix_world.copy()
+    for f in range(f0, f1 + 1):
+        z = x63_beam_z(f)
+        hero.location.z = z; hero.keyframe_insert("location", frame=f)
+        for o, sx, sy in slings:
+            if sy == 0:
+                o.location.z = z; o.keyframe_insert("location", frame=f)
+            else:
+                top = 5.0; bot = z
+                o.location.z = (top + bot) / 2 - 0.5 * (top - bot) + 0.5 * (top - bot); o.location.z = (top + bot) / 2
+                o.scale.z = (top - bot); o.keyframe_insert("location", frame=f); o.keyframe_insert("scale", frame=f)
+        sub = z - X63_W / 2 < X63_SURF          # any part under the surface -> fully wet
+        t = max(0.0, f - em)
+        we = 1.0 if (sub or t > 0) else 0.0
+        vals["wet_end"].outputs[0].default_value = we
+        vals["wet_side"].outputs[0].default_value = we * (1.0 - 0.15 * min(1.0, t / 200.0))
+        vals["gl_end"].outputs[0].default_value = we * (0.12 + 0.88 * math.exp(-t / 55.0))      # end grain drinks the film faster
+        vals["gl_side"].outputs[0].default_value = we * (0.30 + 0.25 * math.exp(-t / 160.0))
+        for v in vals.values(): v.outputs[0].keyframe_insert("default_value", frame=f)
+        moving = abs(x63_beam_z(f + 1) - x63_beam_z(f - 1)) / 2.0
+        near = abs(z - X63_W / 2 - X63_SURF) < 0.10 or (z + X63_W / 2 > X63_SURF - 0.02 and z - X63_W / 2 < X63_SURF)
+        amp.outputs[0].default_value = 0.10 + (0.55 if near else 0.0) * min(1.0, moving / 0.004) + 0.10 * math.exp(-max(0.0, f - em) / 40.0) * (f > em)
+        ph.outputs[0].default_value = f * 0.045
+        amp.outputs[0].keyframe_insert("default_value", frame=f); ph.outputs[0].keyframe_insert("default_value", frame=f)
+        for (o, x0, y0, t0) in drops:
+            dt = f - t0
+            if dt < -10 or f < em:
+                o.hide_render = True
+            else:
+                zb = z - X63_W / 2
+                if dt < 0:                       # drop grows on the lower arris of the end face
+                    s = 0.35 + 0.65 * (1 + dt / 10.0); zz = zb - 0.0025 * s
+                else:
+                    s = 1.0; zz = zb - 0.0025 - 0.5 * 9.81 * (dt / 30.0) ** 2
+                o.hide_render = zz < X63_SURF
+                o.location = (x0, y0, zz); o.scale = (s, s, s * (1.0 + (0.6 if dt >= 0 else 0.2)))
+            o.keyframe_insert("location", frame=f); o.keyframe_insert("scale", frame=f); o.keyframe_insert("hide_render", frame=f)
+    return em
+
+
+def shot_X63():
+    day_sun(5.5, 22.0, 235.0, sky_strength=0.12, col=(255, 230, 204), hdri=1.0, clamp=2.0)     # late-morning sun through the open front (from -x,-y)
+    sk = area("x63_opening", (0.5, -4.6, 2.3), (0.8, 0.0, 0.5), 420, 6.0, srgb(226, 234, 248), size_y=2.4); sk.visible_glossy = True   # sky through the open front of the shed
+    x63_yard()
+    amp, ph = x63_bath()
+    hero_m = wood("x63_hero", seed=0.44, checks=True, end_dust=False); vals = x63_wet_mat(hero_m)
+    hero = beam("x63_hero", 2 * X63_HALF, (0.0, 0.0, 1.0), hero_m, rot=(0, math.radians(90), 0), w=X63_W, h=X63_W, r=0.002)
+    slings = x63_slings()
+    dm = x63_liquid_mat()[0].copy(); dm.name = "x63_drop"
+    rr = np.random.default_rng(631); drops = []
+    em = x63_emerge()
+    for k in range(16):
+        side = k % 4
+        x0 = X63_HALF - 0.004 - (0.0 if side else rr.uniform(0.0, 0.003)); y0 = rr.uniform(-0.035, 0.035)
+        if side == 3: x0 = rr.uniform(0.9, 1.45)                           # some drops off the bottom face too
+        t0 = em + 8 + 11 * k + rr.uniform(-3, 3)
+        o = FL.sphere(f"x63_drop{k}", 0.0026, (x0, y0, 0.0), dm, COL, seg=12); drops.append((o, x0, y0, t0))
+    S.frame_start, S.frame_end = 1, X63_END
+    a_ = max(1, A.start - 2); b_ = min(X63_END, A.end + 2)
+    x63_animate(a_, b_, hero, vals, amp, ph, slings, drops)
+    XLIN.update(["x63_hero"] + [o.name for o, _, _ in slings] + [o.name for o, *_ in drops])
+    gf = area("x63_fill", (-5.0, -2.0, 2.5), (0.5, 0.0, 0.6), 60, 4.0, srgb(232, 236, 244)); gf.visible_glossy = False
+    ge = area("x63_end_glint", (2.30, 0.52, 1.00), (1.50, 0.0, 0.93), 14.0, 0.7, srgb(250, 246, 240), size_y=0.45)   # camera ray reflected on the end face (normal +x): the wet film reads as a glint
+    path = smooth_path(hermite_path(X63_WP, X63_END), 6.0)
+    for i, (l_, t_, ln) in enumerate(path):                      # x63_follow: aim height follows the rising beam f172-300
+        f = i + 1; w = _x16_e(f, (172.0, 200.0)) * (1 - _x16_e(f, (300.0, 330.0)))
+        t_.z = t_.z + (x63_beam_z(f) - t_.z) * w
+    baked_camera(path, fstop=4.0)
+    cam = S.camera
+    for f, fs in ((1, 4.5), (175, 5.0), (250, 4.0), (360, 4.0), (430, 6.3), (510, 6.3)):
+        cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
+    S.render.use_motion_blur = False
+
+
+XSHOTS["X63"] = shot_X63; XEXPO["X63"] = 0.55; XBAKED.add("X63")
+XCYC["X63"] = dict(transparent_max_bounces=12, transmission_bounces=8, max_bounces=10, volume_bounces=1)

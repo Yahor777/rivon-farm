@@ -10,6 +10,6 @@ mkdir -p $W $P/$L $P/rvn0001 $P/rvn0013; cd $R; git fetch -q --depth 1 origin st
 cp $W/shot.mp4 $P/$L/shot.mp4; cp $R/studio/IN_PRODUCTION/$ID/audio/mix.wav $P/$L/mix.wav
 cd $RM; [ -d node_modules ] || npm ci --no-audit --no-fund
 npx remotion render $C $W/raw.mp4 --concurrency=1 --crf=17 --audio-bitrate=192k --codec=h264
-ffmpeg -v error -y -i $W/raw.mp4 -c copy -bsf:v h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1 -movflags +faststart $W/$ID.mp4
+ffmpeg -v error -y -i $W/raw.mp4 -c copy -bsf:v h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:level=4.2 -movflags +faststart $W/$ID.mp4
 ffprobe -v error -select_streams v -show_entries stream=width,height,nb_frames -of csv $W/$ID.mp4
 ffmpeg -hide_banner -i $W/$ID.mp4 -af ebur128=peak=true -f null - 2>&1 | grep -E "^\s+I:|^\s+Peak:" | tail -2

@@ -1,0 +1,8 @@
+v1_s1.wav                    cos=0.896
+v1_s2.wav                    cos=0.897
+v1_s3.wav                    cos=0.905
+v2_s1.wav                    cos=0.899
+v2_s2.wav                    cos=0.911
+v2_s3.wav                    cos=0.894
+v3c_s1.wav                   cos=0.898
+v3c_s2.wav                   cos=0.894

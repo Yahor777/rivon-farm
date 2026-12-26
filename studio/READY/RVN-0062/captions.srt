@@ -1,0 +1,17 @@
+1
+00:00:00,400 --> 00:00:02,100
+Ta krokiew nie leży na belce.
+
+2
+00:00:02,360 --> 00:00:05,050
+Od góry wchodzi w łącznik
+Mocowanie belek 2.
+
+3
+00:00:05,520 --> 00:00:08,220
+Łącznik przykręcasz
+po wewnętrznej stronie belki.
+
+4
+00:00:08,620 --> 00:00:10,150
+I tak przy każdej krokwi.
