@@ -3315,3 +3315,101 @@ def shot_X64():
 
 XSHOTS["X64"] = shot_X64; XEXPO["X64"] = -0.12; XBAKED.add("X64")
 XCYC["X64"] = dict(transparent_max_bounces=8)
+
+
+# ======================================================================================================================
+# X20 = RVN-0020 «Wąski ogród, pełna pergola» (Projects, voice): the narrow garden of a Polish row house (szeregowiec):
+# high neighbours' plank fences on both sides, three identical house segments in a row, a slab terrace with the RIVON
+# pergola (same layout, stands free 1 m from the facade), a bistro table for two with two cups, herbs in pots, gravel path,
+# lawn to a back hedge. Morning sun from the side. Camera: high along the plot -> corner C1 (Trojak 3D logo, Mocowanie
+# belek 2 on the inner faces) -> under the pergola to the table.
+X20_END = 480
+X20_FENCE = 3.60                      # plot half-width (fences)
+X20_TERR = (-2.55, 2.55, -3.75, 4.00)
+X20_WP = [
+    (1,   (0.40, -15.5, 4.60), (0.00, -3.0, 1.30), 24.0),     # hook: high over the back of the plot, already gliding toward the house
+    (90,  (0.20, -10.5, 3.80), (-0.40, -2.6, 1.70), 24.0),
+    (190, (-2.55, -4.65, 2.75), (-1.68, -2.98, 2.48), 36.0),  # down to corner C1
+    (270, (-2.05, -4.40, 2.35), (-1.45, -2.60, 2.52), 40.0),  #   arc toward the logo face; Mocowanie belek 2 of rafters 0-1 in frame
+    (360, (-0.95, -2.10, 1.75), (0.30, 0.20, 1.05), 28.0),    # under the pergola
+    (480, (-1.15, -1.70, 1.70), (0.35, 0.70, 0.95), 26.0),    #   soft stop on the table for two (logo zone = slabs)
+]
+
+
+def x20_furniture():
+    pal = dict(early=srgb(170, 132, 92), late=srgb(136, 100, 66), knot=srgb(104, 72, 48), end_early=srgb(170, 132, 92), end_late=srgb(136, 100, 66), heart=srgb(255, 255, 255))
+    oak = wood("x20_oak", pal, seed=0.63, rough_side=0.6, heart_r=0.0, checks=False, end_dust=False)
+    cx, cy, h = 0.55, 0.85, 0.75                                        # bistro table 0.8 x 0.8 under the pergola
+    for i in range(4):
+        beam(f"x20_top{i}", 0.80, (cx - 0.30 + 0.20 * i, cy, h - 0.02), oak, rot=(math.radians(90), 0, 0), w=0.196, h=0.04, r=0.003)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            beam(f"x20_leg{sx}{sy}", h - 0.04, (cx + sx * 0.33, cy + sy * 0.33, (h - 0.04) / 2), oak, rot=(0, 0, 0), w=0.05, r=0.003)
+        beam(f"x20_apr{sx}", 0.62, (cx + sx * 0.33, cy, h - 0.08), oak, rot=(math.radians(90), 0, 0), w=0.03, h=0.07, r=0.002)
+    x04_chair("x20_ch0", cx, cy - 0.62, 0.0, oak)
+    x04_chair("x20_ch1", cx + 0.62, cy + 0.05, -math.pi / 2 + math.radians(6), oak)
+    cer = plain("x20_ceramic", srgb(234, 231, 224), rough=0.25, spec=0.5, coat=0.4)
+    cup = [(0.0, 0.0), (0.030, 0.0), (0.034, 0.004), (0.040, 0.060), (0.042, 0.080), (0.039, 0.080), (0.037, 0.064), (0.031, 0.009), (0.0, 0.009)]
+    sau = [(0.0, 0.0), (0.050, 0.0), (0.066, 0.007), (0.070, 0.011), (0.066, 0.012), (0.050, 0.006), (0.0, 0.006)]
+    for j, (px, py) in enumerate(((-0.12, -0.16), (0.16, 0.10))):
+        lathe(f"x20_saucer{j}", sau, (cx + px, cy + py, h + 0.001), cer, seg=40)
+        lathe(f"x20_cup{j}", cup, (cx + px, cy + py, h + 0.008), cer, seg=36)
+        rbox(f"x20_handle{j}", (0.010, 0.026, 0.040), (cx + px + 0.046, cy + py, h + 0.05), cer, bevel=0.004)
+    clay = plain("x20_pot", srgb(176, 120, 86), rough=0.75, noise_bump=0.4, noise_scale=80, col_var=0.12)
+    soil = plain("x20_soil", srgb(52, 40, 30), rough=0.95, noise_bump=0.6, noise_scale=300)
+    pot = [(0.0, 0.0), (0.20, 0.0), (0.24, 0.05), (0.29, 0.52), (0.31, 0.56), (0.28, 0.56), (0.26, 0.53), (0.21, 0.06), (0.0, 0.06)]
+    for j, (px, py, sc) in enumerate(((2.30, 3.40, 0.75), (2.30, 2.70, 0.55), (-2.25, 3.50, 0.65), (2.25, -3.30, 0.8))):
+        lathe(f"x20_pot{j}", [(r * sc, z * sc) for r, z in pot], (px, py, 0.0), clay, seg=40)
+        lathe(f"x20_soil{j}", [(0.0, 0.50 * sc), (0.27 * sc, 0.50 * sc)], (px, py, 0.0), soil, seg=32)
+        sprig_ball(f"x20_green{j}", (px, py, 0.50 * sc + 0.30 * sc), 0.40 * sc, density=170, flowers=None, seed=2040 + j)
+
+
+def shot_X20():
+    day_sun(5.8, 34.0, 320.0, sky_strength=0.12, col=(255, 236, 210), hdri=1.0, clamp=2.0)    # boards r1: sun from the front-right (+x,-y): facade and terrace lit, rafter shadows across the slabs
+    F_ = X20_FENCE
+    lm = varied_lawn("lawn_x20", X20_TERR, dry=0.30); tame_bounce(lm)
+    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
+    x0, x1, y0, y1 = X20_TERR
+    rbox("x20_terrace", (x1 - x0, y1 - y0, 0.08), ((x0 + x1) / 2, (y0 + y1) / 2, -0.0405),
+         pbr("tiles_x20", "large_floor_tiles_02", scale=1.4, tint=srgb(232, 226, 216), val=1.45, sat=0.35, bump=0.4), bevel=0.004)
+    rbox("x20_kerb", (x1 - x0 + 0.12, y1 - y0 + 0.06, 0.06), ((x0 + x1) / 2, (y0 + y1) / 2 - 0.03, -0.05),
+         pbr("kerb_x20", "concrete_floor_worn_001", scale=0.7, tint=srgb(206, 200, 190), val=1.0, sat=0.5, bump=0.5), bevel=0.012)
+    rbox("x20_path", (0.80, 12.0, 0.03), (1.6, -9.8, -0.045), pbr("gravel_x20", "gravel_floor_02", scale=1.2, tint=srgb(214, 206, 194), val=1.1, sat=0.5, bump=0.6), bevel=0.01)
+    styled_pergola(0.55)
+    x16_footings()
+    for k, cx in enumerate((-7.2, 0.0, 7.2)):                              # three segments of the row house, facade at y 4.0
+        polish_house(f"x20_house{k}", cx, 4.0 + 4.25, 0.0, W=7.2, D=8.5, H=5.8, pitch=40.0,
+                     openings=[(-2.1, 0.9, 1.2, 1.4), (-1.6, 3.35, 1.1, 1.35), (1.6, 3.35, 1.1, 1.35)],
+                     door=(1.0, 0.02, 2.3 if k == 1 else 1.0, 2.25), furnish=(k == 1), tint=(234, 226, 212) if k != 1 else (238, 232, 222), lit=0.0, plinth_z=-0.16)
+    for sx in (-1, 1):                                                     # neighbours' high plank fences along the plot
+        plank_fence(f"x20_fence{sx}", (sx * F_, 4.0), (sx * F_, -17.0), h=1.85, seed=20 + sx)
+    sprig_hedge("x20_hedge_back", (-F_, -17.4), (F_, -17.4), height=2.2, depth=0.9, density=110, seed=2001)
+    T_ = X20_TERR
+    lawn_blades_v(-F_ + 0.1, F_ - 0.1, -17.0, -3.8, 3600.0, 2011, T_)
+    lawn_blades_v(-F_ + 0.1, -2.6, -3.8, 4.0, 2600.0, 2012, T_)
+    lawn_blades_v(2.6, F_ - 0.1, -3.8, 4.0, 2600.0, 2013, T_)
+    for k, (x, y, r) in enumerate(((-3.0, -7.0, 0.55), (3.0, -11.5, 0.6), (-2.9, -14.5, 0.7), (2.9, -5.2, 0.45))):
+        sprig_ball(f"x20_shrub{k}", (x, y, 0.06), r, density=170, flowers=None, seed=2020 + k)
+    try:                                                                   # neighbours' gardens: trees above the fences
+        tr = import_ph_model("island_tree_02", loc=(0, 0, -150))
+        for k, (x, y, sc) in enumerate(((-6.5, -9.0, 1.2), (7.0, -12.0, 1.3), (-7.5, -16.0, 1.4), (6.0, -4.5, 1.0), (-1.5, -24.0, 1.6), (3.5, -26.0, 1.7), (-10.0, -2.0, 1.1), (11.0, -20.0, 1.5))):
+            instance(tr, (x, y, -0.06), rot=(0, 0, 1.3 * k), scale=sc)
+    except Exception as e:
+        print("WARN trees X20", e)
+    neighbourhood(fences=[((-11.0, 4.0), (-11.0, -18.0)), ((11.0, 4.0), (11.0, -18.0))], trees=[], houses=[(0.0, -32.0, 180.0)])
+    x20_furniture()
+    gf = area("x20_fill", (-2.0, -9.0, 4.0), (0.0, 0.0, 1.2), 55, 4.0, srgb(226, 232, 246)); gf.visible_glossy = False
+    tk = area("x20_troj_key", (-2.70, -4.60, 2.80), (-1.72, -3.02, 2.48), 10, 0.9, srgb(255, 246, 234))   # mirror rule for the C1 logo face ~f230
+    rc = bpy.data.collections.new("x20_key_receivers")
+    for c in bpy.data.objects["INST_TROJAK_C1"].children_recursive:
+        if c.type == "MESH": rc.objects.link(c)
+    tk.light_linking.receiver_collection = rc
+    S.frame_start, S.frame_end = 1, X20_END
+    baked_camera(smooth_path(hermite_path(X20_WP, X20_END), 6.0), fstop=5.6)
+    cam = S.camera
+    for f, fs in ((1, 8.0), (150, 5.6), (230, 4.0), (300, 4.0), (380, 5.6), (480, 5.6)):
+        cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
+    S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.35
+
+
+XSHOTS["X20"] = shot_X20; XEXPO["X20"] = 0.05; XBAKED.add("X20")
