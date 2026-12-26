@@ -1,0 +1,3 @@
+{"file": "/home/claude/v63/v2b_s1.wav", "wer": 0.0, "missing": [], "low_conf": [], "min_prob": 0.93, "odd_pauses": [], "f0_med": 112.8, "wpm": 133, "peak": 0.79, "dur": 4.96, "hyp": "Czoło belki to otwarte końce włókien. Tędy drewno chłonie wodę najszybciej."}
+{"file": "/home/claude/v63/v2b_s2.wav", "wer": 0.0, "missing": [], "low_conf": [], "min_prob": 0.95, "odd_pauses": [], "f0_med": 121.0, "wpm": 138, "peak": 0.97, "dur": 4.8, "hyp": "Czoło belki to otwarte końce włókien. Tędy drewno chłonie wodę najszybciej."}
+{"file": "/home/claude/v63/v2b_s3.wav", "wer": 0.0, "missing": [], "low_conf": [], "min_prob": 0.94, "odd_pauses": [], "f0_med": 96.7, "wpm": 138, "peak": 0.818, "dur": 4.8, "hyp": "Czoło belki to otwarte końce włókien. Tędy drewno chłonie wodę najszybciej."}

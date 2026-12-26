@@ -13,8 +13,8 @@ export const X63_CFG = {
   captions: [
     { text: "Cała belka idzie do kąpieli,\nrazem z końcami.", start: 0.34, end: 2.80 },
     { text: "To impregnacja zanurzeniowa.", start: 3.02, end: 4.55 },
-    { text: "Na czole belki widać\notwarte końce włókien.", start: 6.45, end: 9.02 },
-    { text: "Tędy drewno\nchłonie wodę najszybciej.", start: 9.45, end: 11.40 },
+    { text: "Czoło belki to\notwarte końce włókien.", start: 6.45, end: 8.80, top: 1372 },
+    { text: "Tędy drewno\nchłonie wodę najszybciej.", start: 9.05, end: 10.90, top: 1372 },
     { text: "Tak impregnujemy drewno RIVON.", start: 12.45, end: 14.10 },
   ],
 };

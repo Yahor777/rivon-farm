@@ -10,17 +10,17 @@ from scipy.signal import butter, sosfilt
 SR, FPS = 48000, 30
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ambience_bed import load as load_loop
-SURF, W = 0.48, 0.094
+SURF, W = 0.54, 0.094
 
 def e(f, a, b):
     u = min(1.0, max(0.0, (f - a) / (b - a))); return u * u * (3 - 2 * u)
 
 def beam_z(f):
-    u = max(0.0, min(1.0, (f + 25.0) / 185.0)); down = 0.20 + 0.88 * (1 - u) ** 1.7
-    return down + (0.93 - 0.20) * e(f, 172.0, 240.0)
+    u = max(0.0, min(1.0, (f + 19.0) / 185.0)); down = 0.20 + 0.88 * (1 - u) ** 1.7
+    return down + (0.93 - 0.20) * e(f, 156.0, 224.0)
 
 def emerge():
-    for f10 in range(1720, 3000):
+    for f10 in range(1560, 3000):
         if beam_z(f10 / 10.0) - W / 2 > SURF + 0.002: return f10 / 10.0
     return 300.0
 
@@ -36,7 +36,7 @@ def main():
     fr = t * FPS; z = np.array([beam_z(f) for f in fr]); v = np.abs(np.gradient(z)) * SR / FPS          # m/frame
     cross = ((z - W / 2 < SURF + 0.03) & (z + W / 2 > SURF - 0.10)).astype(float)
     envl = np.convolve(cross * np.minimum(1.0, v / 0.006), np.ones(int(0.25 * SR)) / int(0.25 * SR), "same")
-    after = np.exp(-np.maximum(0, fr - 160) / 45.0) * (fr > 150) * 0.35 + np.exp(-np.maximum(0, fr - emerge()) / 30.0) * (fr > emerge()) * 0.6
+    after = np.exp(-np.maximum(0, fr - 150) / 45.0) * (fr > 140) * 0.35 + np.exp(-np.maximum(0, fr - emerge()) / 30.0) * (fr > emerge()) * 0.6
     bed += lap * (np.clip(envl, 0, 1) + after)[:, None] * 10 ** (-20 / 20)
     # drips: same RNG and timing as shot_X63 (16 drops, start em+8+11k±3, fall from the beam bottom to the surface)
     rr = np.random.default_rng(631); em = emerge(); hit = np.zeros((n, 2))
@@ -45,7 +45,7 @@ def main():
         if not side: rr.uniform(0.0, 0.003)
         rr.uniform(-0.035, 0.035)
         if side == 3: rr.uniform(0.9, 1.45)
-        t0 = em + 8 + 11 * k + rr.uniform(-3, 3)
+        t0 = em + 4 + 9 * k + rr.uniform(-3, 3)
         zb = beam_z(t0) - W / 2 - 0.0025; tf = math.sqrt(max(0.0, 2 * (zb - SURF) / 9.81)) * FPS
         i = int((t0 + tf) / FPS * SR)
         if i >= n - SR // 4: continue

@@ -1,9 +1,9 @@
-"""RVN-0063 voice track (17.0 s): v1_s3 @0.30 s (beam goes into the bath), v2_s2 @6.40 s (end face breaks the surface ~f205,
+"""RVN-0063 voice track (17.0 s): v1_s3 @0.30 s (beam goes into the bath), v2b_s3 («Czoło belki to otwarte końce włókien…», full-res f300: pores not resolvable -> no «widać») @6.40 s (end face breaks the surface ~f205,
 macro f255-355), v3 = tail of v3c_s1 from the pause at ~2.12 s («Tak impregnujemy drewno RIVON.») @12.40 s (pull-back).
 RMS-matched blocks, static gain to -16 LUFS (rivon_voice.json: no dynamic loudnorm)."""
 import numpy as np, soundfile as sf, subprocess, re
 D = "/home/claude/rivon-farm/studio/IN_PRODUCTION/RVN-0063/voice/"; O = "/home/claude/v63/"
-a, sr = sf.read(D + "v1_s3.wav"); b, _ = sf.read(D + "v2_s2.wav"); c, _ = sf.read(D + "v3c_s1.wav")
+a, sr = sf.read(D + "v1_s3.wav"); b, _ = sf.read(D + "v2b_s3.wav"); c, _ = sf.read(D + "v3c_s1.wav")
 env = np.convolve(np.abs(c), np.ones(480) / 480, "same"); i0, i1 = int(2.00 * sr), int(2.30 * sr)
 cut = i0 + int(np.argmin(env[i0:i1])); c = c[cut:]
 fi = int(0.01 * sr); c[:fi] *= np.linspace(0, 1, fi)
