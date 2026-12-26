@@ -2563,10 +2563,10 @@ X62_END = 480
 X62_DROP = 0.55                     # rafter 5 start height above its seat
 X62_SEAT = (-30.0, 95.0, 106.0)     # main fall u over (a, b) with (1-u)^2 (moving on f1, no velocity at the end); 3 mm settle to f106
 X62_WP = [                          # hermite_path: arrival frames are exact (flight_path's speed floor raced through the macro)
-    (1,   (-1.02, -0.44, 2.36), (-1.60, 0.00, 2.56), 50.0),     # hook: macro of the hanger, rafter end already falling into frame
-    (75,  (-1.04, -0.47, 2.37), (-1.60, 0.00, 2.557), 51.0),
-    (150, (-1.10, -0.56, 2.42), (-1.61, 0.02, 2.565), 53.0),    # slow arc to the left + push while v1 reads (seat f95)
-    (215, (-1.14, -0.30, 2.95), (-1.62, 0.70, 2.585), 40.0),    # crane up between rafters 4 and 5 (y -0.48 / 0), well over the top
+    (1,   (-1.02, -0.42, 2.36), (-1.60, 0.00, 2.56), 50.0),     # hook: macro of the hanger, rafter end already falling into frame
+    (75,  (-1.04, -0.41, 2.375), (-1.60, 0.00, 2.557), 51.5),
+    (150, (-1.07, -0.39, 2.43), (-1.61, 0.02, 2.565), 54.0),    # slow push (lens) while v1 reads (seat f95); preview r1: y stays in -0.42..-0.28,
+    (215, (-1.14, -0.28, 2.95), (-1.62, 0.70, 2.585), 40.0),    # between rafter 4 (edge y -0.4575) and rafter 5 (-0.0225): f168 was inside rafter 4
     (320, (-1.30, -1.15, 2.98), (-1.64, 1.30, 2.60), 35.0),     # along the beam top: the row of hangers on the inner face
     (400, (-2.40, -6.00, 3.30), (0.35, 0.20, 0.80), 25.0),      # rising pull-back to the front-left (sun from the right/back)
     (480, (-3.00, -9.00, 3.40), (0.45, 0.20, 0.25), 24.0),      # proj: pergola x ~190-960, post bases y <= 1220 (logo zone = frosty lawn)
@@ -2672,6 +2672,9 @@ def shot_X62():
         fir = import_ph_model("fir_sapling_medium", loc=(0, 0, -200))
         for k, (x, y, sc) in enumerate(((-20.0, 24.0, 1.1), (-6.0, 30.0, 1.25), (9.0, 29.0, 1.15), (24.0, 18.0, 1.2), (-27.0, 9.0, 1.1), (20.0, -14.0, 1.05), (-24.0, -12.0, 1.15))):
             instance(fir, (x, y, -0.12), rot=(0, 0, 1.3 * k), scale=sc)
+        for k in range(34):                                          # preview r1: pale flat field between the trees -> far fir belt (52-70 m)
+            a_ = 2 * math.pi * (k + rr.uniform(-0.3, 0.3)) / 34; r_ = rr.uniform(52.0, 70.0)
+            instance(fir, (r_ * math.cos(a_), r_ * math.sin(a_), -0.12), rot=(0, 0, rr.uniform(0, 6.28)), scale=rr.uniform(1.3, 1.8))
     except Exception as e:
         print("WARN trees X62", e)
     gl = area("x62_mocow_glint", (-1.10, -0.95, 3.05), (-1.60, 0.0, 2.56), 6.0, 0.6, srgb(236, 240, 250), size_y=0.4)

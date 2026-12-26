@@ -9,12 +9,12 @@ import "@fontsource/manrope/latin-ext-600.css";
 export const X62_TOTAL = 480;
 // timings from words.json (faster-whisper on the mastered voice)
 export const X62_CFG = {
-  logo: 435,
+  logo: 420,
   captions: [
-    { text: "Ta krokiew nie leży na belce.", start: 0.40, end: 2.30 },
-    { text: "Od góry wchodzi w łącznik\nMocowanie belek 2.", start: 2.60, end: 5.40 },
-    { text: "Łącznik przykręcasz\npo wewnętrznej stronie belki.", start: 5.90, end: 8.80 },
-    { text: "I tak przy każdej krokwi.", start: 9.10, end: 10.80 },
+    { text: "Ta krokiew nie leży na belce.", start: 0.40, end: 2.10 },
+    { text: "Od góry wchodzi w łącznik\nMocowanie belek 2.", start: 2.36, end: 5.05 },
+    { text: "Łącznik przykręcasz\npo wewnętrznej stronie belki.", start: 5.44, end: 8.22 },
+    { text: "I tak przy każdej krokwi.", start: 8.46, end: 10.15 },
   ],
 };
 const FADE = Easing.bezier(0.45, 0, 0.2, 1);

@@ -42,9 +42,10 @@ def main():
     S = lambda nm: load_ogg(os.path.join(o.sfx, nm + ".ogg"))
     lp = lambda x, f: sosfilt(butter(2, f, "low", fs=SR, output="sos"), x)
     hp = lambda x, f: sosfilt(butter(2, f, "high", fs=SR, output="sos"), x)
+    hit = np.zeros((n, 2))
     def put(x, frame, db, pan=0.0):
         i = int(frame / FPS * SR); L = min(len(x), n - i); g = 10 ** (db / 20)
-        bed[i:i + L, 0] += x[:L] * g * (1 - max(0, pan)); bed[i:i + L, 1] += x[:L] * g * (1 + min(0, pan))
+        hit[i:i + L, 0] += x[:L] * g * (1 - max(0, pan)); hit[i:i + L, 1] += x[:L] * g * (1 + min(0, pan))
     # hush the bed around the knock so it reads
     hush = np.clip(1 - np.abs(t - SEAT / FPS) / 0.35, 0, 1); hush = 0.5 - 0.5 * np.cos(np.pi * hush)
     bed *= (1 - (1 - 10 ** (-6 / 20)) * hush)[:, None]
@@ -54,7 +55,9 @@ def main():
     fade = np.ones(n); k = int(0.2 * SR); fade[:k] = np.linspace(0, 1, k); fade[-int(0.6 * SR):] = np.linspace(1, 0, int(0.6 * SR))
     bed *= fade[:, None]
     bed = sosfilt(butter(2, 35, "high", fs=SR, output="sos"), bed, axis=0)
-    sf.write(o.out, (bed / max(1.0, np.abs(bed).max() / 0.8)).astype(np.float32), SR, subtype="PCM_24")
+    sc = max(1.0, np.abs(bed).max() / 0.8, np.abs(hit).max() / 0.8)
+    sf.write(o.out.replace(".wav", "_bed.wav"), (bed / sc).astype(np.float32), SR, subtype="PCM_24")        # ducked under the voice
+    sf.write(o.out.replace(".wav", "_hit.wav"), (hit / sc).astype(np.float32), SR, subtype="PCM_24")        # added after the ducking
     print("foley x62", o.out, f"seat at {SEAT / FPS:.2f}s")
 
 
