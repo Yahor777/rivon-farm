@@ -2786,7 +2786,7 @@ def x63_wet_mat(m):
     hloc = T.math("SUBTRACT", pz0.outputs[2], oz0.outputs[2])                                 # height above the beam axis
     wmask = T.maprange(T.math("SUBTRACT", vals["wline"].outputs[0], hloc), -0.002, 0.004, 0.0, 1.0)   # QA r1 P0-1: wet only below the deepest waterline so far
     wet = T.math("MULTIPLY", wet, wmask)
-    below = T.math("LESS_THAN", pz0.outputs[2], X63_SURF)
+    below = T.maprange(T.math("SUBTRACT", X63_SURF, pz0.outputs[2]), 0.06, 0.20, 0.0, 1.0, "SMOOTHSTEP")   # QA r2 P0-1: by depth, no step at the surface
     gl = T.math("ADD", T.math("MULTIPLY", isend, vals["gl_end"].outputs[0]), T.math("MULTIPLY", T.math("SUBTRACT", 1.0, isend), vals["gl_side"].outputs[0]))
     bc = b.inputs["Base Color"]; src = bc.links[0].from_socket
     dk = T.mix(T.math("MULTIPLY", T.math("MULTIPLY", wet, T.math("SUBTRACT", 0.97, T.math("MULTIPLY", isend, 0.29))), T.math("SUBTRACT", 1.0, T.math("MULTIPLY", below, 0.85))), src, srgb(58, 42, 30), "MULTIPLY")   # QA r1: sides darker above, lighter under the liquid (P1-1/P1-2)   # 26.12 pm: end grain dark but rings still read       # wet = darker, not more orange (P0-1: darker sides)
@@ -2809,7 +2809,7 @@ def x63_liquid_mat():
     m, T = new_mat("x63_liquid"); b = T.b; N = T.N; out = N["Material Output"]
     b.inputs["Base Color"].default_value = (1, 1, 1, 1); b.inputs["Transmission Weight"].default_value = 1.0
     b.inputs["Roughness"].default_value = 0.02; b.inputs["IOR"].default_value = 1.36
-    va = T.n("ShaderNodeVolumeAbsorption"); va.inputs["Color"].default_value = srgb(228, 200, 150) + (1,); va.inputs["Density"].default_value = 3.0      # P1-1: light amber (full-res: 222,180,118 x5 read as red-brown "tea" = a colour claim)
+    va = T.n("ShaderNodeVolumeAbsorption"); va.inputs["Color"].default_value = srgb(228, 200, 150) + (1,); va.inputs["Density"].default_value = 1.6      # QA r2 P1-1 (3.0: beam under the liquid black); P1-1: light amber (full-res: 222,180,118 x5 read as red-brown "tea" = a colour claim)
     T.l(va.outputs[0], out.inputs["Volume"])
     geo = T.n("ShaderNodeNewGeometry"); amp = T.n("ShaderNodeValue"); amp.name = amp.label = "ripple"; amp.outputs[0].default_value = 0.15
     ph = T.n("ShaderNodeValue"); ph.name = ph.label = "phase"
