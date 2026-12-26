@@ -2871,6 +2871,12 @@ def x63_yard():
                 beam(f"x63_b{s_}_{lay}_{i}", Lb, (cx + v.x, cy + v.y, z), pine, rot=(0, math.radians(90), rotz), w=0.094, h=0.094, r=0.002)
         for yy in (-1.2, 0.0, 1.2):
             v = R @ Vector((yy, 0, 0)); beam(f"x63_base{s_}{yy}", 1.0, (cx + v.x, cy + v.y, 0.03), st, rot=(math.radians(90), 0, rotz), w=0.10, h=0.06, r=0.003)
+    try:                                                                   # yard props (wood only): crates, broom
+        cr = import_ph_model("wooden_crate_01", loc=(0, 0, -50))
+        for k, (x, y, rz) in enumerate(((3.2, 2.9, 0.3), (3.45, 2.35, 1.4), (-4.6, 3.3, 0.8))): instance(cr, (x, y, 0.0), rot=(0, 0, rz), scale=1.0)
+        br = import_ph_model("wooden_broom", loc=(0, 0, -60)); instance(br, (5.7, 2.6, 0.0), rot=(0.0, -0.18, 1.6), scale=1.0)
+    except Exception as e:
+        print("WARN props X63", e)
     # outside (left, through the open side): lawn, hedge, trees
     lm = varied_lawn("lawn_x63", (90.0, 90.4, -90.4, -90.0), dry=0.35); tame_bounce(lm)
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.06), lm, bevel=0)
@@ -2941,13 +2947,13 @@ def shot_X63():
         x0 = X63_HALF - 0.004 - (0.0 if side else rr.uniform(0.0, 0.003)); y0 = rr.uniform(-0.035, 0.035)
         if side == 3: x0 = rr.uniform(0.9, 1.45)                           # some drops off the bottom face too
         t0 = em + 8 + 11 * k + rr.uniform(-3, 3)
-        o = FL.sphere(f"x63_drop{k}", 0.0026, (x0, y0, 0.0), dm, COL, seg=12); drops.append((o, x0, y0, t0))
+        o = FL.sphere(f"x63_drop{k}", 0.0036, (x0, y0, 0.0), dm, COL, seg=12); drops.append((o, x0, y0, t0))
     S.frame_start, S.frame_end = 1, X63_END
     a_ = max(1, A.start - 2); b_ = min(X63_END, A.end + 2)
     x63_animate(a_, b_, hero, vals, amp, ph, slings, drops)
     XLIN.update(["x63_hero"] + [o.name for o, _, _ in slings] + [o.name for o, *_ in drops])
     gf = area("x63_fill", (-5.0, -2.0, 2.5), (0.5, 0.0, 0.6), 60, 4.0, srgb(232, 236, 244)); gf.visible_glossy = False
-    sl_ = area("x63_skylight", (-0.2, 0.7, 3.1), (0.6, 0.2, 0.48), 160, 1.4, srgb(240, 244, 250), size_y=3.0); sl_.visible_glossy = True   # roof light strip: highlights on the liquid surface
+    sl_ = area("x63_skylight", (-0.2, 0.7, 3.1), (0.6, 0.2, 0.48), 240, 2.2, srgb(240, 244, 250), size_y=4.5); sl_.visible_glossy = True   # roof light strip: highlights on the liquid surface
     ge = area("x63_end_glint", (2.30, 0.52, 1.00), (1.50, 0.0, 0.93), 14.0, 0.7, srgb(250, 246, 240), size_y=0.45)   # camera ray reflected on the end face (normal +x): the wet film reads as a glint
     path = smooth_path(hermite_path(X63_WP, X63_END), 6.0)
     for i, (l_, t_, ln) in enumerate(path):                      # x63_follow: aim height follows the rising beam f172-300
