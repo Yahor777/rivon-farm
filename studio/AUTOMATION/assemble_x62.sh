@@ -5,7 +5,7 @@ set -e
 W=${1:-/home/claude/final_RVN-0062}; R=/home/claude/rivon-farm; RM=$R/studio/MOTION_LIBRARY/remotion; P=$RM/public
 mkdir -p $W/orig $W/fix; cd $R
 git fetch -q --depth 1 origin studio-out/RVN-0062-X62 && git archive FETCH_HEAD | tar -x -C $W/orig
-git fetch -q --depth 1 origin studio-out/RVN-0062-X62fix && git archive FETCH_HEAD | tar -x -C $W/fix
+git fetch -q --depth 1 origin studio-out/RVN-0062-X62fix2 && git archive FETCH_HEAD | tar -x -C $W/fix
 ffprobe -v error -select_streams v -show_entries stream=nb_frames -of csv $W/fix/shot.mp4
 ffmpeg -v error -y -i $W/orig/shot.mp4 -i $W/fix/shot.mp4 -filter_complex \
  "[0:v]trim=start_frame=0:end_frame=336,setpts=PTS-STARTPTS[a];[1:v]setpts=PTS-STARTPTS[b];[0:v]trim=start_frame=372:end_frame=480,setpts=PTS-STARTPTS[c];[a][b][c]concat=n=3:v=1[v]" \

@@ -2947,7 +2947,7 @@ def shot_X63():
     x63_animate(a_, b_, hero, vals, amp, ph, slings, drops)
     XLIN.update(["x63_hero"] + [o.name for o, _, _ in slings] + [o.name for o, *_ in drops])
     gf = area("x63_fill", (-5.0, -2.0, 2.5), (0.5, 0.0, 0.6), 60, 4.0, srgb(232, 236, 244)); gf.visible_glossy = False
-    sl_ = area("x63_skylight", (1.0, 0.2, 3.1), (1.0, 0.0, 0.48), 120, 1.2, srgb(240, 244, 250), size_y=3.0); sl_.visible_glossy = True   # roof light strip: highlights on the liquid surface
+    sl_ = area("x63_skylight", (-0.2, 0.7, 3.1), (0.6, 0.2, 0.48), 160, 1.4, srgb(240, 244, 250), size_y=3.0); sl_.visible_glossy = True   # roof light strip: highlights on the liquid surface
     ge = area("x63_end_glint", (2.30, 0.52, 1.00), (1.50, 0.0, 0.93), 14.0, 0.7, srgb(250, 246, 240), size_y=0.45)   # camera ray reflected on the end face (normal +x): the wet film reads as a glint
     path = smooth_path(hermite_path(X63_WP, X63_END), 6.0)
     for i, (l_, t_, ln) in enumerate(path):                      # x63_follow: aim height follows the rising beam f172-300

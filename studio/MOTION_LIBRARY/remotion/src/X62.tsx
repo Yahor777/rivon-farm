@@ -14,7 +14,7 @@ export const X62_CFG = {
     { text: "Ta krokiew nie leży na belce.", start: 0.40, end: 2.10 },
     { text: "Od góry wchodzi w łącznik\nMocowanie belek 2.", start: 2.36, end: 5.05 },
     { text: "Łącznik przykręcasz\npo wewnętrznej stronie belki.", start: 5.52, end: 8.22 },
-    { text: "I tak przy każdej krokwi.", start: 8.62, end: 10.15, top: 1420 },
+    { text: "I tak przy każdej krokwi.", start: 8.62, end: 10.15, top: 1400 },
   ],
 };
 const FADE = Easing.bezier(0.45, 0, 0.2, 1);
@@ -69,7 +69,7 @@ export const X62: React.FC = () => {
       <AbsoluteFill style={{ background: "#0b0c0d" }}>
         <Video src={staticFile("rvn0062/shot.mp4")} muted style={{ width: 1080, height: 1920 }} />
         {caps.map((c, i) => {
-          const a = fr(c.start) - 6; const b = Math.min(fr(c.end) + 8, caps[i + 1] ? fr(caps[i + 1].start) - 6 : cfg.logo - 2);     // 14-frame fade: start 6 frames early
+          const a = fr(c.start) - 3; const b = Math.min(fr(c.end) + 8, caps[i + 1] ? fr(caps[i + 1].start) - 3 : cfg.logo - 2);     // 14-frame fade (QA r2: start 3 frames early)
           return <Sequence key={i} from={a} durationInFrames={b - a} name={`cap${i}`}><Caption text={c.text} dur={b - a} top={c.top} /></Sequence>;
         })}
         <Sequence from={cfg.logo} durationInFrames={X62_TOTAL - cfg.logo} name="logo"><EndLogo /></Sequence>
