@@ -3399,7 +3399,8 @@ def shot_X20():
         plank_fence(f"x20_fence{sx}", (sx * F_, 4.0), (sx * F_, -17.0), h=1.85, seed=20 + sx)
     sprig_hedge("x20_hedge_back", (-F_, -17.4), (F_, -17.4), height=2.2, depth=0.9, density=110, seed=2001)
     T_ = X20_TERR
-    lawn_blades_v(-F_ + 0.1, F_ - 0.1, -17.0, -3.8, 3600.0, 2011, T_)
+    lawn_blades_v(-F_ + 0.1, F_ - 0.1, -17.0, -9.5, 4600.0, 2011, T_, daisies=0.5, tall=1.15)   # hook seen from 4 m: denser, taller, daisies (no carpet)
+    lawn_blades_v(-F_ + 0.1, F_ - 0.1, -9.5, -3.8, 3800.0, 2014, T_, daisies=0.3)
     lawn_blades_v(-F_ + 0.1, -2.6, -3.8, 4.0, 2600.0, 2012, T_)
     lawn_blades_v(2.6, F_ - 0.1, -3.8, 4.0, 2600.0, 2013, T_)
     for k, (x, y, r) in enumerate(((-3.0, -7.0, 0.55), (3.0, -11.5, 0.6), (-2.9, -14.5, 0.7), (2.9, -5.2, 0.45))):
