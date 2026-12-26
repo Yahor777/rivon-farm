@@ -29,9 +29,9 @@ const EndLogo: React.FC = () => {
   const o = k(f, [0, 14], [0, 1], true);   // QA r1 P2-1: 14-frame reveal (brand standard)
   return (
     <AbsoluteFill>
-      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(11,12,13,0) 50%, rgba(11,12,13,.55) 76%, rgba(11,12,13,.55) 100%)", opacity: o }} />
-      <Img src={staticFile("logo_w.png")} style={{ position: "absolute", left: 280, top: 1346, width: 520, opacity: o, filter: `blur(${(1 - o) * 12}px)`, scale: k(f, [0, 40], [1.04, 1]) }} />
-      <div style={{ position: "absolute", top: 1456, width: 1080, textAlign: "center", fontFamily: FONT, fontWeight: 600, fontSize: 30, letterSpacing: "0.04em", color: "rgba(255,255,255,.78)", opacity: k(f, [10, 24], [0, 1], true) }}>
+      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(11,12,13,0) 40%, rgba(11,12,13,.55) 66%, rgba(11,12,13,.55) 100%)", opacity: o }} />
+      <Img src={staticFile("logo_w.png")} style={{ position: "absolute", left: 280, top: 1180, width: 520,   /* pre-final r1 P1-3: above the long post shadow (y 1380-1480 at 1080) */ opacity: o, filter: `blur(${(1 - o) * 12}px)`, scale: k(f, [0, 40], [1.04, 1]) }} />
+      <div style={{ position: "absolute", top: 1290, width: 1080, textAlign: "center", fontFamily: FONT, fontWeight: 600, fontSize: 30, letterSpacing: "0.04em", color: "rgba(255,255,255,.78)", opacity: k(f, [10, 24], [0, 1], true) }}>
         Łączniki konstrukcyjne do drewna
       </div>
     </AbsoluteFill>

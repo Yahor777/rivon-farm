@@ -11,9 +11,9 @@ Film bez głosu i bez napisów (poza logo na końcu). Jedyne informacje: opis w 
 | „Stal ocynkowana ogniowo, malowana proszkowo na czarno.” | IG, FB, TikTok, YT | Sformułowanie zatwierdzone do publikacji przez kierownictwo RIVON 15.12.2026 (studio/CLAUDE.md, „Факты RIVON от руководства”; PLAN_XMAS.md „Можно”). |
 | „To pergola bez dachu, więc śnieg leży prosto na belkach i krokwiach.” | IG, YT | Opis sceny: pergola w filmie bez pokrycia dachowego (styled_pergola usuwa arkusze SHEET_; script.md „Кровли нет”). Opis obrazu, nie cecha wyrobu. |
 | Belki, słupy i krokwie z drewna | IG, FB, YT | PLAN_XMAS.md „балки — дерево”; gatunku drewna nie podajemy. |
-| Śnieg, prószenie, niskie słońce, niebieskie cienie, ławka, krzewy, dom z oświetlonymi oknami, iglaki, bezlistne drzewa | wszystkie | Opis obrazu z wizualizacji (shot_X64, xmas_shots.py; script.md v1.1, STATUS.md). Zdarzenie wymyślone na potrzeby filmu, nie realizacja klienta. |
+| Śnieg, prószenie, niskie słońce, długie cienie, ślady stóp, podmuch zdmuchujący śnieżny pył z dachu, krzewy, dom z zaśnieżonym dachem, iglaki | wszystkie | Opis obrazu z wizualizacji (shot_X64, xmas_shots.py; script.md v1.1, STATUS.md). Zdarzenie wymyślone na potrzeby filmu, nie realizacja klienta. |
 | „Wizualizacja 3D.” | wszystkie | Oznaczenie CGI (studio/CLAUDE.md: nie wydawać CGI za zdjęcia/realizację). Cały film to render 3D (Blender). |
-| „Dźwięki dodane w montażu.” (wiatr, dalekie wrony — TikTok) | wszystkie | Dźwięk z montażu: studio/AUTOMATION/audio/foley_x64.py + build_mix.py, sygnatura S1. |
+| „Dźwięki dodane w montażu.” | wszystkie | Dźwięk z montażu: studio/AUTOMATION/audio/foley_x64.py + build_mix.py, sygnatura S1. |
 
 Trzy sposoby zakupu (same łączniki / łączniki + nasze drewno / całość z montażem) — w tym filmie NIE wspominamy.
 

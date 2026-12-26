@@ -3205,9 +3205,11 @@ def x64_pergola_snow():
     Z = Z - 0.005 * np.clip(SDp / OV, 0, 1)                                 # the overhang droops over the arris (smooth, by the exact distance)
     inpl = np.zeros_like(SDp, bool)                                        # r2: the thin edge must stay above the steel (plate top 2.600 + 3 mm sleeve walls)
     for (a0, a1, b0, b1) in PLATES:
-        inpl |= (PX > a0 - 0.0045) & (PX < a1 + 0.0045) & (PY > b0 - 0.0045) & (PY < b1 + 0.0045)
-    TB = np.where(inpl, 2.600, 2.597)
-    s_ = np.clip((SDp - 0.003) / 0.005, 0, 1); s_ = s_ * s_ * (3 - 2 * s_)
+        inpl |= (PX > a0 - 0.009) & (PX < a1 + 0.009) & (PY > b0 - 0.009) & (PY < b1 + 0.009)
+    ip_ = inpl.copy()
+    for _ in range(10): ip_ = dil(ip_)
+    TB = 2.597 + 0.003 * np.clip(nblur(ip_.astype(float), snow, 10), 0, 1)   # smooth plate/beam floor (>= 2.600 over the whole plate, no step at its end)
+    s_ = np.clip((SDp - 0.0072) / 0.004, 0, 1); s_ = s_ * s_ * (3 - 2 * s_)   # pre-final r1 P1-2: the whole lip stays above the steel (dark dot / notch at the C1 corner)
     Z = np.maximum(Z, TB + 0.0025 - 0.008 * s_)
     Z = np.where(snow, Z, base - 0.002)
     idx = -np.ones((nx, ny), int); vid = np.argwhere(snow); idx[snow] = np.arange(len(vid))
@@ -3267,7 +3269,10 @@ def x64_ground_hf(mat):
     for (px, py) in ((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95)):     # nothing new buries the Stopa: flat to the base level near each post
         dd = np.maximum(np.abs(XX - px), np.abs(YY - py)); h *= sm(0.26, 0.55, dd)
     fp = np.zeros_like(XX)                                                             # footprints door -> pergola, softened by fresh snow
-    pts = [(0.25 - 1.3 * t + 0.35 * math.sin(t * 5.0), 5.30 - t * 13.8) for t in np.linspace(0, 1, 22)]   # r3: door -> under the pergola -> out into the wide-shot foreground
+    def _trail_x(t):                                                       # r4: from the door straight to the left bay, along x ~ -1.25 under the pergola (clear of the logo zone), out to the left
+        u = min(max(t / 0.15, 0.0), 1.0); u = u * u * (3 - 2 * u)
+        return -1.25 + 1.5 * (1 - u) - 3.0 * max(0.0, t - 0.62) ** 1.3 + 0.06 * math.sin(9.0 * t)
+    pts = [(_trail_x(t), 5.30 - t * 13.8) for t in np.linspace(0, 1, 22)]   # P1-3: foreground prints veer left, off the logo zone   # r3: door -> under the pergola -> out into the wide-shot foreground
     pts2 = [(-6.2 + 4.0 * t + 0.5 * math.sin(t * 2.6), -10.8 + 7.2 * t) for t in np.linspace(0, 1, 13)]   # second trail across the wide-shot foreground to C1
     for i, (x, y) in enumerate(pts + pts2):
         if i == len(pts): continue
@@ -3293,6 +3298,50 @@ def x64_ground_hf(mat):
     return o
 
 
+def x64_gust(F):
+    """Pre-final r1 P1-7 (event): a gust lifts powder snow off the front roof slope near the ridge and carries it to the
+    right against the sky, f292-384 (gone before the logo at f390). Pure function of F (seeded): ~2500 soft emissive
+    puffs, camera-facing, growing and thinning with age; no shadows."""
+    if not (290 <= F <= 392):
+        return None
+    pm, T = new_mat("x64_powder"); b = T.b
+    b.inputs["Base Color"].default_value = srgb(244, 246, 250) + (1,); b.inputs["Roughness"].default_value = 0.9
+    fa = T.n("ShaderNodeAttribute"); fa.attribute_name = "fade"                 # soft puffs: alpha 1 at the centre -> 0 at the rim (no hard 'bubble' discs)
+    T.l(T.math("MULTIPLY", T.math("POWER", fa.outputs["Fac"], 1.6), 0.30), b.inputs["Alpha"])
+    b.inputs["Emission Color"].default_value = srgb(248, 250, 255) + (1,); b.inputs["Emission Strength"].default_value = 1.1
+    rr = np.random.default_rng(6490); N = 4000
+    t0 = 292 + 38 * rr.beta(2.0, 3.0, N)                                    # burst
+    L = rr.uniform(1.0, 1.75, N) * 30.0                                     # life in frames
+    sl = rr.uniform(1.8, 4.2, N); xs = rr.uniform(-4.4, 5.6, N)              # mid front slope (in frame at f300-384)
+    ca, sa = math.cos(math.radians(40)), math.sin(math.radians(40))
+    p0 = np.stack([xs, 9.8 - sl * ca, 9.42 - sl * sa + 0.04], 1)           # on the snow of the front slope
+    v0 = np.stack([rr.normal(1.8, 0.45, N), rr.normal(-0.45, 0.3, N), rr.normal(1.0, 0.35, N)], 1)
+    ph = rr.uniform(0, 6.283, (N, 3)); fq = rr.uniform(0.6, 1.6, N)
+    cl = smooth_path(hermite_path(X64_WP, X64_END), 6.0)[min(max(F, 1), X64_END) - 1][0]
+    V, Fc = [], []
+    for i in range(N):
+        a = (F - t0[i]); 
+        if a < 0 or a > L[i]: continue
+        ts = a / 30.0; k = 1.6
+        p = p0[i] + v0[i] * (1 - math.exp(-k * ts)) / k + np.array([1.1, -0.15, 0.12]) * ts + np.array([0, 0, -0.22]) * ts * ts
+        p = p + 0.18 * ts * np.sin(ph[i] + 2 * np.pi * fq[i] * ts)
+        u = a / L[i]; r = (0.05 + 0.16 * u) * min(1.0, (L[i] - a) / 12.0) * min(1.0, a / 4.0 + 0.2)
+        if r < 0.004: continue
+        nv = np.array([cl.x, cl.y, cl.z]) - p; nv /= np.linalg.norm(nv)
+        e1 = np.cross(nv, [0.0, 0.0, 1.0]); e1 /= np.linalg.norm(e1); e2 = np.cross(nv, e1)
+        base = len(V); V.append(tuple(p))
+        for kk in range(7):
+            a6 = 2 * np.pi * kk / 7; V.append(tuple(p + r * (math.cos(a6) * e1 + math.sin(a6) * e2)))
+        Fc += [(base, base + 1 + kk, base + 1 + (kk + 1) % 7) for kk in range(7)]
+    if not Fc:
+        return None
+    me = bpy.data.meshes.new("x64_powder"); me.from_pydata(V, [], Fc); me.update(); me.materials.append(pm)
+    at = me.attributes.new("fade", "FLOAT", "POINT"); fv = np.zeros(len(V), np.float32); fv[0::8] = 1.0; at.data.foreach_set("value", fv)
+    o = bpy.data.objects.new("x64_powder", me); FL.link(o, COL); o.visible_shadow = False
+    print("X64 gust puffs", len(Fc) // 7)
+    return o
+
+
 def x64_flakes(F):
     """Falling snow at frame F: pure function of F (seeded), small octahedra stretched along the fall (fake 1/60 s blur)."""
     fm, T = new_mat("x64_flake"); b = T.b
@@ -3305,7 +3354,7 @@ def x64_flakes(F):
     b.inputs["Emission Color"].default_value = srgb(246, 248, 252) + (1,); b.inputs["Emission Strength"].default_value = 0.9   # QA r1 P1: flakes read dark grey ("ash") against the bright facade
     rr = np.random.default_rng(6464)
     doms = [((-7.0, 5.0), (-12.0, 6.0), (0.0, 6.5), 4600), ((-2.6, -1.0), (-4.2, -2.6), (2.2, 3.4), 650),   # garden + the macro corner (dense)
-            ((-3.2, 3.0), (-6.8, -2.0), (0.3, 5.2), 2600)]                                                    # QA r1 P1-3: 2-4 m in front of the wide-shot camera
+            ((-3.2, 3.0), (-6.8, -2.0), (0.3, 5.2), 3900)]                                                    # QA r1 P1-3: 2-4 m in front of the wide-shot camera (pre-final r1 P1-5: x1.5, bigger)
     cl = smooth_path(hermite_path(X64_WP, X64_END), 6.0)[min(max(F, 1), X64_END) - 1][0]                 # camera at this frame: no flake closer than 0.30 m
     tops = []
     for t in FL.load_json("layout.json")["timber"]:
@@ -3314,10 +3363,10 @@ def x64_flakes(F):
         tops.append((cc[0] - sz[0] / 2 - 0.01, cc[0] + sz[0] / 2 + 0.01, cc[1] - sz[1] / 2 - 0.01, cc[1] + sz[1] / 2 + 0.01))
     V, Fc = [], []
     t = F / 30.0
-    for (xa, ya, za, n) in doms:
+    for di, (xa, ya, za, n) in enumerate(doms):
         x0 = rr.uniform(*xa, n); y0 = rr.uniform(*ya, n); z0 = rr.uniform(*za, n)
         vz = rr.uniform(0.55, 0.95, n); ph = rr.uniform(0, 6.283, n); fr = rr.uniform(0.25, 0.6, n); am = rr.uniform(0.04, 0.14, n)
-        r = rr.uniform(0.0016, 0.0034, n)
+        r = rr.uniform(0.0016, 0.0034, n) if di < 2 else rr.uniform(0.004, 0.007, n)
         H = za[1] - za[0]
         z = za[0] + np.mod(z0 - za[0] - vz * t, H)
         x = x0 + am * np.sin(ph + 2 * np.pi * fr * t) + 0.10 * t
@@ -3326,13 +3375,15 @@ def x64_flakes(F):
         nrm = rr.normal(0, 1, (n, 3)); nrm[:, 2] += 1.2; nrm /= np.linalg.norm(nrm, axis=1)[:, None]       # flat plates, tumbling
         for i in range(n):
             if z[i] < X64_SNOW_Z + 0.06: continue
-            if (x[i] - cl.x) ** 2 + (y[i] - cl.y) ** 2 + (z[i] - cl.z) ** 2 < (0.09 if F < 200 else 0.64): continue   # macro keeps near bokeh; wide shot: none closer than 0.8 m
+            if (x[i] - cl.x) ** 2 + (y[i] - cl.y) ** 2 + (z[i] - cl.z) ** 2 < (0.25 if F < 200 else 0.64): continue   # pre-final r1 P1-4: macro none closer than 0.5 m (1-2 frame discs); wide shot 0.8 m
             if z[i] < 2.66 and any(a0 < x[i] < a1 and b0 < y[i] < b1 for (a0, a1, b0, b1) in tops): continue   # no flake falling through a beam
             nv = nrm[i]; e1 = np.cross(nv, [0.3, 0.7, 0.1]); e1 /= np.linalg.norm(e1); e2 = np.cross(nv, e1)
             base = len(V); V.append((x[i], y[i], z[i]))
             for kk in range(7):
                 a6 = 2 * np.pi * kk / 7; rk = r[i] * (0.75 + 0.25 * ((kk * 37 + i) % 3) / 2)
-                p_ = np.array([x[i], y[i], z[i]]) + rk * (np.cos(a6) * e1 + np.sin(a6) * e2); V.append(tuple(p_))
+                p_ = np.array([x[i], y[i], z[i]]) + rk * (np.cos(a6) * e1 + np.sin(a6) * e2)
+                p_[2] = z[i] + (p_[2] - z[i]) * min(st[i], 3.0) + (0.5 * rk * (st[i] - 1) * np.sin(a6) if st[i] > 1.2 else 0.0)   # P1-4: fake 1/60 s blur along the fall
+                V.append(tuple(p_))
             Fc += [(base, base + 1 + kk, base + 1 + (kk + 1) % 7) for kk in range(7)]
     me = bpy.data.meshes.new("x64_flakes"); me.from_pydata(V, [], Fc); me.update(); me.materials.append(fm)
     o = bpy.data.objects.new("x64_flakes", me); FL.link(o, COL); o.visible_shadow = False
@@ -3340,7 +3391,7 @@ def x64_flakes(F):
 
 
 def shot_X64():
-    day_sun(5.4, 12.0, 330.0, sky_strength=0.12, col=(255, 208, 164), hdri=1.0, clamp=2.0)     # low warm sun from the right/front (+x,-y): snow caps rim-lit, long blue shadows toward camera-left
+    day_sun(5.4, 15.0, 342.0, sky_strength=0.12, col=(255, 208, 164), hdri=1.0, clamp=2.0)     # pre-final r1 P1-3: 12/330 -> 15/342 (post shadow off the logo); low warm sun from the right/front (+x,-y): snow caps rim-lit, long blue shadows toward camera-left
     sg = x64_snow_mat("x64_snow_ground", sparkle=1.0)
     rbox("x64_ground", (600, 600, 0.02), (0, 0, X64_SNOW_Z - 0.041), sg, bevel=0)
     x64_ground_hf(sg)
@@ -3390,6 +3441,14 @@ def shot_X64():
         for k, (x, y, sc) in enumerate(((-6.6, 7.5, 1.0), (7.4, 6.8, 1.1), (-10.5, 13.0, 1.2), (10.0, 13.5, 1.15), (-12.0, -1.0, 1.05), (14.5, 9.5, 1.1),
                                         (-3.0, 24.0, 1.3), (4.0, 26.0, 1.35), (-20.0, 8.0, 1.2), (20.0, 10.0, 1.25))):
             instance(fir, (x, y, X64_SNOW_Z - 0.05), rot=(0, 0, 1.7 * k), scale=sc)
+        from mathutils import Vector as _V
+        bpy.context.view_layer.update()
+        for o_ in bpy.data.objects:                                         # pre-final r1 P1-6: a sapling variant of the multi-tree model poked through the roof
+            if o_.type == "MESH" and o_.name.startswith("fir_sapling") and o_.visible_get() is not None:
+                bb_ = [o_.matrix_world @ _V(c_) for c_ in o_.bound_box]
+                cxb = sum(v.x for v in bb_) / 8; cyb = sum(v.y for v in bb_) / 8
+                if -5.6 < cxb < 6.8 and 4.8 < cyb < 15.0:
+                    o_.hide_render = True; print("X64 hide fir part inside the house", o_.name, round(cxb, 2), round(cyb, 2))
     except Exception as e:
         print("WARN trees X64", e)
     neighbourhood(fences=[], trees=[], houses=[(-22.0, 12.0, -90.0), (23.0, 8.0, 90.0)])
@@ -3409,6 +3468,7 @@ def shot_X64():
         if c.type == "MESH":
             for ms in c.material_slots: ms.material = pcm
     x64_flakes(A.start)
+    x64_gust(A.start)
     S.frame_start, S.frame_end = 1, X64_END
     path = smooth_path(hermite_path(X64_WP, X64_END), 6.0)
     def y_of(loc, tgt, lens, p_):
@@ -3431,7 +3491,7 @@ def shot_X64():
 
 
 XSHOTS["X64"] = shot_X64; XEXPO["X64"] = -0.12; XBAKED.add("X64")
-XCYC["X64"] = dict(transparent_max_bounces=8)
+XCYC["X64"] = dict(transparent_max_bounces=32)    # gust puffs overlap
 
 
 # ======================================================================================================================
