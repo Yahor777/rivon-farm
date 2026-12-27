@@ -41,12 +41,16 @@ const EndLogo: React.FC = () => {
 export const X65_CFG = { logo: 405, cuts: [1, 101, 201, 301], names: ["Zima", "Wiosna", "Lato", "Jesień"] };   // S1 at (405+5)/30 = 13.67 s
 
 // season name: appears 4 frames after its cut (8-frame fade), leaves 8 frames before the next cut; the last one before the logo
-const Season: React.FC<{ name: string; dur: number }> = ({ name, dur }) => {
+const Season: React.FC<{ name: string; dur: number }> = ({ name, dur }) => {     // pre-final r1 P1-2: 58 px, soft local scrim, 13-frame reveal with blur
   const f = useCurrentFrame();
-  const o = Math.min(k(f, [0, 8], [0, 1], true), k(f, [dur - 8, dur], [1, 0], true));
+  const o = Math.min(k(f, [0, 13], [0, 1], true), k(f, [dur - 10, dur], [1, 0], true));
   return (
-    <div style={{ position: "absolute", left: 84, top: 252, fontFamily: FONT, fontWeight: 600, fontSize: 46, letterSpacing: "0.02em", color: "#fff",
-                  textShadow: SHADOW, opacity: o, transform: `translateY(${(1 - o) * 6}px)` }}>{name}</div>
+    <>
+      <div style={{ position: "absolute", left: 20, top: 200, width: 420, height: 190, opacity: o * 0.28,
+                    background: "radial-gradient(ellipse 60% 55% at 38% 50%, rgba(11,12,13,1) 0%, rgba(11,12,13,.55) 45%, rgba(11,12,13,0) 100%)" }} />
+      <div style={{ position: "absolute", left: 84, top: 256, fontFamily: FONT, fontWeight: 600, fontSize: 58, letterSpacing: "0.02em", color: "#fff",
+                    textShadow: SHADOW, opacity: o, filter: `blur(${(1 - o) * 8}px)` }}>{name}</div>
+    </>
   );
 };
 

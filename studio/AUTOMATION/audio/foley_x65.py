@@ -39,11 +39,11 @@ def main():
     L = lambda p, off: load(os.path.join(snd, p), D, off, 65)
     g = lambda db: 10 ** (db / 20)
     winter = lp(L("nature/wind.mp3", rng.uniform(5, 40)), 2200) * g(-24) + bp(L("animals/crows.mp3", rng.uniform(3, 30)), 300, 5000) * g(-31)
-    spring = L("animals/birds.mp3", rng.uniform(3, 40)) * g(-24) + L("nature/wind-in-trees.mp3", rng.uniform(5, 30)) * g(-33)
-    summer = (L("animals/crickets.mp3", rng.uniform(3, 30)) * g(-27) + bp(L("animals/beehive.mp3", rng.uniform(3, 30)), 200, 3000) * g(-37)
-              + L("nature/wind-in-trees.mp3", rng.uniform(30, 60)) * g(-31))
-    autumn = (L("nature/wind-in-trees.mp3", rng.uniform(60, 90)) * g(-24) + lp(L("nature/wind.mp3", rng.uniform(40, 80)), 3000) * g(-31)
-              + bp(L("animals/crows.mp3", rng.uniform(30, 60)), 300, 5000) * g(-36))
+    spring = L("animals/birds.mp3", rng.uniform(3, 40)) * g(-28) + L("nature/wind-in-trees.mp3", rng.uniform(5, 30)) * g(-37)     # pre-final P1-4: seasons within ~3 LU
+    summer = (L("animals/crickets.mp3", rng.uniform(3, 30)) * g(-25.5) + bp(L("animals/beehive.mp3", rng.uniform(3, 30)), 200, 3000) * g(-35.5)
+              + L("nature/wind-in-trees.mp3", rng.uniform(30, 60)) * g(-29.5))
+    autumn = (L("nature/wind-in-trees.mp3", rng.uniform(60, 90)) * g(-19.5) + lp(L("nature/wind.mp3", rng.uniform(40, 80)), 3000) * g(-26.5)
+              + bp(L("animals/crows.mp3", rng.uniform(30, 60)), 300, 5000) * g(-33))
     layers = [winter, spring, summer, autumn]
     t = np.arange(n) / SR; xf = 0.1
     bed = np.zeros((n, 2))

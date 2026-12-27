@@ -3612,13 +3612,13 @@ XSHOTS["X20"] = shot_X20; XEXPO["X20"] = 0.05; XBAKED.add("X20")
 # Pergola = the verified layout (exact STEP parts) on footings in the lawn, no roof. Feature tree on the left = season clock.
 X65_END = 450
 X65_CUTS = (101, 201, 301)
-X65_WP = [
+X65_WP = [                                                    # pre-final r1 P0-2/P1-5: 19.5 mm, 0.4 m further back -> C2 + Stopa inside x <= 940 from f150, tree fuller on the left
     (1,   (-2.20, -3.85, 2.85), (-1.68, -2.98, 2.55), 40.0),   # hook: C1 Trojak 3D (logo face) under its snow cap, pulling back at once
-    (70,  (-3.60, -6.30, 3.25), (-0.30, -0.60, 1.70), 24.0),
-    (150, (-3.00, -6.80, 3.10), (0.60, 0.40, 1.35), 21.0),   # full-res r1: C2 was out of frame
-    (250, (-1.80, -7.25, 3.00), (0.15, 0.50, 1.30), 21.0),
-    (350, (-0.45, -7.45, 2.95), (-0.15, 0.60, 1.30), 21.0),
-    (450, (0.30, -7.45, 2.90), (-0.15, 0.60, 1.25), 21.0),     # soft stop: frontal from the right, posts near the frame edges, logo zone = ground under the pergola
+    (70,  (-3.60, -6.30, 3.25), (0.50, -0.60, 1.70), 23.0),
+    (150, (-3.25, -7.25, 3.15), (0.70, 0.40, 1.35), 19.5),
+    (250, (-2.00, -7.70, 3.05), (0.50, 0.50, 1.30), 19.5),
+    (350, (-0.50, -7.85, 3.00), (0.10, 0.60, 1.30), 19.5),
+    (450, (0.30, -7.80, 2.95), (0.05, 0.60, 1.25), 19.5),     # soft stop: frontal from the right, posts near the frame edges, logo zone = ground under the pergola
 ]
 X65_HOUSE = dict(cx=1.6, cy=7.4 + 4.25, W=12.0, D=8.5, H=5.6, pitch=42.0)
 X65_DOOR_X = 0.6                                  # terrace door (house local x = world x - cx)
@@ -3656,10 +3656,10 @@ def x65_recolor_leaves(mats, season):
         P = T.n("ShaderNodeNewGeometry").outputs["Position"]
         n1 = T.noise(P, 0.9, 3.0, 0.6); n2 = T.noise(P, 6.0, 2.0, 0.5)
         if season == 1:                                      # spring: white-pink blossom over fresh light green
-            bl = T.mix(T.maprange(n2.outputs["Fac"], 0.35, 0.65, 0.0, 1.0), srgb(246, 236, 238), srgb(236, 196, 210))
+            bl = T.mix(T.maprange(n2.outputs["Fac"], 0.35, 0.65, 0.0, 1.0), srgb(252, 244, 246), srgb(244, 192, 214))     # pre-final P2: blossom read grey-beige
             lum = T.n("ShaderNodeRGBToBW"); T.l(src, lum.inputs[0])
             fresh = T.mix(1.0, src, srgb(190, 230, 140), "MULTIPLY")
-            c = T.mix(T.maprange(n1.outputs["Fac"], 0.30, 0.58, 0.55, 0.92), fresh, T.mix(1.0, bl, T.maprange(lum.outputs[0], 0.0, 0.25, 0.75, 1.0), "MULTIPLY"))
+            c = T.mix(T.maprange(n1.outputs["Fac"], 0.30, 0.58, 0.55, 0.92), fresh, T.mix(1.0, bl, T.maprange(lum.outputs[0], 0.0, 0.25, 0.92, 1.12), "MULTIPLY"))
         elif season == 2:                                    # summer: deep, slightly darker green
             hs = T.n("ShaderNodeHueSaturation"); hs.inputs["Saturation"].default_value = 1.05; hs.inputs["Value"].default_value = 0.85; T.l(src, hs.inputs["Color"])
             c = hs.outputs[0]
@@ -3722,15 +3722,21 @@ def x65_snow_ground(mat):
         dd = np.maximum(np.abs(XX - px), np.abs(YY - py)); h *= sm(0.26, 0.55, dd)
     tdx, tdy = X65_TREE[0], X65_TREE[1]; h *= sm(0.25, 0.6, np.hypot(XX - tdx, YY - tdy))   # trunk base
     fp = np.zeros_like(XX)
-    pts = [(X65_DOOR_X + (0.55 - X65_DOOR_X) * t + 0.05 * math.sin(8.0 * t), 7.15 - t * 7.6) for t in np.linspace(0, 1, 16)]   # door -> under the pergola (right bay)
+    ctrl = np.array([(X65_DOOR_X, 7.15), (0.0, 0.0), (-0.4, -2.95), (-2.0, -5.6), (-3.2, -7.8)])     # pre-final r1 P0-1: door -> under the pergola -> past C1 -> out through the empty foreground snow
+    seg = np.r_[0, np.cumsum(np.hypot(*np.diff(ctrl, axis=0).T))]; nstep = int(seg[-1] / 0.34)
+    pts = []
+    for d_ in np.linspace(0, seg[-1], nstep):
+        k_ = min(len(seg) - 2, int(np.searchsorted(seg, d_, side="right") - 1)); u_ = (d_ - seg[k_]) / (seg[k_ + 1] - seg[k_])
+        q_ = ctrl[k_] * (1 - u_) + ctrl[k_ + 1] * u_; pts.append((q_[0] + 0.04 * math.sin(d_ * 1.7), q_[1]))
     for i, (x, y) in enumerate(pts):
         nxt = pts[min(i + 1, len(pts) - 1)]; prv = pts[max(i - 1, 0)]
         tx, ty = nxt[0] - prv[0], nxt[1] - prv[1]; tl = math.hypot(tx, ty) or 1.0; tx, ty = tx / tl, ty / tl
         sd = 0.11 * (1 if i % 2 else -1); cx, cy = x - ty * sd, y + tx * sd
         u_ = (XX - cx) * tx + (YY - cy) * ty; v_ = -(XX - cx) * ty + (YY - cy) * tx
         fp = np.maximum(fp, np.exp(-(u_ / 0.13) ** 4 - (v_ / 0.055) ** 4))
-    fp *= (1 - 0.4 * pin)
-    h = h - 0.042 * fp
+        rim = np.exp(-((np.sqrt((u_ / 0.17) ** 2 + (v_ / 0.085) ** 2) - 1.0) / 0.25) ** 2) * (1 - np.exp(-(u_ / 0.13) ** 4 - (v_ / 0.055) ** 4))
+        h += 0.008 * rim * (1 - fp)                                       # pushed-up rim around each print
+    h = h - 0.065 * fp                                                   # 6-7 cm deep, no softening under the pergola
     edge = sm(0.0, 1.2, np.minimum(np.minimum(XX - X0, X1 - XX), np.minimum(YY - Y0, Y1 - YY)))
     Z = X64_SNOW_Z - 0.031 + (h + 0.031) * edge
     V = np.stack([XX.ravel(), YY.ravel(), Z.ravel()], 1)
@@ -3837,8 +3843,8 @@ def x65_falling_leaves(F):
     rnd = np.random.default_rng(6560); n = 34; t = (F - 1) / 30.0
     mats = x65_leaf_mats(); V, Fc, MI = [], [], []
     for i in range(n):
-        x0 = rnd.uniform(-6.0, 2.5); y0 = rnd.uniform(-4.0, 5.5); vz = rnd.uniform(0.55, 0.85); per = 4.6 / vz
-        ph = rnd.uniform(0, per); sw = rnd.uniform(0.15, 0.35); om = rnd.uniform(1.4, 2.4); wx = rnd.uniform(0.25, 0.5)
+        x0 = rnd.uniform(-6.6, -2.5); y0 = rnd.uniform(2.0, 7.2); vz = rnd.uniform(0.55, 0.85); per = 4.6 / vz     # pre-final P1-3: from the tree crown only, never through the pergola volume
+        ph = rnd.uniform(0, per); sw = rnd.uniform(0.15, 0.35); om = rnd.uniform(1.4, 2.4); wx = rnd.uniform(-0.25, 0.08)
         tt = (t + ph) % per; z = 4.6 - vz * tt          # boards r2: from 6.2 m they were dark specks against the sky
         if z < 0.0: continue
         x = x0 + wx * tt + sw * math.sin(om * tt + i); y = y0 + 0.6 * sw * math.cos(om * tt * 0.8 + 2 * i)
@@ -3853,6 +3859,27 @@ def x65_falling_leaves(F):
             V.append(tuple(c + tv * s * ox[j] + bv * s * oy[j]))
         for j in range(12):
             Fc.append([b0, b0 + 1 + j, b0 + 1 + (j + 1) % 12]); MI.append(i % len(mats))
+    rn = np.random.default_rng(6561)                     # pre-final P1-3: 10 leaves close to the camera, in front of the pergola; each lands on the lawn
+    for i in range(10):                                  # before f398 and stays lying there (none crosses the logo zone after f400)
+        x0 = rn.uniform(-3.4, 1.2); y0 = rn.uniform(-6.3, -3.9); Lf = rn.uniform(330, 396); vz = rn.uniform(0.70, 0.90)
+        sw = rn.uniform(0.10, 0.22); om = rn.uniform(1.2, 2.0); ph = rn.uniform(0, 6.28); s = rn.uniform(0.065, 0.085)
+        tt = max(0.0, (Lf - F) / 30.0); z = 0.004 + vz * tt
+        if z > 7.0: continue
+        x = x0 + sw * math.sin(om * tt + ph); y = y0 + 0.5 * sw * math.cos(om * tt * 0.8 + ph)
+        if tt > 0:
+            a = om * tt * 1.7 + ph; b_ = 0.6 * math.sin(om * tt + ph)
+            tv = np.array([math.cos(a), math.sin(a), 0.35 * math.sin(b_)]); tv /= np.linalg.norm(tv)
+            nv = np.array([0.4 * math.sin(a + 1.0), 0.4 * math.cos(a), 1.0]); nv /= np.linalg.norm(nv)
+        else:
+            tv = np.array([math.cos(ph), math.sin(ph), 0.0]); nv = np.array([0.0, 0.0, 1.0])
+        bv = np.cross(nv, tv); c = np.array([x, y, z])
+        tt_ = np.linspace(0, 2 * np.pi, 12, endpoint=False)
+        ox = 0.5 * np.cos(tt_) + 0.08 * (np.cos(tt_) > 0.9); oy = 0.5 * np.sin(tt_) * (0.55 + 0.25 * np.cos(tt_))
+        b0 = len(V); V.append(tuple(c + nv * s * 0.06))
+        for j in range(12):
+            V.append(tuple(c + tv * s * ox[j] + bv * s * oy[j]))
+        for j in range(12):
+            Fc.append([b0, b0 + 1 + j, b0 + 1 + (j + 1) % 12]); MI.append((i + 1) % len(mats))
     if not V: return
     me = bpy.data.meshes.new("x65_falling"); me.from_pydata(V, [], Fc); me.update()
     for m in mats: me.materials.append(m)
@@ -3901,8 +3928,8 @@ def shot_X65():
     elif s == 2:
         day_sun(6.2, 55.0, 290.0, sky_strength=0.14, col=(255, 244, 228), hdri=1.0, clamp=2.0)
     else:
-        day_sun(5.4, 21.0, 318.0, sky_strength=0.12, col=(255, 212, 166), hdri=1.0, clamp=2.0)
-    XEXPO["X65"] = (-0.12, 0.0, -0.05, 0.0)[s]
+        day_sun(5.6, 22.0, 268.0, sky_strength=0.12, col=(255, 214, 170), hdri=1.0, clamp=2.0)     # pre-final r1 P1-1: side sun, post shadows run across the frame (not through the logo)
+    XEXPO["X65"] = (-0.12, 0.0, -0.05, 0.12)[s]          # pre-final P2: autumn was the darkest season
     styled_pergola(0.43)
     con = pbr("footing_x65", "concrete_floor_worn_001", scale=0.6, tint=srgb(206, 202, 194), val=2.0, sat=0.5, bump=0.8)
     for k, (x, y) in enumerate(((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95))):
