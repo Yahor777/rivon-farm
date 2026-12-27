@@ -1,10 +1,10 @@
 # Серия xmas — рабочее состояние для следующих запусков (обновляет каждый запуск)
 
-## Счёт: READY 13/14 (на 27.12 ≈ 02:20 Варшава, конец вечернего запуска 26.12 20:41; итог — LOGS/2026-12-27.md)
+## Счёт: READY 13/14 (27.12, утренний запуск 06:41 — в работе; итог — LOGS/2026-12-27.md)
 
-**ЧТО ДЕЛАТЬ ПЕРВЫМ (запуск 27.12 06:41):**
-1. **RVN-0064 «Pierwszy śnieg na pergoli»** (Motion, 450 f) — финал r2 (X64r2) → **QA r2 = 83** (`qa_report_r2.md`: порыв в верхней UI-зоне, вертикали 2°, быстрые близкие хлопья). Исправлено (порыв со свеса вуалью перед фасадом слева направо, камера в уровень 0° + shift_y, макро-хлопья ×0,6 и ≥ 0,6 м, шапки ±20 %), посты/sources по QA r2, проверено 540 f322/325/355/440. Ферма **`studio/RVN-0064-X64r3`** (запущена ≈ 02:10). ДАЛЬШЕ: сборка `assemble_one.sh RVN-0064 RVN-0064-X64r3 /home/claude/final_RVN-0064` (если finalize висит в очереди — shot.mp4 из веток `frames/RVN-0064-X64r3-NN`, ffmpeg как в render-studio.yml) → обложка f386–390 чистого шота → **финальный QA r3 — ПОСЛЕДНИЙ круг** (r1 74, r2 83; прогноз рецензента после R1+R2+P2 — 90–91) → при ≥ 90 пакет `IN_PRODUCTION/RVN-0064/package_draft/` + `qa_report.md` → `deliver_ready.sh RVN-0064 "Pierwszy śnieg na pergoli" FINALDIR` → **14/14** → итог-уведомление и отключение задачи (п. 7 задания). Если < 90 — REWORK, и 14-й ролик из резерва (ниже), времени до 04.01 достаточно.
-2. Резерв на случай REWORK RVN-0064: Detail «Mocowanie belek 2 — po wewnętrznej stronie belki» (макро одного узла, правило владельца; сцена X20 уже даёт хорошие ракурсы внутренней грани — `X20_WP` f207–242) или «Trojak 3D: dwie belki w jednym gnieździe». Сценарий → Polish Editor → SCRIPT_APPROVED (разрешение 22.12) → голос → сцена → превью → аниматик → pre-final → финал.
+**ЧТО ДЕЛАТЬ ПЕРВЫМ (следующий запуск):**
+1. **RVN-0064 → REWORK** (финальный QA r3 = 87, `qa_report_r3.md`; 3 круга 74/83/87 — по PLAN_XMAS заменён). Ветку `rework/RVN-0064` не делали; пакет-черновик исправлен («jeszcze jeszcze» → «jeszcze»).
+2. **14-й ролик — RVN-0065 «Cały rok pod pergolą»** (Motion, без голоса, 450 f): один сад за домом из красного кирпича, одна дуга камеры, сезоны меняются жёсткими склейками f101/f201/f301 (зима → весна → лето → осень), логотип A с f405. Сцена `shot_X65` в `xmas_shots.py` (сезон = функция `A.start`; зима — код снега X64 без снегопада; весна — цветущее дерево `x65_recolor_leaves`, маргаритки; лето — стол + 4 стула; осень — оранжевое дерево, `x65_fallen_leaves`, `x65_falling_leaves(F)`). Звук `AUTOMATION/audio/foley_x65.py` → `IN_PRODUCTION/RVN-0065/audio/sfx_bed.wav`, `build_mix.py … --sig-at 13.67` → `audio/mix.wav` (−14,1 / −2,5). Монтаж `MOTION_LIBRARY/remotion/src/X65.tsx` (композиция RVN0065: названия сезонов слева сверху + логотип). Пост — `package_draft/post.md` (Polish Editor). Стадия — см. таблицу и лог.
 
 | Слот | ID | Название | Стадия | Где | Что дальше |
 |---|---|---|---|---|---|
@@ -21,7 +21,8 @@
 | ✅ | RVN-0005 | Drewno na pergolę maluj przed montażem (Akademia, голос v1, 774 f) | **READY 90** (pre-final 75 → r2 89 → финал 88 → S5/S6 v2 → r1b 90), cover f300 (рентген Stopa) | `READY/RVN-0005`, ветка `ready/RVN-0005` | на ноутбук не доставлен; P2: левая стенка рукава в S6 синевата, S1 f62–120 кисть почти стоит |
 | — | RVN-0062 | Krokiew nie leży na belce (Detail, голос, 480 f, иней) | **REWORK** (QA 84 → 88 → 89) | ветка `rework/RVN-0062`, `IN_PRODUCTION/RVN-0062/qa_report.md` | резерв: грейд газона → QA |
 | ✅ | RVN-0063 | Cała belka, razem z końcami (Akademia, голос, 510 f) | **READY 90** (QA r1 86 → r2 87 → r3 90), cover f300 (торец с каплей) | `READY/RVN-0063`, ветка `ready/RVN-0063` | на ноутбук не доставлен |
-| ⏳ | RVN-0064 | Pierwszy śnieg na pergoli (Motion, 450 f, снег) | QA r1 74 → r2 83 → правки → ферма X64r3 | `IN_PRODUCTION/RVN-0064/qa_report_r2.md`, `package_draft/` | сборка + QA r3 (последний) |
+| — | RVN-0064 | Pierwszy śnieg na pergoli (Motion, 450 f, снег) | **REWORK** (74 → 83 → 87) | `IN_PRODUCTION/RVN-0064/qa_report_r3.md` | заменён RVN-0065 |
+| ⏳ | RVN-0065 | Cały rok pod pergolą (Motion, 450 f, 4 сезона) | сцена X65, превью фермы | `IN_PRODUCTION/RVN-0065/` | превью → полноразмерные кадры → аниматик/pre-final ревью → финал → QA |
 | ✅ | RVN-0020 | Wąski ogród, pełna pergola (Projects, голос, 480 f) | **READY 91** (финал r1 88 → камера облёта r4 + абажур → r2 91), cover f70 | `READY/RVN-0020`, ветка `ready/RVN-0020` | на ноутбук не доставлен |
 | — | RVN-0013 | Gdzie są łączniki w gotowej pergoli? | **REWORK** (79 → 82 → 87) | `IN_PRODUCTION/RVN-0013/qa_report_r3.md` | резерв |
 

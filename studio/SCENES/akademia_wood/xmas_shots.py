@@ -3614,15 +3614,15 @@ X65_END = 450
 X65_CUTS = (101, 201, 301)
 X65_WP = [
     (1,   (-2.20, -3.85, 2.85), (-1.68, -2.98, 2.55), 40.0),   # hook: C1 Trojak 3D (logo face) under its snow cap, pulling back at once
-    (70,  (-3.60, -6.30, 3.25), (-0.60, -0.60, 1.70), 24.0),
-    (150, (-3.00, -6.80, 3.10), (-0.05, 0.40, 1.35), 21.0),
-    (250, (-1.80, -7.25, 3.00), (-0.10, 0.50, 1.30), 21.0),
+    (70,  (-3.60, -6.30, 3.25), (-0.30, -0.60, 1.70), 24.0),
+    (150, (-3.00, -6.80, 3.10), (0.60, 0.40, 1.35), 21.0),   # full-res r1: C2 was out of frame
+    (250, (-1.80, -7.25, 3.00), (0.15, 0.50, 1.30), 21.0),
     (350, (-0.45, -7.45, 2.95), (-0.15, 0.60, 1.30), 21.0),
     (450, (0.30, -7.45, 2.90), (-0.15, 0.60, 1.25), 21.0),     # soft stop: frontal from the right, posts near the frame edges, logo zone = ground under the pergola
 ]
 X65_HOUSE = dict(cx=1.6, cy=7.4 + 4.25, W=12.0, D=8.5, H=5.6, pitch=42.0)
 X65_DOOR_X = 0.6                                  # terrace door (house local x = world x - cx)
-X65_TREE = (-4.4, 5.4, 1.45, 0.8)                 # feature tree (x, y, scale, rot)
+X65_TREE = (-3.8, 5.2, 1.45, 0.8)                 # full-res r1: closer, so the season clock stays in frame on the whole arc                 # feature tree (x, y, scale, rot)
 X65_TREES = [(-12.5, 9.0, 1.3, 2.1), (11.5, 14.0, 1.4, 4.0), (-14.0, -4.0, 1.2, 1.1), (13.0, -2.0, 1.25, 3.3),
              (-6.0, 22.0, 1.6, 0.5), (7.0, 24.0, 1.7, 5.2), (-19.0, 14.0, 1.5, 2.7), (19.0, 8.0, 1.5, 1.9)]
 X65_SHRUBS = [(-4.6, -1.8, 0.55), (4.4, -3.6, 0.5), (-4.2, 6.4, 0.6), (5.6, 6.6, 0.55), (-5.4, -6.4, 0.5)]
@@ -3751,13 +3751,13 @@ def x65_lawn(season):
     lm = varied_lawn(f"lawn_x65_{season}", rect, dry=(0.15, 0.25, 0.95)[season - 1]); tame_bounce(lm)
     T = NT(lm); b = T.b; src = b.inputs["Base Color"].links[0].from_socket
     if season == 1:
-        hs = T.n("ShaderNodeHueSaturation"); hs.inputs["Hue"].default_value = 0.48; hs.inputs["Saturation"].default_value = 0.92; hs.inputs["Value"].default_value = 1.12; T.l(src, hs.inputs["Color"]); T.l(hs.outputs[0], b.inputs["Base Color"])
+        hs = T.n("ShaderNodeHueSaturation"); hs.inputs["Hue"].default_value = 0.475; hs.inputs["Saturation"].default_value = 0.82; hs.inputs["Value"].default_value = 1.18; T.l(src, hs.inputs["Color"]); T.l(hs.outputs[0], b.inputs["Base Color"])
     elif season == 2:
         hs = T.n("ShaderNodeHueSaturation"); hs.inputs["Hue"].default_value = 0.505; hs.inputs["Saturation"].default_value = 0.88; hs.inputs["Value"].default_value = 0.86; T.l(src, hs.inputs["Color"]); T.l(hs.outputs[0], b.inputs["Base Color"])
     elif season == 3:
         hs = T.n("ShaderNodeHueSaturation"); hs.inputs["Hue"].default_value = 0.465; hs.inputs["Saturation"].default_value = 0.70; T.l(src, hs.inputs["Color"]); T.l(hs.outputs[0], b.inputs["Base Color"])
     rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
-    dens = (0, 4200.0, 4600.0, 3600.0)[season]; tall = (0, 0.95, 1.2, 1.05)[season]; dz = (0, 0.6, 0.15, 0.0)[season]
+    dens = (0, 4200.0, 4600.0, 3600.0)[season]; tall = (0, 0.95, 1.2, 1.05)[season]; dz = (0, 2.2, 0.15, 0.0)[season]          # boards r2: spring = daisies you can see
     seeds = []
     for k, (x0, x1, y0, y1, dm) in enumerate(((-7.4, 7.4, -11.5, -4.2, 1.0), (-7.4, 7.4, -4.2, 7.0, 0.7))):
         lawn_blades_v(x0, x1, y0, y1, dens * dm, 6510 + 10 * season + k, rect, daisies=dz * (1.0 if k == 0 else 0.6), tall=tall); seeds.append(6510 + 10 * season + k)
@@ -3778,27 +3778,55 @@ def x65_leaf_mats():
     return out
 
 
+def x65_leaf_mesh(name, x, y, z, rnd, size=(0.05, 0.08), curl=0.005):
+    """Ovate leaves lying on a surface: 12-point outline (pointed tip, round base) + centre fan, edges/tip curled up a few
+    mm, random yaw / slight tilt, 5 muted autumn materials (full-res r1: 4-point diamonds read as confetti)."""
+    n = len(x); K = 12; t = np.linspace(0, 2 * np.pi, K, endpoint=False)
+    ox = 0.5 * np.cos(t); oy = 0.5 * np.sin(t) * (0.55 + 0.25 * np.cos(t)) * (1 - 0.25 * np.abs(np.sin(t)) * (np.cos(t) > 0.7))
+    ox = ox + 0.08 * (np.cos(t) > 0.9)                                   # pointed tip at +x
+    L = rnd.uniform(size[0], size[1], n); Wf = rnd.uniform(0.75, 1.15, n); yaw = rnd.uniform(0, 2 * np.pi, n)
+    cu = rnd.uniform(0.3, 1.0, n) * curl; tilt = rnd.normal(0, 0.12, (n, 2))
+    lx = ox[None, :] * L[:, None]; ly = oy[None, :] * L[:, None] * Wf[:, None]
+    lz = cu[:, None] * ((2 * ly / (L[:, None] * 0.6)) ** 2 + 0.6 * (2 * lx / L[:, None]) ** 2)
+    lz = lz + tilt[:, :1] * lx + tilt[:, 1:] * ly
+    c, s_ = np.cos(yaw)[:, None], np.sin(yaw)[:, None]
+    Vx = x[:, None] + c * lx - s_ * ly; Vy = y[:, None] + s_ * lx + c * ly; Vz = z[:, None] + lz
+    V = np.concatenate([np.stack([x, y, z + cu * 0.2], 1)[:, None, :], np.stack([Vx, Vy, Vz], 2)], 1).reshape(-1, 3)
+    base = (np.arange(n) * (K + 1))[:, None]
+    j = np.arange(K)[None, :]
+    Fc = np.stack([np.broadcast_to(base, (n, K)), base + 1 + j, base + 1 + (j + 1) % K], 2).reshape(-1, 3)
+    me = bpy.data.meshes.new(name)
+    me.vertices.add(len(V)); me.vertices.foreach_set("co", V.astype(np.float32).ravel())
+    me.loops.add(len(Fc) * 3); me.loops.foreach_set("vertex_index", Fc.astype(np.int32).ravel())
+    me.polygons.add(len(Fc)); me.polygons.foreach_set("loop_start", (np.arange(len(Fc)) * 3).astype(np.int32)); me.polygons.foreach_set("loop_total", np.full(len(Fc), 3, np.int32))
+    me.update(); me.validate()
+    mats = x65_leaf_mats()
+    for m in mats: me.materials.append(m)
+    mi = np.repeat(rnd.choice(len(mats), n, p=[0.26, 0.2, 0.16, 0.22, 0.16]), K).astype(np.int32)
+    me.polygons.foreach_set("material_index", mi)
+    o = bpy.data.objects.new(name, me); FL.link(o, COL)
+    return o
+
+
 def x65_fallen_leaves():
     """Autumn: leaves on the lawn (dense under the tree crown, thinning out), a few on the timber tops (deterministic)."""
     rnd = np.random.default_rng(6555); tx, ty = X65_TREE[0], X65_TREE[1]
     n = 110000                                                            # boards r1: sparse bright leaves read as confetti -> dense, small, muted, in drifts
     x = rnd.uniform(-7.4, 7.4, n); y = rnd.uniform(-11.5, 7.0, n)
-    d = np.hypot(x - tx, y - ty); p = 0.05 + 0.95 * np.exp(-(d / 4.6) ** 2) + 0.25 * np.clip(np.sin(x * 0.9 + 0.4) * np.sin(y * 0.7 + 1.0), 0, 1)
+    d = np.hypot(x - tx, y - ty); p = 0.04 + 0.95 * np.exp(-(d / 4.6) ** 2) + 0.25 * np.clip(np.sin(x * 0.9 + 0.4) * np.sin(y * 0.7 + 1.0), 0, 1) * np.clip((y + 6.0) / 4.0, 0.15, 1.0)   # full-res r1: fewer big leaves in the foreground
     p += 0.6 * np.exp(-np.maximum(x + 7.3, 0) / 0.6) + 0.4 * np.exp(-np.maximum(7.3 - x, 0) / 0.5)     # wind drifts at the hedge / fence
     keep = rnd.uniform(0, 1, n) < p
     for (px, py) in ((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95)):
         keep &= np.maximum(np.abs(x - px), np.abs(y - py)) > 0.20
     x, y = x[keep], y[keep]
     z = -0.012 + rnd.uniform(0, 0.012, len(x))
-    pts = list(zip(x, y, z)); nrm = [(0, 0, 1)] * len(pts)
-    leaf_cloud("x65_leaves_lawn", pts, nrm, size=0.05, mats=x65_leaf_mats(), seed=6556, jitter=0.45)
-    tp, tn = [], []
-    tops = [(-1.70, -1.70, -2.95, 2.95), (1.70, 1.70, -2.95, 2.95), (-1.70, 1.70, -2.95, -2.95), (-1.70, 1.70, 2.95, 2.95)]
-    for (x0, x1, y0, y1) in tops:
+    x65_leaf_mesh("x65_leaves_lawn", x, y, z, rnd, size=(0.045, 0.085), curl=0.006)
+    tp = []
+    for (x0, x1, y0, y1) in ((-1.70, -1.70, -2.95, 2.95), (1.70, 1.70, -2.95, 2.95), (-1.70, 1.70, -2.95, -2.95), (-1.70, 1.70, 2.95, 2.95)):
         for _ in range(14):
             u = rnd.uniform(0.15, 0.85)
-            tp.append((x0 + (x1 - x0) * u + rnd.uniform(-0.02, 0.02), y0 + (y1 - y0) * u + rnd.uniform(-0.02, 0.02), 2.599 + 0.003)); tn.append((0, 0, 1))
-    leaf_cloud("x65_leaves_beams", tp, tn, size=0.06, mats=x65_leaf_mats(), seed=6557, jitter=0.15)
+            tp.append((x0 + (x1 - x0) * u + rnd.uniform(-0.02, 0.02), y0 + (y1 - y0) * u + rnd.uniform(-0.02, 0.02), 2.599 + 0.003))
+    tp = np.array(tp); x65_leaf_mesh("x65_leaves_beams", tp[:, 0], tp[:, 1], tp[:, 2], rnd, size=(0.05, 0.075), curl=0.004)
 
 
 def x65_falling_leaves(F):
@@ -3818,8 +3846,13 @@ def x65_falling_leaves(F):
         tv = np.array([math.cos(a), math.sin(a), 0.35 * math.sin(b_)]); tv /= np.linalg.norm(tv)
         nv = np.array([0.4 * math.sin(a + 1.0), 0.4 * math.cos(a), 1.0]); nv /= np.linalg.norm(nv)
         bv = np.cross(nv, tv); s = rnd.uniform(0.06, 0.085); c = np.array([x, y, z])
-        q = [c - tv * s * 0.5, c + bv * s * 0.32, c + tv * s * 0.5, c - bv * s * 0.32]
-        b0 = len(V); V += [tuple(v) for v in q]; Fc.append([b0, b0 + 1, b0 + 2, b0 + 3]); MI.append(i % len(mats))
+        tt_ = np.linspace(0, 2 * np.pi, 12, endpoint=False)                 # ovate outline (same as the lying leaves), slightly cupped
+        ox = 0.5 * np.cos(tt_) + 0.08 * (np.cos(tt_) > 0.9); oy = 0.5 * np.sin(tt_) * (0.55 + 0.25 * np.cos(tt_))
+        b0 = len(V); V.append(tuple(c + nv * s * 0.06))
+        for j in range(12):
+            V.append(tuple(c + tv * s * ox[j] + bv * s * oy[j]))
+        for j in range(12):
+            Fc.append([b0, b0 + 1 + j, b0 + 1 + (j + 1) % 12]); MI.append(i % len(mats))
     if not V: return
     me = bpy.data.meshes.new("x65_falling"); me.from_pydata(V, [], Fc); me.update()
     for m in mats: me.materials.append(m)
@@ -3897,11 +3930,14 @@ def shot_X65():
     elif s == 3:
         T = NT(spm); b = T.b; src = b.inputs["Base Color"].links[0].from_socket; T.l(T.mix(1.0, src, srgb(255, 236, 190), "MULTIPLY"), b.inputs["Base Color"])
     zb = X64_SNOW_Z if s == 0 else 0.0
-    flw = [plain("x65_fl_a", srgb(240, 236, 226), rough=0.7), plain("x65_fl_b", srgb(226, 190, 210), rough=0.7)] if s == 1 else None
-    for k, (x, y, r) in enumerate(X65_SHRUBS):
-        sprig_ball(f"x65_shrub_{k}", (x, y, zb + 0.05), r, density=160, flowers=[flw[k % 2]] if flw else None, seed=6530 + k)
+    flw = [plain("x65_fl_a", srgb(236, 196, 40), rough=0.7), plain("x65_fl_b", srgb(226, 190, 210), rough=0.7)] if s == 1 else None    # spring: forsythia yellow / pink
+    shrubs = X65_SHRUBS + ([(3.4, 6.3, 0.75), (-1.0, 6.5, 0.6), (-6.4, 6.1, 0.85)] if s == 1 else [])      # forsythia in frame, in front of the house
+    for k, (x, y, r) in enumerate(shrubs):
+        sprig_ball(f"x65_shrub_{k}", (x, y, zb + 0.05), r, density=160, flowers=[flw[k % 2 if k < len(X65_SHRUBS) else 0]] if flw else None, seed=6530 + k, n_fl=90 if flw else 30)
     sprig_hedge("x65_hedge_l", (-7.6, -12.0), (-7.6, 7.2), height=2.0, depth=0.9, density=110, seed=6511)
     sprig_hedge("x65_hedge_b", (-14.0, 7.8), (-4.6, 7.8), height=2.4, depth=1.0, density=110, seed=6512)     # boards r1: open field behind the tree (empty horizon)
+    sprig_hedge("x65_hedge_r", (8.5, -12.0), (8.5, 8.2), height=2.7, depth=1.0, density=100, seed=6513)        # boards r2: open field right of the house, above the fence
+    sprig_hedge("x65_hedge_br", (8.0, 8.4), (16.0, 8.4), height=2.7, depth=1.0, density=100, seed=6514)
     try:
         fir = import_ph_model("fir_sapling_medium", loc=(0, 0, -200))
         if s == 0:
