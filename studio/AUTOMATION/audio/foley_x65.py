@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """RVN-0065 «Cały rok pod pergolą» (Motion, no voice): one garden, four seasons on hard cuts (f101 / f201 / f301).
-Each season has its own natural ambience (Moodist, CC0/CC-BY as listed in their repo), switched exactly on the picture
+Each season has its own natural ambience (Moodist; sounds under the Pixabay Content License / CC0 per the repo README), switched exactly on the picture
 cuts with a 3-frame (0.1 s) equal-power crossfade:
   winter 0-3.333 s  : snow-muffled wind (LP 2.2 kHz) + distant crows
   spring 3.333-6.667: birds + a little wind in the leaves
@@ -55,7 +55,8 @@ def main():
         if k < 3:
             u = np.clip((t - edges[k + 1]) / xf, 0, 1); w *= np.cos(u * np.pi / 2)        # fade out over the 0.1 s after the next cut
         bed += lay * w[:, None]
-    fade = np.ones(n); k = int(0.25 * SR); fade[:k] = np.linspace(0, 1, k); fade[-int(0.8 * SR):] = np.linspace(1, 0, int(0.8 * SR))
+    fade = np.ones(n); k = int(0.1 * SR)          # final QA r1: 3-frame fade-in (the hook moves from frame 1)
+    fade[:k] = np.linspace(0, 1, k); fade[-int(0.8 * SR):] = np.linspace(1, 0, int(0.8 * SR))
     bed *= fade[:, None]; bed /= max(1.0, np.abs(bed).max() / 0.7)
     sf.write(o.out, bed.astype(np.float32), SR, subtype="PCM_24")
     print("bed", o.out, f"{D:.2f}s")

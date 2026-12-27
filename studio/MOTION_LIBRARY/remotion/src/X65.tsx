@@ -46,8 +46,8 @@ const Season: React.FC<{ name: string; dur: number }> = ({ name, dur }) => {    
   const o = Math.min(k(f, [0, 13], [0, 1], true), k(f, [dur - 10, dur], [1, 0], true));
   return (
     <>
-      <div style={{ position: "absolute", left: 20, top: 200, width: 420, height: 190, opacity: o * 0.28,
-                    background: "radial-gradient(ellipse 60% 55% at 38% 50%, rgba(11,12,13,1) 0%, rgba(11,12,13,.55) 45%, rgba(11,12,13,0) 100%)" }} />
+      <div style={{ position: "absolute", left: -40, top: 160, width: 600, height: 270, opacity: o * 0.26,      /* final QA r1 N1: closest-side, the gradient fades to 0 inside its box (no hard edges) */
+                    background: "radial-gradient(closest-side at 40% 50%, rgba(11,12,13,1) 0%, rgba(11,12,13,.5) 45%, rgba(11,12,13,0) 100%)" }} />
       <div style={{ position: "absolute", left: 84, top: 256, fontFamily: FONT, fontWeight: 600, fontSize: 58, letterSpacing: "0.02em", color: "#fff",
                     textShadow: SHADOW, opacity: o, filter: `blur(${(1 - o) * 8}px)` }}>{name}</div>
     </>

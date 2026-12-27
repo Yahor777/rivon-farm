@@ -3612,13 +3612,15 @@ XSHOTS["X20"] = shot_X20; XEXPO["X20"] = 0.05; XBAKED.add("X20")
 # Pergola = the verified layout (exact STEP parts) on footings in the lawn, no roof. Feature tree on the left = season clock.
 X65_END = 450
 X65_CUTS = (101, 201, 301)
-X65_WP = [                                                    # pre-final r1 P0-2/P1-5: 19.5 mm, 0.4 m further back -> C2 + Stopa inside x <= 940 from f150, tree fuller on the left
+X65_WP = [                                                    # final QA r1: C2 + Stopa left of the UI column (x <= 920) on f101-300; end camera 3.35 m (pergola roof reads, not edge-on)
     (1,   (-2.20, -3.85, 2.85), (-1.68, -2.98, 2.55), 40.0),   # hook: C1 Trojak 3D (logo face) under its snow cap, pulling back at once
     (70,  (-3.60, -6.30, 3.25), (0.50, -0.60, 1.70), 23.0),
-    (150, (-3.25, -7.25, 3.15), (0.70, 0.40, 1.35), 19.5),
-    (250, (-2.00, -7.70, 3.05), (0.50, 0.50, 1.30), 19.5),
-    (350, (-0.50, -7.85, 3.00), (0.10, 0.60, 1.30), 19.5),
-    (450, (0.30, -7.80, 2.95), (0.05, 0.60, 1.25), 19.5),     # soft stop: frontal from the right, posts near the frame edges, logo zone = ground under the pergola
+    (150, (-3.25, -7.25, 3.15), (1.00, 0.40, 1.35), 19.5),
+    (200, (-2.70, -7.50, 3.10), (0.90, 0.45, 1.32), 19.5),
+    (250, (-2.00, -7.70, 3.15), (0.75, 0.50, 1.30), 19.5),
+    (300, (-1.25, -7.85, 3.20), (0.45, 0.55, 1.30), 19.5),
+    (350, (-0.50, -7.95, 3.30), (0.15, 0.60, 1.30), 19.5),
+    (450, (0.30, -7.90, 3.35), (0.05, 0.60, 1.25), 19.5),     # soft stop: frontal from the right, posts near the frame edges, logo zone = ground under the pergola
 ]
 X65_HOUSE = dict(cx=1.6, cy=7.4 + 4.25, W=12.0, D=8.5, H=5.6, pitch=42.0)
 X65_DOOR_X = 0.6                                  # terrace door (house local x = world x - cx)
@@ -3859,12 +3861,13 @@ def x65_falling_leaves(F):
             V.append(tuple(c + tv * s * ox[j] + bv * s * oy[j]))
         for j in range(12):
             Fc.append([b0, b0 + 1 + j, b0 + 1 + (j + 1) % 12]); MI.append(i % len(mats))
-    rn = np.random.default_rng(6561)                     # pre-final P1-3: 10 leaves close to the camera, in front of the pergola; each lands on the lawn
-    for i in range(10):                                  # before f398 and stays lying there (none crosses the logo zone after f400)
-        x0 = rn.uniform(-3.4, 1.2); y0 = rn.uniform(-6.3, -3.9); Lf = rn.uniform(330, 396); vz = rn.uniform(0.70, 0.90)
-        sw = rn.uniform(0.10, 0.22); om = rn.uniform(1.2, 2.0); ph = rn.uniform(0, 6.28); s = rn.uniform(0.065, 0.085)
+    rn = np.random.default_rng(6561)                     # pre-final P1-3 / final QA r1: 12 leaves close to the camera, centred in frame, bigger; each lands
+    for i in range(7):                                   # final QA r1 (r2): 1.3-1.9 m in front of the lens (big, soft, they read against the lawn), ~3-4 in frame
+        x0 = rn.uniform(-0.9, -0.35) if i % 2 == 0 else rn.uniform(0.85, 1.15)     # left / right of the logo column (logo x 280-800 px at the end camera)
+        y0 = rn.uniform(-6.6, -6.0); Lf = 380 + 260 * (i + rn.uniform(0.1, 0.9)) / 7; vz = rn.uniform(0.62, 0.78)
+        sw = rn.uniform(0.10, 0.22); om = rn.uniform(1.2, 2.0); ph = rn.uniform(0, 6.28); s = rn.uniform(0.12, 0.145)     # real maple/oak leaf size, close to the lens
         tt = max(0.0, (Lf - F) / 30.0); z = 0.004 + vz * tt
-        if z > 7.0: continue
+        if z > 7.5: continue
         x = x0 + sw * math.sin(om * tt + ph); y = y0 + 0.5 * sw * math.cos(om * tt * 0.8 + ph)
         if tt > 0:
             a = om * tt * 1.7 + ph; b_ = 0.6 * math.sin(om * tt + ph)
@@ -3879,7 +3882,7 @@ def x65_falling_leaves(F):
         for j in range(12):
             V.append(tuple(c + tv * s * ox[j] + bv * s * oy[j]))
         for j in range(12):
-            Fc.append([b0, b0 + 1 + j, b0 + 1 + (j + 1) % 12]); MI.append((i + 1) % len(mats))
+            Fc.append([b0, b0 + 1 + j, b0 + 1 + (j + 1) % 12]); MI.append((0, 1, 1, 0, 1, 0, 1)[i])      # orange / yellow: brightest of the set
     if not V: return
     me = bpy.data.meshes.new("x65_falling"); me.from_pydata(V, [], Fc); me.update()
     for m in mats: me.materials.append(m)
