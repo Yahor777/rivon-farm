@@ -3200,7 +3200,7 @@ def x64_pergola_snow():
             kx, ky = rr.uniform(0.6, 1.4, 2) * scale * 2 ** o_; ph = rr.uniform(0, 6.28, 2)
             acc += amp * np.sin(XX * kx + ph[0]) * np.cos(YY * ky + ph[1]); tot += amp; amp *= 0.5
         return acc / tot
-    var = 1.0 + 0.10 * fbm(2.2) + 0.05 * fbm(9.0)
+    var = 1.0 + 0.18 * fbm(1.6) + 0.07 * fbm(7.0)                            # QA r2 P2: less 'pipe insulation' - thickness varies +-20 %
     Z = base + Hd * prof * var + 0.0004 * fbm(110.0, 2)
     Z = Z - 0.005 * np.clip(SDp / OV, 0, 1)                                 # the overhang droops over the arris (smooth, by the exact distance)
     inpl = np.zeros_like(SDp, bool)                                        # r2: the thin edge must stay above the steel (plate top 2.600 + 3 mm sleeve walls)
@@ -3309,13 +3309,16 @@ def x64_gust(F):
     fa = T.n("ShaderNodeAttribute"); fa.attribute_name = "fade"                 # soft puffs: alpha 1 at the centre -> 0 at the rim (no hard 'bubble' discs)
     T.l(T.math("MULTIPLY", T.math("POWER", fa.outputs["Fac"], 1.6), 0.30), b.inputs["Alpha"])
     b.inputs["Emission Color"].default_value = srgb(248, 250, 255) + (1,); b.inputs["Emission Strength"].default_value = 1.1
-    rr = np.random.default_rng(6490); N = 4000
-    t0 = 292 + 38 * rr.beta(2.0, 3.0, N)                                    # burst
+    rr = np.random.default_rng(6490); N = 3200
+    t0 = 292 + 38 * rr.beta(2.0, 3.0, N)                                    # burst (overwritten below: the gust travels along the eave)
     L = rr.uniform(1.0, 1.75, N) * 30.0                                     # life in frames
-    sl = rr.uniform(1.8, 4.2, N); xs = rr.uniform(-4.4, 5.6, N)              # mid front slope (in frame at f300-384)
+    sl = 6.35 - 1.1 * rr.beta(1.2, 2.5, N); xs = rr.uniform(-4.6, 5.8, N)            # QA r2 R1: off the eave (visible edge), falls in front of the facade (below the UI zone)
+    xs = -4.6 + 10.4 * rr.beta(1.6, 1.2, N)                                 # denser toward the right, ragged
+    t0 = 290 + 22.0 * (xs + 4.6) / 10.4 + 26.0 * rr.beta(2.0, 3.0, N)       # gust runs left -> right along the eave
+    gz = rr.uniform(0.25, 1.1, N)                                           # per-puff settling: a falling veil, not a stripe
     ca, sa = math.cos(math.radians(40)), math.sin(math.radians(40))
     p0 = np.stack([xs, 9.8 - sl * ca, 9.42 - sl * sa + 0.04], 1)           # on the snow of the front slope
-    v0 = np.stack([rr.normal(1.8, 0.45, N), rr.normal(-0.45, 0.3, N), rr.normal(1.0, 0.35, N)], 1)
+    v0 = np.stack([rr.normal(1.0, 0.5, N), rr.normal(-1.0, 0.5, N), rr.normal(0.3, 0.45, N)], 1)
     ph = rr.uniform(0, 6.283, (N, 3)); fq = rr.uniform(0.6, 1.6, N)
     cl = smooth_path(hermite_path(X64_WP, X64_END), 6.0)[min(max(F, 1), X64_END) - 1][0]
     V, Fc = [], []
@@ -3323,7 +3326,7 @@ def x64_gust(F):
         a = (F - t0[i]); 
         if a < 0 or a > L[i]: continue
         ts = a / 30.0; k = 1.6
-        p = p0[i] + v0[i] * (1 - math.exp(-k * ts)) / k + np.array([1.1, -0.15, 0.12]) * ts + np.array([0, 0, -0.22]) * ts * ts
+        p = p0[i] + v0[i] * (1 - math.exp(-k * ts)) / k + np.array([0.7, -0.35, -0.15]) * ts + np.array([0, 0, -gz[i]]) * ts * ts   # drifts off the eave and settles down the facade
         p = p + 0.18 * ts * np.sin(ph[i] + 2 * np.pi * fq[i] * ts)
         u = a / L[i]; r = (0.05 + 0.16 * u) * min(1.0, (L[i] - a) / 12.0) * min(1.0, a / 4.0 + 0.2)
         if r < 0.004: continue
@@ -3365,7 +3368,7 @@ def x64_flakes(F):
     t = F / 30.0
     for di, (xa, ya, za, n) in enumerate(doms):
         x0 = rr.uniform(*xa, n); y0 = rr.uniform(*ya, n); z0 = rr.uniform(*za, n)
-        vz = rr.uniform(0.55, 0.95, n); ph = rr.uniform(0, 6.283, n); fr = rr.uniform(0.25, 0.6, n); am = rr.uniform(0.04, 0.14, n)
+        vz = rr.uniform(0.55, 0.95, n) * (0.6 if di == 1 else 1.0); ph = rr.uniform(0, 6.283, n); fr = rr.uniform(0.25, 0.6, n); am = rr.uniform(0.04, 0.14, n)
         r = rr.uniform(0.0016, 0.0034, n) if di < 2 else rr.uniform(0.004, 0.007, n)
         H = za[1] - za[0]
         z = za[0] + np.mod(z0 - za[0] - vz * t, H)
@@ -3375,7 +3378,7 @@ def x64_flakes(F):
         nrm = rr.normal(0, 1, (n, 3)); nrm[:, 2] += 1.2; nrm /= np.linalg.norm(nrm, axis=1)[:, None]       # flat plates, tumbling
         for i in range(n):
             if z[i] < X64_SNOW_Z + 0.06: continue
-            if (x[i] - cl.x) ** 2 + (y[i] - cl.y) ** 2 + (z[i] - cl.z) ** 2 < (0.25 if F < 200 else 0.64): continue   # pre-final r1 P1-4: macro none closer than 0.5 m (1-2 frame discs); wide shot 0.8 m
+            if (x[i] - cl.x) ** 2 + (y[i] - cl.y) ** 2 + (z[i] - cl.z) ** 2 < (0.36 if F < 200 else 0.64): continue   # pre-final r1 P1-4: macro none closer than 0.5 m (1-2 frame discs); wide shot 0.8 m
             if z[i] < 2.66 and any(a0 < x[i] < a1 and b0 < y[i] < b1 for (a0, a1, b0, b1) in tops): continue   # no flake falling through a beam
             nv = nrm[i]; e1 = np.cross(nv, [0.3, 0.7, 0.1]); e1 /= np.linalg.norm(e1); e2 = np.cross(nv, e1)
             base = len(V); V.append((x[i], y[i], z[i]))
@@ -3478,7 +3481,7 @@ def shot_X64():
     for f, (loc, tgt, lens) in enumerate(path, start=1):          # QA r1 P1: 24 mm looking down splayed the posts 6-8 deg -> near-level aim + shift_y
         w = _x16_e(f, (250.0, 330.0))
         hz = math.hypot(tgt.x - loc.x, tgt.y - loc.y)
-        lvl = Vector((tgt.x, tgt.y, loc.z + math.tan(math.radians(-6.0)) * hz))
+        lvl = Vector((tgt.x, tgt.y, loc.z + math.tan(math.radians(0.0)) * hz))       # QA r2 R2: level aim (verticals 0 deg), framing kept by shift_y
         t2 = tgt.lerp(lvl, w)
         out.append((loc, t2, lens)); sh.append(((960.0 - y_of(loc, t2, lens, tgt)) / 1920.0) * (1.0 if w > 0 else 0.0))
     baked_camera(out, fstop=3.2)

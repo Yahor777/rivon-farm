@@ -27,14 +27,14 @@ Trzy sposoby zakupu (same łączniki / łączniki + nasze drewno / całość z m
 
 ## Zasoby (assets)
 Obraz (studio/SCENES/akademia_wood/xmas_shots.py: shot_X64; wood_scenes.py), modele i tekstury Poly Haven CC0 (lista: studio/SCENES/akademia_wood/assets.txt):
-- island_tree_02 — bezlistne drzewa (x02_bare_trees: kopie bez liści, oszronione x64_snowify);
+- island_tree_02 — bezlistne drzewa poza kadrem (x02_bare_trees, oszronione x64_snowify): dają tylko cienie gałęzi na śniegu;
 - fir_sapling_medium — iglaki ze śniegiem;
 - shrub_04 — zeskanowane gałązki (sprig_lib) w krzewach sprig_ball i żywopłocie sprig_hedge (oszronione: x62_frost_sprigs, x64_snowify);
 - brick_factory_01 (HDRI) — tylko oświetlenie (day_sun → world; kamera widzi niebo proceduralne Nishita, nie zdjęcie);
 - concrete_floor_worn_001 — betonowe fundamenty pod łącznikami Stopa (x16_footings; pod warstwą śniegu);
-- coated_pine — drewno pergoli, ławki i płotu (wood(): pergola pine_x, ławka x64_bench, płot plank_fence „_larch”);
+- coated_pine — drewno pergoli i płotu (wood(): pergola pine_x, płot plank_fence „_larch”);
 - white_plaster_02 — tynk domu (polish_house → render_mat; dom x64_house i domy sąsiadów z neighbourhood).
-Zbudowane w scenie (bez zewnętrznych zasobów): śnieg na ziemi i dachach (x64_snow_mat), śnieg na pergoli (x64_pergola_snow, x64_cap na ławce), płatki śniegu (x64_flakes, deterministyczne), dom polish_house, płot plank_fence, ławka, mgiełka (x62_haze), lakier proszkowy RAL 9005 (powder_coat, powder_coat_macro).
+Zbudowane w scenie (bez zewnętrznych zasobów): śnieg na ziemi i dachach (x64_snow_mat), śnieg na pergoli (x64_pergola_snow), rzeźba śniegu na ziemi ze śladami stóp (x64_ground_hf), podmuch zdmuchujący śnieżny pył z okapu (x64_gust), płatki śniegu (x64_flakes, deterministyczne), dom polish_house, płot plank_fence, mgiełka (x62_haze), lakier proszkowy RAL 9005 (powder_coat, powder_coat_macro).
 
 Dźwięk (studio/AUTOMATION/audio/foley_x64.py → IN_PRODUCTION/RVN-0064/audio/sfx_bed.wav → mix.wav):
 - Moodist: nature/wind.mp3, nature/wind-in-trees.mp3, animals/crows.mp3 (pliki z repozytorium remvze/moodist; kod MIT, dźwięki na licencji Pixabay Content License lub CC0 wg README repozytorium — jak w RVN-0012);
@@ -42,3 +42,4 @@ Dźwięk (studio/AUTOMATION/audio/foley_x64.py → IN_PRODUCTION/RVN-0064/audio/
 - sygnatura S1 (AUDIO_LIBRARY/signature/S1_stal_i_drewno.wav) — własna RIVON, zatwierdzona przez właściciela 09.12.2026; na logo, 13,17 s.
 
 Logo i podpis „Łączniki konstrukcyjne do drewna” — własne RIVON (MOTION_LIBRARY/remotion/src/X64.tsx, logo_w.png).
+- Dźwięk podmuchu: Moodist `public/sounds/nature/howling-wind.mp3` (github.com/remvze/moodist, licencja jak pozostałe dźwięki Moodist — Pixabay/CC0), fragment 6,0–9,6 s, filtrowany, od 9,6 s filmu (IN_PRODUCTION/RVN-0064/STATUS.md «Звук r2»).
