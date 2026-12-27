@@ -6,7 +6,7 @@ Motion · 1080×1920 · 30 fps · 15 s · bez głosu i bez muzyki (dźwięki dod
 
 ## Instagram (Reels)
 ```
-Pierwszy śnieg spadł w nocy. Rano na każdej belce i każdej krokwi leży biała linia, a z nieba jeszcze jeszcze prószy.
+Pierwszy śnieg spadł w nocy. Rano na każdej belce i każdej krokwi leży biała linia, a z nieba jeszcze prószy.
 
 Najpierw z bliska: czarny łącznik Trojak 3D pod równą czapą śniegu. Potem kamera powoli unosi się nad krokwie, a na ich końcach widać łączniki Mocowanie belek 2. Na koniec cała pergola w ogrodzie przed domem: iglaki w śniegu po bokach, krzewy przysypane śniegiem, niskie słońce i długie cienie słupów. Na śniegu ślady – spod pergoli aż w naszą stronę. Podmuch wiatru zdmuchuje z dachu domu śnieżny pył.
 
@@ -23,7 +23,7 @@ A jak wygląda twój ogród po pierwszym śniegu?
 
 ## Facebook (Reels)
 ```
-Śnieg spadł w nocy, rano jeszcze jeszcze prószy. Na pergoli każda belka i każda krokiew ma już swoją białą kreskę. Najpierw z bliska: czarny łącznik Trojak 3D pod świeżym śniegiem. Potem kamera unosi się nad krokwiami i pokazuje całość: ogród przed domem, iglaki i krzewy pod śniegiem, ślady prowadzące spod pergoli w naszą stronę. Na koniec wiatr zdmuchuje z dachu domu śnieżny pył.
+Śnieg spadł w nocy, rano jeszcze prószy. Na pergoli każda belka i każda krokiew ma już swoją białą kreskę. Najpierw z bliska: czarny łącznik Trojak 3D pod świeżym śniegiem. Potem kamera unosi się nad krokwiami i pokazuje całość: ogród przed domem, iglaki i krzewy pod śniegiem, ślady prowadzące spod pergoli w naszą stronę. Na koniec wiatr zdmuchuje z dachu domu śnieżny pył.
 
 Stal ocynkowana ogniowo, malowana proszkowo na czarno.
 Wizualizacja 3D. Dźwięki dodane w montażu.
@@ -45,7 +45,7 @@ Pierwszy śnieg na pergoli – wizualizacja 3D
 ```
 Opis:
 ```
-Rano w ogrodzie przy domu, po nocnym opadzie pierwszego śniegu. Z nieba jeszcze jeszcze prószy, słońce stoi nisko, a słupy pergoli rzucają na śnieg długie cienie. Kamera zaczyna z bliska, przy narożniku pergoli: czarny łącznik Trojak 3D z wyciętym logo, a nad nim równa czapa świeżego śniegu. Potem powoli unosi się nad krokwiami osadzonymi w łącznikach Mocowanie belek 2, a białe linie śniegu na belkach i krokwiach układają się w równy rytm. Na końcu widać całą pergolę przed jasnym domem z ośnieżonym dachem: iglaki w śniegu po bokach, krzewy pod śniegiem i ślady, które prowadzą spod pergoli w naszą stronę. Podmuch wiatru zdmuchuje z dachu domu śnieżny pył.
+Rano w ogrodzie przy domu, po nocnym opadzie pierwszego śniegu. Z nieba jeszcze prószy, słońce stoi nisko, a słupy pergoli rzucają na śnieg długie cienie. Kamera zaczyna z bliska, przy narożniku pergoli: czarny łącznik Trojak 3D z wyciętym logo, a nad nim równa czapa świeżego śniegu. Potem powoli unosi się nad krokwiami osadzonymi w łącznikach Mocowanie belek 2, a białe linie śniegu na belkach i krokwiach układają się w równy rytm. Na końcu widać całą pergolę przed jasnym domem z ośnieżonym dachem: iglaki w śniegu po bokach, krzewy pod śniegiem i ślady, które prowadzą spod pergoli w naszą stronę. Podmuch wiatru zdmuchuje z dachu domu śnieżny pył.
 
 To pergola bez dachu, więc śnieg leży prosto na belkach i krokwiach.
 
@@ -70,8 +70,8 @@ cover.jpg — кадр чистого шота ≈ f386–390: камера ст
 - **«ciepłe światło w oknach»** удалено из IG, FB, TikTok и YT: окна не светятся (видны шторы и интерьер).
 - **«niebieskie cienie»** (IG, YT) заменено на «długie cienie słupów»: цвет теней не называем, тени лилово-серые.
 - **«bezlistne drzewa»** (FB, YT) удалено: голых лиственных деревьев в кадре нет, есть ели («iglaki w śniegu po bokach»).
-- **Время суток** приведено к одной версии на всех площадках: «śnieg spadł w nocy, rano jeszcze jeszcze prószy». Противоречие IG «spadł w nocy … Wciąż prószy» и FB «Śnieg prószy od rana» (P2-5) снято.
-- **Добавлено то, что теперь есть в кадре:** цепочка следов от дома под перголу и к камере (IG, FB, YT); порыв ветра, который срывает снежную пыль с крыши дома (≈ 10–12,5 с), во всех четырёх текстах; Mocowanie belek 2 на концах krokwi (IG, YT); светлый дом с заснеженной крышей (YT).
+- **Время суток** приведено к одной версии на всех площадках: «śnieg spadł w nocy, rano jeszcze prószy». Противоречие IG «spadł w nocy … Wciąż prószy» и FB «Śnieg prószy od rana» (P2-5) снято.
+- **Добавлено то, что теперь есть в кадре:** цепочка следов из-под перголы к камере (IG, FB, YT); порыв ветра, который срывает снежную пыль с крыши дома (≈ 10–12,5 с), во всех четырёх текстах; Mocowanie belek 2 на концах krokwi (IG, YT); светлый дом с заснеженной крышей (YT).
 - **TikTok:** убрано «Wiatr, dalekie wrony». Конкретные звуки в текстах не перечисляем, чтобы не зависеть от финального микса.
 - **Факты о продукте:** только «Stal ocynkowana ogniowo, malowana proszkowo na czarno.» и названия изделий (Trojak 3D, Mocowanie belek 2). Про снеговую нагрузку, морозостойкость, срок службы, кровлю, сертификаты, цены и сроки ничего нет. «To pergola bez dachu…» (IG, YT) оставлено как описание кадра, не как свойство изделия. «Z wyciętym logo» (YT) — тоже описание кадра.
 - «Wizualizacja 3D.» и «Dźwięki dodane w montażu.» есть во всех текстах. «Głos: AI» нет, голоса нет. Штампов («Odkryj», «Wyobraź sobie», «idealny») и кликбейта нет.

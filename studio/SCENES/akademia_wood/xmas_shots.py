@@ -3603,3 +3603,380 @@ def shot_X20():
 
 
 XSHOTS["X20"] = shot_X20; XEXPO["X20"] = 0.05; XBAKED.add("X20")
+
+
+# ======================================================================================================================
+# X65 = RVN-0065 «Cały rok pod pergolą» (Motion, no voice): ONE garden behind a red-brick house, ONE continuous camera
+# arc, and the season changes on hard cuts at f101 / f201 / f301 (winter -> spring -> summer -> autumn). The season is a
+# pure function of the frame (farm: one process per frame) -> the whole set is built for F = A.start.
+# Pergola = the verified layout (exact STEP parts) on footings in the lawn, no roof. Feature tree on the left = season clock.
+X65_END = 450
+X65_CUTS = (101, 201, 301)
+X65_WP = [
+    (1,   (-2.20, -3.85, 2.85), (-1.68, -2.98, 2.55), 40.0),   # hook: C1 Trojak 3D (logo face) under its snow cap, pulling back at once
+    (70,  (-3.60, -6.30, 3.25), (-0.60, -0.60, 1.70), 24.0),
+    (150, (-3.00, -6.80, 3.10), (-0.05, 0.40, 1.35), 21.0),
+    (250, (-1.80, -7.25, 3.00), (-0.10, 0.50, 1.30), 21.0),
+    (350, (-0.45, -7.45, 2.95), (-0.15, 0.60, 1.30), 21.0),
+    (450, (0.30, -7.45, 2.90), (-0.15, 0.60, 1.25), 21.0),     # soft stop: frontal from the right, posts near the frame edges, logo zone = ground under the pergola
+]
+X65_HOUSE = dict(cx=1.6, cy=7.4 + 4.25, W=12.0, D=8.5, H=5.6, pitch=42.0)
+X65_DOOR_X = 0.6                                  # terrace door (house local x = world x - cx)
+X65_TREE = (-4.4, 5.4, 1.45, 0.8)                 # feature tree (x, y, scale, rot)
+X65_TREES = [(-12.5, 9.0, 1.3, 2.1), (11.5, 14.0, 1.4, 4.0), (-14.0, -4.0, 1.2, 1.1), (13.0, -2.0, 1.25, 3.3),
+             (-6.0, 22.0, 1.6, 0.5), (7.0, 24.0, 1.7, 5.2), (-19.0, 14.0, 1.5, 2.7), (19.0, 8.0, 1.5, 1.9)]
+X65_SHRUBS = [(-4.6, -1.8, 0.55), (4.4, -3.6, 0.5), (-4.2, 6.4, 0.6), (5.6, 6.6, 0.55), (-5.4, -6.4, 0.5)]
+X65_SEASON = ("winter", "spring", "summer", "autumn")
+
+
+def x65_season(f):
+    return 0 if f < X65_CUTS[0] else 1 if f < X65_CUTS[1] else 2 if f < X65_CUTS[2] else 3
+
+
+def x65_house():
+    h = X65_HOUSE; cx, cy, W, D, H, pitch = h["cx"], h["cy"], h["W"], h["D"], h["H"], h["pitch"]
+    ops = [(-4.0, 0.9, 1.3, 1.45), (-1.6, 0.9, 1.0, 1.45), (3.9, 0.9, 1.3, 1.45), (-4.0, 3.35, 1.1, 1.35), (-1.0, 3.35, 1.1, 1.35), (2.4, 3.35, 1.1, 1.35), (4.4, 3.35, 0.8, 1.2)]
+    polish_house("x65_house", cx, cy, 0.0, W=W, D=D, H=H, pitch=pitch, openings=ops, door=(X65_DOOR_X - cx + 1.6, 0.02, 2.4, 2.3),
+                 furnish=True, tint=(150, 90, 70), lit=0.0, downpipes=(-5.9, 5.9), plinth_z=-0.16)
+    brick = x61_brick_mat()
+    for o in bpy.data.objects:
+        if o.name.startswith("x65_house") and o.type == "MESH":
+            for i, m in enumerate(o.data.materials):
+                if m and m.name == "x65_house_render":
+                    o.data.materials[i] = brick
+    shm = bpy.data.materials.get("x65_house_shade")
+    if shm: shm.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.0
+
+
+def x65_recolor_leaves(mats, season):
+    """Season colour of the scanned island_tree_02 leaves (alpha kept): blossom / deep summer green / autumn orange."""
+    for m in mats:
+        T = NT(m); b = T.b; bc = b.inputs["Base Color"]
+        src = bc.links[0].from_socket if bc.links else tuple(bc.default_value)
+        P = T.n("ShaderNodeNewGeometry").outputs["Position"]
+        n1 = T.noise(P, 0.9, 3.0, 0.6); n2 = T.noise(P, 6.0, 2.0, 0.5)
+        if season == 1:                                      # spring: white-pink blossom over fresh light green
+            bl = T.mix(T.maprange(n2.outputs["Fac"], 0.35, 0.65, 0.0, 1.0), srgb(246, 236, 238), srgb(236, 196, 210))
+            lum = T.n("ShaderNodeRGBToBW"); T.l(src, lum.inputs[0])
+            fresh = T.mix(1.0, src, srgb(190, 230, 140), "MULTIPLY")
+            c = T.mix(T.maprange(n1.outputs["Fac"], 0.30, 0.58, 0.55, 0.92), fresh, T.mix(1.0, bl, T.maprange(lum.outputs[0], 0.0, 0.25, 0.75, 1.0), "MULTIPLY"))
+        elif season == 2:                                    # summer: deep, slightly darker green
+            hs = T.n("ShaderNodeHueSaturation"); hs.inputs["Saturation"].default_value = 1.05; hs.inputs["Value"].default_value = 0.85; T.l(src, hs.inputs["Color"])
+            c = hs.outputs[0]
+        else:                                                # autumn: orange / yellow / rust patches, a little green left
+            lum = T.n("ShaderNodeRGBToBW"); T.l(src, lum.inputs[0])
+            au = T.mix(T.maprange(n1.outputs["Fac"], 0.35, 0.65, 0.0, 1.0), srgb(222, 150, 40), srgb(196, 84, 30))
+            au = T.mix(T.maprange(n2.outputs["Fac"], 0.55, 0.75, 0.0, 0.7), au, srgb(232, 192, 60))
+            au = T.mix(1.0, au, T.maprange(lum.outputs[0], 0.0, 0.3, 0.45, 1.25), "MULTIPLY")
+            c = T.mix(T.maprange(n1.outputs["Fac"], 0.18, 0.30, 0.25, 0.0), au, src)
+        T.l(c, bc)
+
+
+def x65_trees(season):
+    tr = import_ph_model("island_tree_02", loc=(0, 0, -150))
+    spots = [X65_TREE] + X65_TREES
+    if season == 0:
+        out = x02_bare_trees(tr, spots); done = set()
+        for r_ in out:
+            for c in r_.children_recursive:
+                if c.type == "MESH":
+                    for ms in c.material_slots:
+                        if ms.material and ms.material.name not in done:
+                            x64_snowify(ms.material, 0.8, 0.3, 0.8, 22.0); done.add(ms.material.name)
+        return out
+    leaves = set()
+    for c in tr.children_recursive:
+        if c.type == "MESH":
+            for m in c.data.materials:
+                if m and "leaves" in m.name.lower(): leaves.add(m)
+    x65_recolor_leaves(leaves, season)
+    return [instance(tr, (x, y, -0.06), rot=(0, 0, rz), scale=sc) for (x, y, sc, rz) in spots]
+
+
+def x65_snow_ground(mat):
+    """Snow relief (x64_ground_hf adapted to this garden): drifts along the left hedge / right fence / house wall / shrubs,
+    thinner under the pergola, Stopa kept clear, one softened line of footprints from the terrace door under the pergola."""
+    c = 0.04; X0, X1, Y0, Y1 = -8.0, 8.0, -12.0, 7.6
+    nx, ny = int(round((X1 - X0) / c)) + 1, int(round((Y1 - Y0) / c)) + 1
+    xs = X0 + c * np.arange(nx); ys = Y0 + c * np.arange(ny)
+    XX, YY = np.meshgrid(xs, ys, indexing="ij")
+    rr = np.random.default_rng(6520)
+    def fbm(scale, oct_=3):
+        acc = np.zeros_like(XX); amp = 1.0; tot = 0
+        for o_ in range(oct_):
+            kx, ky = rr.uniform(0.6, 1.4, 2) * scale * 2 ** o_; ph = rr.uniform(0, 6.28, 2); a_ = rr.uniform(0, 3.14)
+            u_ = XX * math.cos(a_) + YY * math.sin(a_); v_ = -XX * math.sin(a_) + YY * math.cos(a_)
+            acc += amp * np.sin(u_ * kx + ph[0]) * np.cos(v_ * ky + ph[1]); tot += amp; amp *= 0.5
+        return acc / tot
+    sm = lambda e0, e1, v: np.clip((v - e0) / (e1 - e0), 0, 1) ** 2 * (3 - 2 * np.clip((v - e0) / (e1 - e0), 0, 1))
+    h = 0.050 + 0.025 * fbm(0.35) + 0.028 * fbm(0.9) + 0.022 * np.abs(fbm(2.2, 2)) + 0.004 * fbm(6.0, 2)
+    h = np.maximum(h, 0.012)
+    h += 0.20 * np.exp(-np.maximum(XX + 7.5, 0) / 0.55) * (0.8 + 0.3 * fbm(0.9))       # left hedge
+    h += 0.14 * np.exp(-np.maximum(7.5 - XX, 0) / 0.50) * (0.8 + 0.3 * fbm(0.8))       # right fence
+    h += 0.07 * np.exp(-np.abs(YY - 7.05) / 0.30)                                       # drip line under the eaves
+    for (x, y, r) in X65_SHRUBS:
+        dd = np.hypot(XX - x, YY - y); h += 0.09 * np.exp(-((dd - r * 0.9) / 0.22) ** 2)
+    pin = sm(2.35, 1.75, np.abs(XX)) * sm(3.65, 3.05, np.abs(YY))
+    h = h * (1 - 0.55 * pin)
+    for (px, py) in ((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95)):
+        dd = np.maximum(np.abs(XX - px), np.abs(YY - py)); h *= sm(0.26, 0.55, dd)
+    tdx, tdy = X65_TREE[0], X65_TREE[1]; h *= sm(0.25, 0.6, np.hypot(XX - tdx, YY - tdy))   # trunk base
+    fp = np.zeros_like(XX)
+    pts = [(X65_DOOR_X + (0.55 - X65_DOOR_X) * t + 0.05 * math.sin(8.0 * t), 7.15 - t * 7.6) for t in np.linspace(0, 1, 16)]   # door -> under the pergola (right bay)
+    for i, (x, y) in enumerate(pts):
+        nxt = pts[min(i + 1, len(pts) - 1)]; prv = pts[max(i - 1, 0)]
+        tx, ty = nxt[0] - prv[0], nxt[1] - prv[1]; tl = math.hypot(tx, ty) or 1.0; tx, ty = tx / tl, ty / tl
+        sd = 0.11 * (1 if i % 2 else -1); cx, cy = x - ty * sd, y + tx * sd
+        u_ = (XX - cx) * tx + (YY - cy) * ty; v_ = -(XX - cx) * ty + (YY - cy) * tx
+        fp = np.maximum(fp, np.exp(-(u_ / 0.13) ** 4 - (v_ / 0.055) ** 4))
+    fp *= (1 - 0.4 * pin)
+    h = h - 0.042 * fp
+    edge = sm(0.0, 1.2, np.minimum(np.minimum(XX - X0, X1 - XX), np.minimum(YY - Y0, Y1 - YY)))
+    Z = X64_SNOW_Z - 0.031 + (h + 0.031) * edge
+    V = np.stack([XX.ravel(), YY.ravel(), Z.ravel()], 1)
+    ii, jj = np.meshgrid(np.arange(nx - 1), np.arange(ny - 1), indexing="ij"); ii = ii.ravel(); jj = jj.ravel()
+    idx = lambda i, j: i * ny + j
+    F = np.stack([idx(ii, jj), idx(ii + 1, jj), idx(ii + 1, jj + 1), idx(ii, jj + 1)], 1)
+    me = bpy.data.meshes.new("x65_snow_hf")
+    me.vertices.add(len(V)); me.vertices.foreach_set("co", V.astype(np.float32).ravel())
+    me.loops.add(len(F) * 4); me.loops.foreach_set("vertex_index", F.astype(np.int32).ravel())
+    me.polygons.add(len(F)); me.polygons.foreach_set("loop_start", (np.arange(len(F)) * 4).astype(np.int32)); me.polygons.foreach_set("loop_total", np.full(len(F), 4, np.int32))
+    me.update(); me.validate(); me.polygons.foreach_set("use_smooth", np.ones(len(F), bool)); me.materials.append(mat)
+    o = bpy.data.objects.new("x65_snow_hf", me); FL.link(o, COL)
+    return o
+
+
+def x65_lawn(season):
+    rect = (90.0, 90.4, -90.4, -90.0)                         # no terrace: worn band off-screen
+    lm = varied_lawn(f"lawn_x65_{season}", rect, dry=(0.15, 0.25, 0.95)[season - 1]); tame_bounce(lm)
+    T = NT(lm); b = T.b; src = b.inputs["Base Color"].links[0].from_socket
+    if season == 1:
+        hs = T.n("ShaderNodeHueSaturation"); hs.inputs["Hue"].default_value = 0.48; hs.inputs["Saturation"].default_value = 0.92; hs.inputs["Value"].default_value = 1.12; T.l(src, hs.inputs["Color"]); T.l(hs.outputs[0], b.inputs["Base Color"])
+    elif season == 2:
+        hs = T.n("ShaderNodeHueSaturation"); hs.inputs["Hue"].default_value = 0.505; hs.inputs["Saturation"].default_value = 0.88; hs.inputs["Value"].default_value = 0.86; T.l(src, hs.inputs["Color"]); T.l(hs.outputs[0], b.inputs["Base Color"])
+    elif season == 3:
+        hs = T.n("ShaderNodeHueSaturation"); hs.inputs["Hue"].default_value = 0.465; hs.inputs["Saturation"].default_value = 0.70; T.l(src, hs.inputs["Color"]); T.l(hs.outputs[0], b.inputs["Base Color"])
+    rbox("lawn", (600, 600, 0.02), (0, 0, -0.07), lm, bevel=0)
+    dens = (0, 4200.0, 4600.0, 3600.0)[season]; tall = (0, 0.95, 1.2, 1.05)[season]; dz = (0, 0.6, 0.15, 0.0)[season]
+    seeds = []
+    for k, (x0, x1, y0, y1, dm) in enumerate(((-7.4, 7.4, -11.5, -4.2, 1.0), (-7.4, 7.4, -4.2, 7.0, 0.7))):
+        lawn_blades_v(x0, x1, y0, y1, dens * dm, 6510 + 10 * season + k, rect, daisies=dz * (1.0 if k == 0 else 0.6), tall=tall); seeds.append(6510 + 10 * season + k)
+    tint = {1: (1.12, 1.14, 0.86), 2: (0.90, 0.94, 0.92), 3: (1.22, 1.02, 0.66)}[season]
+    for s_ in seeds:
+        for k in range(5):
+            m = bpy.data.materials.get(f"bladev_{s_}_{k}")
+            if m:
+                bb = m.node_tree.nodes["Principled BSDF"].inputs["Base Color"]; c = bb.default_value
+                bb.default_value = (min(1, c[0] * tint[0]), min(1, c[1] * tint[1]), min(1, c[2] * tint[2]), 1.0)
+
+
+def x65_leaf_mats():
+    out = []
+    for nm, c in (("x65_leaf_o", srgb(176, 98, 36)), ("x65_leaf_y", srgb(190, 148, 56)), ("x65_leaf_r", srgb(140, 60, 30)), ("x65_leaf_b", srgb(112, 80, 48)), ("x65_leaf_d", srgb(92, 66, 42))):
+        m = bpy.data.materials.get(nm) or plain(nm, c, rough=0.62, spec=0.35, col_var=0.18, noise_scale=60)
+        out.append(m)
+    return out
+
+
+def x65_fallen_leaves():
+    """Autumn: leaves on the lawn (dense under the tree crown, thinning out), a few on the timber tops (deterministic)."""
+    rnd = np.random.default_rng(6555); tx, ty = X65_TREE[0], X65_TREE[1]
+    n = 110000                                                            # boards r1: sparse bright leaves read as confetti -> dense, small, muted, in drifts
+    x = rnd.uniform(-7.4, 7.4, n); y = rnd.uniform(-11.5, 7.0, n)
+    d = np.hypot(x - tx, y - ty); p = 0.05 + 0.95 * np.exp(-(d / 4.6) ** 2) + 0.25 * np.clip(np.sin(x * 0.9 + 0.4) * np.sin(y * 0.7 + 1.0), 0, 1)
+    p += 0.6 * np.exp(-np.maximum(x + 7.3, 0) / 0.6) + 0.4 * np.exp(-np.maximum(7.3 - x, 0) / 0.5)     # wind drifts at the hedge / fence
+    keep = rnd.uniform(0, 1, n) < p
+    for (px, py) in ((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95)):
+        keep &= np.maximum(np.abs(x - px), np.abs(y - py)) > 0.20
+    x, y = x[keep], y[keep]
+    z = -0.012 + rnd.uniform(0, 0.012, len(x))
+    pts = list(zip(x, y, z)); nrm = [(0, 0, 1)] * len(pts)
+    leaf_cloud("x65_leaves_lawn", pts, nrm, size=0.05, mats=x65_leaf_mats(), seed=6556, jitter=0.45)
+    tp, tn = [], []
+    tops = [(-1.70, -1.70, -2.95, 2.95), (1.70, 1.70, -2.95, 2.95), (-1.70, 1.70, -2.95, -2.95), (-1.70, 1.70, 2.95, 2.95)]
+    for (x0, x1, y0, y1) in tops:
+        for _ in range(14):
+            u = rnd.uniform(0.15, 0.85)
+            tp.append((x0 + (x1 - x0) * u + rnd.uniform(-0.02, 0.02), y0 + (y1 - y0) * u + rnd.uniform(-0.02, 0.02), 2.599 + 0.003)); tn.append((0, 0, 1))
+    leaf_cloud("x65_leaves_beams", tp, tn, size=0.06, mats=x65_leaf_mats(), seed=6557, jitter=0.15)
+
+
+def x65_falling_leaves(F):
+    """A few leaves drifting down past the pergola: position/rotation = pure function of the frame (no hanging leaf at
+    any frame: each leaf lives from z 6 m to the lawn and is re-spawned with a new phase)."""
+    if F < X65_CUTS[2]:
+        return
+    rnd = np.random.default_rng(6560); n = 34; t = (F - 1) / 30.0
+    mats = x65_leaf_mats(); V, Fc, MI = [], [], []
+    for i in range(n):
+        x0 = rnd.uniform(-6.0, 2.5); y0 = rnd.uniform(-4.0, 5.5); vz = rnd.uniform(0.55, 0.85); per = 4.6 / vz
+        ph = rnd.uniform(0, per); sw = rnd.uniform(0.15, 0.35); om = rnd.uniform(1.4, 2.4); wx = rnd.uniform(0.25, 0.5)
+        tt = (t + ph) % per; z = 4.6 - vz * tt          # boards r2: from 6.2 m they were dark specks against the sky
+        if z < 0.0: continue
+        x = x0 + wx * tt + sw * math.sin(om * tt + i); y = y0 + 0.6 * sw * math.cos(om * tt * 0.8 + 2 * i)
+        a = om * tt * 1.7 + i; b_ = 0.6 * math.sin(om * tt + i)
+        tv = np.array([math.cos(a), math.sin(a), 0.35 * math.sin(b_)]); tv /= np.linalg.norm(tv)
+        nv = np.array([0.4 * math.sin(a + 1.0), 0.4 * math.cos(a), 1.0]); nv /= np.linalg.norm(nv)
+        bv = np.cross(nv, tv); s = rnd.uniform(0.06, 0.085); c = np.array([x, y, z])
+        q = [c - tv * s * 0.5, c + bv * s * 0.32, c + tv * s * 0.5, c - bv * s * 0.32]
+        b0 = len(V); V += [tuple(v) for v in q]; Fc.append([b0, b0 + 1, b0 + 2, b0 + 3]); MI.append(i % len(mats))
+    if not V: return
+    me = bpy.data.meshes.new("x65_falling"); me.from_pydata(V, [], Fc); me.update()
+    for m in mats: me.materials.append(m)
+    me.polygons.foreach_set("material_index", np.array(MI, np.int32))
+    FL.link(bpy.data.objects.new("x65_falling", me), COL)
+
+
+def x65_summer_props():
+    pal = dict(early=srgb(170, 132, 92), late=srgb(136, 100, 66), knot=srgb(104, 72, 48), end_early=srgb(170, 132, 92), end_late=srgb(136, 100, 66), heart=srgb(255, 255, 255))
+    oak = wood("x65_oak", pal, seed=0.71, rough_side=0.6, heart_r=0.0, checks=False, end_dust=False)
+    cx, cy, L, W, h = 0.05, 0.6, 1.70, 0.92, 0.76
+    ns = 4; sw = W / ns
+    for i in range(ns):
+        beam(f"x65_top_{i}", L, (cx - W / 2 + sw * (i + 0.5), cy, h - 0.0225), oak, rot=(math.radians(90), 0, 0), w=sw - 0.004, h=0.045, r=0.003)
+    for sy in (-1, 1):
+        beam(f"x65_apron_{sy}", W - 0.12, (cx, cy + sy * (L / 2 - 0.12), h - 0.09), oak, rot=(0, math.radians(90), 0), w=0.05, h=0.09, r=0.003)
+        for sx in (-1, 1):
+            beam(f"x65_leg_{sx}{sy}", h - 0.045 + 0.05, (cx + sx * (W / 2 - 0.07), cy + sy * (L / 2 - 0.12), (h - 0.045 - 0.05) / 2), oak, rot=(0, 0, 0), w=0.07, r=0.003)   # legs 5 cm into the turf
+    for sx in (-1, 1):
+        beam(f"x65_rail_{sx}", L - 0.3, (cx + sx * (W / 2 - 0.07), cy, h - 0.09), oak, rot=(math.radians(90), 0, 0), w=0.04, h=0.09, r=0.003)
+    k = 0
+    for sx in (-1, 1):
+        for oy in (-0.42, 0.42):
+            x04_chair(f"x65_ch{k}", cx + sx * 0.66, cy + oy + 0.02 * sx, (math.pi / 2 if sx < 0 else -math.pi / 2) + math.radians(4 * sx * (1 if oy > 0 else -1)), oak)
+            k += 1
+    cer = plain("x65_ceramic", srgb(236, 233, 226), rough=0.25, spec=0.5, coat=0.4)
+    jug = [(0.0, 0.0), (0.055, 0.0), (0.062, 0.010), (0.066, 0.090), (0.056, 0.160), (0.046, 0.190), (0.050, 0.205), (0.046, 0.207), (0.042, 0.192), (0.052, 0.160), (0.062, 0.090), (0.058, 0.012), (0.0, 0.012)]
+    lathe("x65_jug", jug, (cx + 0.10, cy - 0.05, h + 0.001), cer, seg=40)
+    bowl = [(0.0, 0.0), (0.06, 0.0), (0.11, 0.04), (0.14, 0.07), (0.135, 0.072), (0.105, 0.045), (0.055, 0.008), (0.0, 0.008)]
+    lathe("x65_bowl", bowl, (cx - 0.15, cy + 0.35, h + 0.001), cer, seg=40)
+    clay = plain("x65_pot", srgb(176, 120, 86), rough=0.75, noise_bump=0.4, noise_scale=80, col_var=0.12)
+    soil = plain("x65_soil", srgb(52, 40, 30), rough=0.95, noise_bump=0.6, noise_scale=300)
+    pot = [(0.0, 0.0), (0.20, 0.0), (0.24, 0.05), (0.29, 0.52), (0.31, 0.56), (0.28, 0.56), (0.26, 0.53), (0.21, 0.06), (0.0, 0.06)]
+    for j, (px, py, sc) in enumerate(((1.95, 2.55, 0.7), (-1.95, 2.60, 0.6))):
+        lathe(f"x65_pot{j}", [(r * sc, z * sc) for r, z in pot], (px, py, -0.04), clay, seg=40)
+        lathe(f"x65_soil{j}", [(0.0, 0.50 * sc), (0.27 * sc, 0.50 * sc)], (px, py, -0.04), soil, seg=32)
+        sprig_ball(f"x65_green{j}", (px, py, 0.50 * sc + 0.30 * sc - 0.04), 0.40 * sc, density=170, flowers=None, seed=6540 + j)
+
+
+def shot_X65():
+    F = A.start; s = x65_season(F)
+    if s == 0:
+        day_sun(5.4, 14.0, 330.0, sky_strength=0.12, col=(255, 210, 168), hdri=1.0, clamp=2.0)
+    elif s == 1:
+        day_sun(5.6, 36.0, 305.0, sky_strength=0.13, col=(255, 240, 222), hdri=1.0, clamp=2.0)
+    elif s == 2:
+        day_sun(6.2, 55.0, 290.0, sky_strength=0.14, col=(255, 244, 228), hdri=1.0, clamp=2.0)
+    else:
+        day_sun(5.4, 21.0, 318.0, sky_strength=0.12, col=(255, 212, 166), hdri=1.0, clamp=2.0)
+    XEXPO["X65"] = (-0.12, 0.0, -0.05, 0.0)[s]
+    styled_pergola(0.43)
+    con = pbr("footing_x65", "concrete_floor_worn_001", scale=0.6, tint=srgb(206, 202, 194), val=2.0, sat=0.5, bump=0.8)
+    for k, (x, y) in enumerate(((-1.70, -2.95), (1.70, -2.95), (1.70, 2.95), (-1.70, 2.95))):
+        rbox(f"x65_foot{k}", (0.26, 0.26, 0.30), (x, y, -0.148), con, bevel=0.01)      # boards r1: 0.46 m pads read as big grey slabs on the lawn
+    x65_house()
+    if s == 0:
+        sg = x64_snow_mat("x64_snow_ground", sparkle=1.0)
+        rbox("x65_ground", (600, 600, 0.02), (0, 0, X64_SNOW_Z - 0.041), sg, bevel=0)
+        x65_snow_ground(sg)
+        x64_pergola_snow()
+        pine = bpy.data.materials.get("pine_x")
+        if pine: x64_snowify(pine, amt=0.85, lo=0.92, hi=0.99, scale=30.0)
+        snow_roof = x64_snow_mat("x64_snow_roof", sparkle=0.6)
+        for o in bpy.data.objects:
+            if o.name.startswith("x65_house_roof") and o.type == "MESH":
+                o.data.materials.clear(); o.data.materials.append(snow_roof)
+    else:
+        x65_lawn(s)
+        x04_house_details(X65_HOUSE["cx"], X65_HOUSE["cy"] - X65_HOUSE["D"] / 2, X65_HOUSE["W"], X65_HOUSE["D"], X65_HOUSE["H"], X65_HOUSE["pitch"], clad=False)
+    coll = sprig_lib(); spm = coll.objects[0].data.materials[0]
+    if s == 0:
+        x62_frost_sprigs(); x64_snowify(spm, amt=0.95, lo=0.15, hi=0.6, scale=40.0)
+    elif s == 1:
+        T = NT(spm); b = T.b; src = b.inputs["Base Color"].links[0].from_socket; T.l(T.mix(1.0, src, srgb(220, 255, 200), "MULTIPLY"), b.inputs["Base Color"])
+    elif s == 3:
+        T = NT(spm); b = T.b; src = b.inputs["Base Color"].links[0].from_socket; T.l(T.mix(1.0, src, srgb(255, 236, 190), "MULTIPLY"), b.inputs["Base Color"])
+    zb = X64_SNOW_Z if s == 0 else 0.0
+    flw = [plain("x65_fl_a", srgb(240, 236, 226), rough=0.7), plain("x65_fl_b", srgb(226, 190, 210), rough=0.7)] if s == 1 else None
+    for k, (x, y, r) in enumerate(X65_SHRUBS):
+        sprig_ball(f"x65_shrub_{k}", (x, y, zb + 0.05), r, density=160, flowers=[flw[k % 2]] if flw else None, seed=6530 + k)
+    sprig_hedge("x65_hedge_l", (-7.6, -12.0), (-7.6, 7.2), height=2.0, depth=0.9, density=110, seed=6511)
+    sprig_hedge("x65_hedge_b", (-14.0, 7.8), (-4.6, 7.8), height=2.4, depth=1.0, density=110, seed=6512)     # boards r1: open field behind the tree (empty horizon)
+    try:
+        fir = import_ph_model("fir_sapling_medium", loc=(0, 0, -200))
+        if s == 0:
+            done = set()
+            for c in fir.children_recursive:
+                if c.type == "MESH":
+                    for ms in c.material_slots:
+                        if ms.material and ms.material.name not in done:
+                            x64_snowify(ms.material, 0.95, 0.1, 0.55, 26.0); done.add(ms.material.name)
+        for k, (x, y, sc) in enumerate(((-9.0, 10.0, 1.0), (-12.5, 9.0, 1.15), (-7.0, 13.5, 1.2), (-15.5, 12.0, 1.1), (10.5, 10.5, 1.1), (12.5, 4.0, 1.0))):
+            instance(fir, (x, y, -0.05), rot=(0, 0, 1.9 * k), scale=sc)
+        from mathutils import Vector as _V
+        bpy.context.view_layer.update()
+        for o_ in bpy.data.objects:                  # boards r2: the multi-sapling model put a fir in front of the house -> keep only the outer belts
+            if o_.type == "MESH" and o_.name.startswith("fir_sapling"):
+                bb_ = [o_.matrix_world @ _V(c_) for c_ in o_.bound_box]
+                cxb = sum(v.x for v in bb_) / 8; cyb = sum(v.y for v in bb_) / 8
+                if -6.0 < cxb < 9.0 and -13.0 < cyb < 17.5:
+                    o_.hide_render = True
+    except Exception as e:
+        print("WARN firs X65", e)
+    plank_fence("x65_fence_r", (7.6, -12.0), (7.6, 7.2), h=1.6, seed=65)
+    if s == 0:
+        for o in bpy.data.objects:
+            if o.name.startswith("x65_fence") and o.type == "MESH":
+                for ms in o.material_slots:
+                    if ms.material and not ms.material.name.endswith("_x65s"):
+                        m2 = ms.material.copy(); m2.name = ms.material.name + "_x65s"; x64_snowify(m2, 0.95, 0.6, 0.9); ms.material = m2
+    try:
+        x65_trees(s)
+    except Exception as e:
+        print("WARN trees X65", e)
+    neighbourhood(fences=[], trees=[], houses=[])                       # boards r1: the white neighbour box read as cheap 3D
+    if s == 0:
+        snow_roof = bpy.data.materials["x64_snow_roof"]
+        for o in bpy.data.objects:
+            if "roof" in o.name and o.type == "MESH" and not o.name.startswith("x65_"):
+                o.data.materials.clear(); o.data.materials.append(snow_roof)
+    if s == 2:
+        x65_summer_props()
+    if s == 3:
+        x65_fallen_leaves(); x65_falling_leaves(F)
+    hz = ((222, 228, 238), (232, 236, 236), (236, 234, 226), (236, 222, 200))[s]
+    for k, (y, d) in enumerate(((30.0, 0.35), (46.0, 0.6))):
+        x62_haze(f"x65_haze{k}", y, 160.0, 18.0, -0.2, d, col=hz, strength=1.0)
+    fc = ((214, 226, 248), (226, 232, 246), (226, 232, 246), (232, 228, 240))[s]
+    gf = area("x65_fill", (-3.0, -10.0, 4.0), (0.0, 0.0, 1.5), 45, 5.0, srgb(*fc)); gf.visible_glossy = False
+    tk = area("x65_troj_key", (-2.70, -4.70, 3.15), (-1.70, -3.02, 2.52), 8, 0.7, srgb(255, 244, 230))     # mirror rule for the C1 logo face (hook)
+    rc = bpy.data.collections.new("x65_key_receivers")
+    for c in bpy.data.objects["INST_TROJAK_C1"].children_recursive:
+        if c.type == "MESH": rc.objects.link(c)
+    tk.light_linking.receiver_collection = rc
+    pcm = powder_coat_macro()
+    for c in bpy.data.objects["INST_TROJAK_C1"].children_recursive:
+        if c.type == "MESH":
+            for ms in c.material_slots: ms.material = pcm
+    S.frame_start, S.frame_end = 1, X65_END
+    path = smooth_path(hermite_path(X65_WP, X65_END), 6.0)
+    def y_of(loc, tgt, lens, p_):
+        fw = (tgt - loc).normalized(); r_ = fw.cross(Vector((0, 0, 1))).normalized(); u_ = r_.cross(fw); d_ = p_ - loc
+        return 960.0 - 960.0 * (d_.dot(u_) / d_.dot(fw)) * lens / 18.0
+    out, sh = [], []
+    for f, (loc, tgt, lens) in enumerate(path, start=1):          # level aim (verticals 0 deg) on the wide part, framing kept by shift_y
+        w = _x16_e(f, (40.0, 110.0))
+        hz_ = math.hypot(tgt.x - loc.x, tgt.y - loc.y)
+        lvl = Vector((tgt.x, tgt.y, loc.z))
+        t2 = tgt.lerp(lvl, w)
+        out.append((loc, t2, lens)); sh.append(((960.0 - y_of(loc, t2, lens, tgt)) / 1920.0) * (1.0 if w > 0 else 0.0))
+    baked_camera(out, fstop=5.6)
+    cam = S.camera
+    for f, sv in enumerate(sh, start=1):
+        cam.data.shift_y = sv; cam.data.keyframe_insert("shift_y", frame=f)
+    for f, fs in ((1, 3.2), (60, 5.6), (120, 8.0), (450, 8.0)):
+        cam.data.dof.aperture_fstop = fs; cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
+    S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.3
+
+
+XSHOTS["X65"] = shot_X65; XEXPO["X65"] = 0.0; XBAKED.add("X65")
