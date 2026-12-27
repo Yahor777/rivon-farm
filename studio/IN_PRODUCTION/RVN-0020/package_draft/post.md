@@ -12,7 +12,7 @@ Projects · 1080×1920 · 30 fps · 16,0 s · Głos: AI (syntetyczny, VoxCPM2)
 ```
 Płot sąsiada z lewej, płot sąsiada z prawej, a pośrodku pas trawy aż do tarasu.
 
-Tak często wygląda ogród za szeregowcem. Kamera sunie nad nim w stronę domu, gdzie na tarasie z płyt stoi drewniana pergola. Pod krokwiami czeka stolik z filiżankami i krzesła, obok rosną zieleń w doniczkach. Jest rano, słońce zagląda z boku.
+Tak często wygląda ogród za szeregowcem. Kamera sunie nad nim w stronę domu, gdzie na tarasie z płyt stoi drewniana pergola. Pod krokwiami czeka stolik z filiżankami i krzesła, a obok w doniczkach rośnie zieleń. Jest rano, słońce zagląda z boku.
 
 Tam, gdzie słup spotyka się z belkami, widać łącznik Trojak 3D. Krokwie są osadzone w łącznikach Mocowanie belek 2 od wewnętrznej strony belek, a u podstawy drewnianych słupów są łączniki Stopa.
 
@@ -53,7 +53,7 @@ Wąski ogród za szeregowcem i pergola na tarasie – wizualizacja 3D
 ```
 Opis:
 ```
-Ogród za segmentem szeregowca: z obu stron wysokie drewniane płoty sąsiadów, pośrodku trawnik i żwirowa ścieżka. Kamera rusza wysoko znad działki i sunie w stronę domu, gdzie na tarasie z płyt stoi drewniana pergola. Zbliża się do narożnika z łącznikiem Trojak 3D, zagląda pod belkę, gdzie krokwie są osadzone w łącznikach Mocowanie belek 2, a potem przechodzi pod pergolą do stolika z filiżankami. Jest rano, słońce świeci z boku, obok stoją zieleń w doniczkach.
+Ogród za segmentem szeregowca: z obu stron wysokie drewniane płoty sąsiadów, pośrodku trawnik i żwirowa ścieżka. Kamera rusza wysoko znad działki i sunie w stronę domu, gdzie na tarasie z płyt stoi drewniana pergola. Zbliża się do narożnika z łącznikiem Trojak 3D, zagląda pod belkę, gdzie krokwie są osadzone w łącznikach Mocowanie belek 2, a potem przechodzi pod pergolą do stolika z filiżankami. Jest rano, słońce świeci z boku, a obok w doniczkach rośnie zieleń.
 
 U podstawy drewnianych słupów są łączniki Stopa. Stal ocynkowana ogniowo, malowana proszkowo na czarno.
 Do wyboru: same łączniki, łączniki z naszym drewnem albo całość z montażem.
@@ -69,11 +69,7 @@ RIVON – łączniki konstrukcyjne do drewna.
 По площадкам: Instagram — 6, Facebook — 3, TikTok — 4, YouTube — 4 (#RIVON везде). Хэштегов с размерами («#małapergola») и с обещаниями нет.
 
 ## Okładka
-`cover.jpg` — кадр f110 чистого шота (вся пергола на террасе, без титров).
-- **Основной кандидат:** кадр f100–115 чистого шота (общий план хука после правки камеры r3: узкий сад между заборами, пергола целиком у дома, без титра). Титров в этом окне нет: карточка 1 уходит на 2,94 с (f88), карточка 2 появляется на 4,53 с (f136). Так что подходит и кадр из готового mp4.
-- **Запасной:** f235 (угол C1: Trojak 3D и ряд Mocowanie belek 2 на внутренней грани балки). Брать **только из чистого шота Blender**: в mp4 на f194–f246 стоит титр «a krokwie Mocowanie belek 2.».
-- Финал со столиком (f440+) в обложку не брать: он похож на обложки RVN-0004/0006 и закрыт логотипом.
-- На обложке без надписей.
+`cover.jpg` — кадр f70 чистого шота финала r2: узкий сад между заборами, вся пергола на террасе у дома, без титров.
 
 ## Фактчек (Polish Editor)
 - **Обязательные строки.** «Wizualizacja 3D.» и «Głos: AI.» есть в каждом тексте: Instagram, Facebook, TikTok, YouTube Opis. Tytuł короткий, но в нём тоже стоит «wizualizacja 3D».
